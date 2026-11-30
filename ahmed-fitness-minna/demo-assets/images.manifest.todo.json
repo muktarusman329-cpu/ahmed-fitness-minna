@@ -1,0 +1,584 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Demo photography for the Apex Demo Gym deployment only. Never ship these files in the sellable template package.",
+  "generatedOn": "2026-11-15",
+  "status": "ready-for-fetch",
+  "providers": {
+    "pixabay": {
+      "licenseName": "Pixabay Content License",
+      "licenseUrl": "https://pixabay.com/service/license-summary/",
+      "apiTermsUrl": "https://pixabay.com/api/docs/",
+      "requires": "Standard API key. Cache responses for 24 hours, self-host the files, do not hotlink. largeImageURL is capped at 1280 px on the long edge.",
+      "maxDownloadLongEdge": 1280,
+      "default": true
+    },
+    "openverse": {
+      "licenseName": "Recorded per image (CC0, Public Domain Mark or CC BY only)",
+      "licenseUrl": "https://docs.openverse.org/terms_of_service.html",
+      "apiTermsUrl": "https://docs.openverse.org/terms_of_service.html",
+      "requires": "Works anonymously (20 requests/minute, 200/day observed) or with OPENVERSE_CLIENT_ID and OPENVERSE_CLIENT_SECRET. Cache responses for 24 hours. Exclude NonCommercial, NoDerivatives, ShareAlike and unclear licences. Record licence, licence URL, creator and source page.",
+      "default": true
+    },
+    "pexels": {
+      "licenseName": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "apiTermsUrl": "https://www.pexels.com/api/documentation/",
+      "requires": "Optional. Used only when PEXELS_API_KEY exists. Prominent link to Pexels and photographer credit linked to the photo page.",
+      "maxOriginalLongEdge": null
+    },
+    "manual": {
+      "licenseName": "Recorded per image in demo-assets/manual-sources.csv",
+      "licenseUrl": "recorded per row",
+      "apiTermsUrl": "",
+      "requires": "Files live in demo-assets/manual-originals/<slot>/ or flat; every file needs a CSV row with slot,file,source_page_url,photographer,license_name,license_url. This is the only path for manually sourced Unsplash images; the Unsplash API is not used.",
+      "default": true
+    }
+  },
+  "defaults": {
+    "providers": ["pixabay", "openverse", "pexels", "manual"],
+    "quality": 78,
+    "responsiveWidths": [400, 800, 1200, "full"],
+    "heroMaxBytes": 153600,
+    "imageMaxBytes": 81920,
+    "hardMaxBytes": 143360,
+    "minSourceLongEdge": 1200,
+    "candidatesPerSlot": 3,
+    "alternatesPerSlot": 2,
+    "downloadDate": "recorded automatically",
+    "colorTreatment": "No baked colour grading. The site applies navy/violet overlays in CSS."
+  },
+  "targets": {
+    "equipmentOrEmptyGymShareOfAll": 0.33,
+    "africanSubjectShareOfPeoplePhotos": 0.7,
+    "audience": "Nigeria: students, young professionals and families, including conservative northern communities.",
+    "modestAttire": "Prefer leggings, long sleeves, loose tops and hijab-friendly images. Reject revealing or suggestive images.",
+    "mood": "Dark, moody, well-lit gym interiors. Navy, violet and cyan compatible. Sharp subjects, clear negative space on hero-like images."
+  },
+  "exclusions": {
+    "aiGenerated": "Reject any image with AI/generated/render/illustration/Midjourney/DALL-E/Stable Diffusion signals in the API tags or alt text. Because no provider exposes a reliable AI flag, also reject anything uncertain during visual review.",
+    "people": "No minors, nudity, overly revealing or suggestive clothing, or images that imply endorsement.",
+    "marks": "No visible logos, brand marks, watermarks, text overlays or advertisements.",
+    "quality": "No blurry, heavily filtered, heavily cropped or low-resolution source images.",
+    "licensing": "API images must allow commercial use and modification. Reject NonCommercial, NoDerivatives, ShareAlike and unclear licences.",
+    "resolution": "Never upscale. Programs, trainers, testimonial avatars and the OG image need 1200 px on the long edge; gallery and about need 1280 px; the contact background needs 1920 px. Prefer manual originals for gallery, about and contact."
+  },
+  "slots": [
+    {
+      "id": "programs-strength",
+      "group": "programs",
+      "configTarget": "programs[slug=strength-foundations].image",
+      "subject": "equipment",
+      "aspectRatio": "4:3",
+      "width": 1200,
+      "height": 900,
+      "minSourceLongEdge": 1200,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Barbell or rack on a dark gym floor",
+      "queries": {
+        "pexels": ["dark gym barbell equipment", "squat rack gym weights", "powerlifting gym barbell"],
+        "pixabay": ["gym barbell weights", "squat rack gym", "powerlifting equipment"],
+        "openverse": ["gym barbell"]
+      }
+    },
+    {
+      "id": "programs-hiit",
+      "group": "programs",
+      "configTarget": "programs[slug=hiit-circuit].image",
+      "subject": "people",
+      "aspectRatio": "4:3",
+      "width": 1200,
+      "height": 900,
+      "minSourceLongEdge": 1200,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Person training conditioning with kettlebells or ropes",
+      "queries": {
+        "pexels": ["black man kettlebell workout gym", "african woman battle ropes gym", "hiit conditioning gym training"],
+        "pixabay": ["kettlebell workout gym", "battle ropes training", "hiit gym workout"],
+        "openverse": ["kettlebell workout"]
+      }
+    },
+    {
+      "id": "programs-mobility",
+      "group": "programs",
+      "configTarget": "programs[slug=mobility-recovery].image",
+      "subject": "people",
+      "aspectRatio": "4:3",
+      "width": 1200,
+      "height": 900,
+      "minSourceLongEdge": 1200,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Person stretching or holding a mobility pose in a studio",
+      "queries": {
+        "pexels": ["black woman stretching yoga studio", "african woman mobility training gym", "yoga stretch dark studio"],
+        "pixabay": ["woman stretching studio", "yoga stretching gym", "mobility exercise"],
+        "openverse": ["yoga stretching studio"]
+      }
+    },
+    {
+      "id": "programs-cardio",
+      "group": "programs",
+      "configTarget": "programs[slug=cardio-engine].image",
+      "subject": "equipment",
+      "aspectRatio": "4:3",
+      "width": 1200,
+      "height": 900,
+      "minSourceLongEdge": 1200,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Treadmill, rower or bikes in a dark gym",
+      "queries": {
+        "pexels": ["treadmill rowing machine dark gym", "cardio machines gym interior", "exercise bike gym equipment"],
+        "pixabay": ["treadmill gym", "rowing machine gym", "cardio machines gym"],
+        "openverse": ["treadmill gym"]
+      }
+    },
+    {
+      "id": "programs-boxing",
+      "group": "programs",
+      "configTarget": "programs[slug=boxing-basics].image",
+      "subject": "people",
+      "aspectRatio": "4:3",
+      "width": 1200,
+      "height": 900,
+      "minSourceLongEdge": 1200,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Boxer training on pads or a heavy bag",
+      "queries": {
+        "pexels": ["black man boxing training gym", "african boxer punching bag", "boxing pads training dark gym"],
+        "pixabay": ["boxing training gym", "boxer punching bag", "boxing pads workout"],
+        "openverse": ["boxing training"]
+      }
+    },
+    {
+      "id": "programs-womens",
+      "group": "programs",
+      "configTarget": "programs[slug=womens-strength].image",
+      "subject": "people",
+      "aspectRatio": "4:3",
+      "width": 1200,
+      "height": 900,
+      "minSourceLongEdge": 1200,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Women training together in modest gym clothing",
+      "queries": {
+        "pexels": ["black women strength training gym", "african women fitness class", "modest women gym workout long sleeves"],
+        "pixabay": ["women strength training", "women fitness class", "modest women workout"],
+        "openverse": ["women fitness class"]
+      },
+      "notes": "Prefer long sleeves, leggings or hijab-friendly clothing. Reject revealing or suggestive images. Group or coach-led setting."
+    },
+    {
+      "id": "trainers-amara",
+      "group": "trainers",
+      "configTarget": "trainers[slug=amara-okoro].photo",
+      "subject": "people",
+      "aspectRatio": "4:5",
+      "width": 800,
+      "height": 1000,
+      "minSourceLongEdge": 1200,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Black woman strength coach, shoulders up, gym background",
+      "queries": {
+        "pexels": ["black woman personal trainer portrait gym", "african female fitness coach portrait", "black woman gym coach arms crossed"],
+        "pixabay": ["female personal trainer portrait", "woman fitness coach gym", "black woman trainer"],
+        "openverse": ["black woman fitness portrait"]
+      },
+      "notes": "Shoulders-up or half body, friendly and professional, modest gym clothing."
+    },
+    {
+      "id": "trainers-tunde",
+      "group": "trainers",
+      "configTarget": "trainers[slug=tunde-bello].photo",
+      "subject": "people",
+      "aspectRatio": "4:5",
+      "width": 800,
+      "height": 1000,
+      "minSourceLongEdge": 1200,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Black man conditioning coach, shoulders up, gym background",
+      "queries": {
+        "pexels": ["black man personal trainer portrait gym", "african male fitness coach portrait", "black male gym coach portrait"],
+        "pixabay": ["male personal trainer portrait", "man fitness coach gym", "black man trainer"],
+        "openverse": ["black man fitness portrait"]
+      },
+      "notes": "Shoulders-up or half body, friendly and professional."
+    },
+    {
+      "id": "trainers-zainab",
+      "group": "trainers",
+      "configTarget": "trainers[slug=zainab-musa].photo",
+      "subject": "people",
+      "aspectRatio": "4:5",
+      "width": 800,
+      "height": 1000,
+      "minSourceLongEdge": 1200,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Black woman mobility coach, shoulders up, studio background",
+      "queries": {
+        "pexels": ["black woman yoga teacher portrait", "african female mobility coach", "black woman fitness instructor portrait"],
+        "pixabay": ["woman yoga teacher portrait", "female fitness instructor", "african woman coach"],
+        "openverse": ["black woman yoga portrait"]
+      },
+      "notes": "Shoulders-up or half body, friendly and professional. Hijab-friendly images welcome."
+    },
+    {
+      "id": "trainers-samuel",
+      "group": "trainers",
+      "configTarget": "trainers[slug=samuel-adeyemi].photo",
+      "subject": "people",
+      "aspectRatio": "4:5",
+      "width": 800,
+      "height": 1000,
+      "minSourceLongEdge": 1200,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Black man boxing coach, shoulders up, gym background",
+      "queries": {
+        "pexels": ["black man boxing coach portrait gym", "african male fitness trainer portrait", "black man gym instructor portrait"],
+        "pixabay": ["boxing coach portrait", "male fitness trainer gym", "african man coach"],
+        "openverse": ["black man fitness portrait"]
+      },
+      "notes": "Shoulders-up or half body, friendly and professional."
+    },
+    {
+      "id": "testimonial-01",
+      "group": "testimonials",
+      "configTarget": "testimonials[0].photo",
+      "subject": "people",
+      "aspectRatio": "1:1",
+      "width": 256,
+      "height": 256,
+      "minSourceLongEdge": 1200,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Headshot of a Black woman, clear face",
+      "queries": {
+        "pexels": ["black woman headshot smiling portrait", "african woman portrait natural light", "black woman face portrait"],
+        "pixabay": ["black woman portrait", "african woman headshot", "woman smiling portrait"],
+        "openverse": ["portrait black woman"]
+      },
+      "notes": "Displayed with a visible Sample label and a disclaimer. Illustrative only; never present as a real member or endorsement."
+    },
+    {
+      "id": "testimonial-02",
+      "group": "testimonials",
+      "configTarget": "testimonials[1].photo",
+      "subject": "people",
+      "aspectRatio": "1:1",
+      "width": 256,
+      "height": 256,
+      "minSourceLongEdge": 1200,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Headshot of a Black man, clear face",
+      "queries": {
+        "pexels": ["black man headshot smiling portrait", "african man portrait natural light", "black man face portrait"],
+        "pixabay": ["black man portrait", "african man headshot", "man smiling portrait"],
+        "openverse": ["portrait black man"]
+      },
+      "notes": "Displayed with a visible Sample label and a disclaimer. Illustrative only."
+    },
+    {
+      "id": "testimonial-03",
+      "group": "testimonials",
+      "configTarget": "testimonials[2].photo",
+      "subject": "people",
+      "aspectRatio": "1:1",
+      "width": 256,
+      "height": 256,
+      "minSourceLongEdge": 1200,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Headshot of a Black woman wearing a headwrap or hijab, clear face",
+      "queries": {
+        "pexels": ["black woman headwrap portrait smiling", "african woman hijab portrait", "black woman natural portrait"],
+        "pixabay": ["woman headwrap portrait", "hijab woman portrait", "african woman portrait"],
+        "openverse": ["portrait woman headwrap"]
+      },
+      "notes": "Displayed with a visible Sample label and a disclaimer. Illustrative only."
+    },
+    {
+      "id": "gallery-interior",
+      "group": "gallery",
+      "configTarget": "gallery[0].image",
+      "subject": "equipment",
+      "aspectRatio": "3:2",
+      "width": 1280,
+      "height": 853,
+      "minSourceLongEdge": 1280,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Wide empty gym interior with dark lighting",
+      "queries": {
+        "pexels": ["dark empty gym interior", "modern gym interior moody lighting", "gym floor equipment wide"],
+        "pixabay": ["empty gym interior", "modern gym interior", "gym equipment wide"],
+        "openverse": ["gym interior"]
+      },
+      "notes": "Prefer a manual original. Gallery tiles display at up to 1280 px, so 1280 px API images are accepted and never upscaled."
+    },
+    {
+      "id": "gallery-racks",
+      "group": "gallery",
+      "configTarget": "gallery[1].image",
+      "subject": "equipment",
+      "aspectRatio": "3:2",
+      "width": 1280,
+      "height": 853,
+      "minSourceLongEdge": 1280,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Dumbbells arranged on a gym rack",
+      "queries": {
+        "pexels": ["squat racks gym dark", "power racks gym interior", "weight racks gym equipment"],
+        "pixabay": ["squat rack gym", "power rack gym", "weight rack gym"],
+        "openverse": ["squat rack"]
+      },
+      "notes": "Prefer a manual original."
+    },
+    {
+      "id": "gallery-barbells",
+      "group": "gallery",
+      "configTarget": "gallery[2].image",
+      "subject": "equipment",
+      "aspectRatio": "3:2",
+      "width": 1280,
+      "height": 853,
+      "minSourceLongEdge": 1280,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Loaded barbell on a rack or platform",
+      "queries": {
+        "pexels": ["barbell weights dark gym close up", "loaded barbell gym floor", "olympic barbell gym"],
+        "pixabay": ["barbell gym", "loaded barbell", "olympic barbell"],
+        "openverse": ["barbell gym"]
+      },
+      "notes": "Prefer a manual original."
+    },
+    {
+      "id": "gallery-plates",
+      "group": "gallery",
+      "configTarget": "gallery[3].image",
+      "subject": "equipment",
+      "aspectRatio": "3:2",
+      "width": 1280,
+      "height": 853,
+      "minSourceLongEdge": 1280,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Weight plates stacked or on a bar",
+      "queries": {
+        "pexels": ["weight plates gym close up", "bumper plates gym dark", "barbell plates detail"],
+        "pixabay": ["weight plates gym", "bumper plates", "barbell plates"],
+        "openverse": ["weight plates"]
+      },
+      "notes": "Prefer a manual original."
+    },
+    {
+      "id": "gallery-dumbbells",
+      "group": "gallery",
+      "configTarget": "gallery[4].image",
+      "subject": "equipment",
+      "aspectRatio": "3:2",
+      "width": 1280,
+      "height": 853,
+      "minSourceLongEdge": 1280,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Dumbbell rack in a gym",
+      "queries": {
+        "pexels": ["dumbbell rack gym dark", "dumbbells gym equipment row", "dumbbell weights close up"],
+        "pixabay": ["dumbbell rack", "dumbbells gym", "dumbbell weights"],
+        "openverse": ["dumbbells gym"]
+      },
+      "notes": "Prefer a manual original."
+    },
+    {
+      "id": "gallery-kettlebells",
+      "group": "gallery",
+      "configTarget": "gallery[5].image",
+      "subject": "equipment",
+      "aspectRatio": "3:2",
+      "width": 1280,
+      "height": 853,
+      "minSourceLongEdge": 1280,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Kettlebells lined up on a gym floor",
+      "queries": {
+        "pexels": ["kettlebells gym floor dark", "kettlebell weights close up", "kettlebells row gym"],
+        "pixabay": ["kettlebells gym", "kettlebell weights", "kettlebells floor"],
+        "openverse": ["kettlebells"]
+      },
+      "notes": "Prefer a manual original."
+    },
+    {
+      "id": "gallery-conditioning",
+      "group": "gallery",
+      "configTarget": "gallery[6].image",
+      "subject": "people",
+      "aspectRatio": "3:2",
+      "width": 1280,
+      "height": 853,
+      "minSourceLongEdge": 1280,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Person doing conditioning work in a gym",
+      "queries": {
+        "pexels": ["black man battle ropes gym", "african woman kettlebell workout", "conditioning training dark gym"],
+        "pixabay": ["battle ropes workout", "kettlebell workout gym", "conditioning training"],
+        "openverse": ["battle ropes"]
+      },
+      "notes": "Prefer a manual original. Prefer African subjects."
+    },
+    {
+      "id": "gallery-class",
+      "group": "gallery",
+      "configTarget": "gallery[7].image",
+      "subject": "people",
+      "aspectRatio": "3:2",
+      "width": 1280,
+      "height": 853,
+      "minSourceLongEdge": 1280,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Group fitness class training together",
+      "queries": {
+        "pexels": ["black people fitness class gym", "african group workout class", "group training gym dark"],
+        "pixabay": ["fitness class group", "group workout gym", "fitness class training"],
+        "openverse": ["fitness class"]
+      },
+      "notes": "Prefer a manual original. Prefer African subjects and modest clothing."
+    },
+    {
+      "id": "gallery-coaching",
+      "group": "gallery",
+      "configTarget": "gallery[8].image",
+      "subject": "people",
+      "aspectRatio": "3:2",
+      "width": 1280,
+      "height": 853,
+      "minSourceLongEdge": 1280,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Coach instructing a member during a lift",
+      "queries": {
+        "pexels": ["black personal trainer coaching client gym", "african coach spotting lifter", "trainer teaching barbell gym"],
+        "pixabay": ["personal trainer coaching", "trainer spotting lifter", "gym coach client"],
+        "openverse": ["personal trainer gym"]
+      },
+      "notes": "Prefer a manual original. Prefer African subjects."
+    },
+    {
+      "id": "gallery-strength",
+      "group": "gallery",
+      "configTarget": "gallery[9].image",
+      "subject": "people",
+      "aspectRatio": "3:2",
+      "width": 1280,
+      "height": 853,
+      "minSourceLongEdge": 1280,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Person lifting weights in a dark gym",
+      "queries": {
+        "pexels": ["black woman lifting barbell gym", "african man deadlift gym", "black athlete strength training"],
+        "pixabay": ["deadlift gym", "barbell lifting gym", "strength training athlete"],
+        "openverse": ["deadlift gym"]
+      },
+      "notes": "Prefer a manual original. Prefer African subjects."
+    },
+    {
+      "id": "gallery-cardio",
+      "group": "gallery",
+      "configTarget": "gallery[10].image",
+      "subject": "people",
+      "aspectRatio": "3:2",
+      "width": 1280,
+      "height": 853,
+      "minSourceLongEdge": 1280,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Person training on a treadmill or rower",
+      "queries": {
+        "pexels": ["black woman treadmill gym", "african man rowing machine gym", "cardio training gym person"],
+        "pixabay": ["treadmill running gym", "rowing machine workout", "cardio training person"],
+        "openverse": ["treadmill gym"]
+      },
+      "notes": "Prefer a manual original. Prefer African subjects."
+    },
+    {
+      "id": "gallery-detail",
+      "group": "gallery",
+      "configTarget": "gallery[11].image",
+      "subject": "equipment",
+      "aspectRatio": "1:1",
+      "width": 1200,
+      "height": 1200,
+      "minSourceLongEdge": 1200,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Close-up detail of gym equipment or plates",
+      "queries": {
+        "pexels": ["gym equipment detail close up", "barbell knurling close up", "weight plate texture dark"],
+        "pixabay": ["gym equipment detail", "barbell close up", "weight plate texture"],
+        "openverse": ["barbell detail"]
+      },
+      "notes": "Prefer a manual original. Square tile; 1200 px API images are accepted."
+    },
+    {
+      "id": "about-interior",
+      "group": "about",
+      "configTarget": "about.image",
+      "subject": "equipment",
+      "aspectRatio": "16:9",
+      "width": 1280,
+      "height": 720,
+      "minSourceLongEdge": 1280,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Wide gym interior with room for text",
+      "queries": {
+        "pexels": ["wide gym interior dark", "empty modern gym wide angle", "gym floor industrial interior"],
+        "pixabay": ["wide gym interior", "empty gym wide", "industrial gym interior"],
+        "openverse": ["gym interior"]
+      },
+      "notes": "Prefer a manual original. Leave clear negative space for overlay copy."
+    },
+    {
+      "id": "about-coaching",
+      "group": "about",
+      "configTarget": "about.secondaryImage",
+      "subject": "people",
+      "aspectRatio": "16:9",
+      "width": 1280,
+      "height": 720,
+      "minSourceLongEdge": 1280,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Coach guiding a member through a lift",
+      "queries": {
+        "pexels": ["black trainer coaching member gym", "african coach helping lifter", "personal trainer client barbell gym"],
+        "pixabay": ["personal trainer coaching client", "trainer helping lifter", "gym coach member"],
+        "openverse": ["personal trainer coaching"]
+      },
+      "notes": "Prefer a manual original. Prefer African subjects."
+    },
+    {
+      "id": "contact-background",
+      "group": "contact",
+      "configTarget": "contact.backgroundImage",
+      "subject": "equipment",
+      "aspectRatio": "16:9",
+      "width": 1920,
+      "height": 1080,
+      "minSourceLongEdge": 1920,
+      "providers": ["openverse", "pexels", "manual"],
+      "altHint": "Dark gym equipment close-up with space for text",
+      "queries": {
+        "pexels": ["dark gym equipment close up", "barbell weights dark background", "gym equipment moody lighting"],
+        "pixabay": [],
+        "openverse": ["dark gym equipment"]
+      },
+      "notes": "Prefer a manual original. The CTA background is displayed wide, so only a 1920 px source is accepted; 1280 px API images are not used here. Decorative background behind CTA copy; keep it dark and uncluttered."
+    },
+    {
+      "id": "og-base",
+      "group": "social",
+      "configTarget": "seo.ogImage (demo fallback)",
+      "subject": "equipment",
+      "aspectRatio": "1200:630",
+      "width": 1200,
+      "height": 630,
+      "minSourceLongEdge": 1200,
+      "providers": ["pixabay", "openverse", "pexels", "manual"],
+      "altHint": "Simple dark gym equipment scene",
+      "queries": {
+        "pexels": ["dark gym equipment minimal", "barbell dark background", "gym weights minimal dark"],
+        "pixabay": ["gym equipment dark", "barbell dark background", "weights gym minimal"],
+        "openverse": ["gym equipment dark"]
+      },
+      "notes": "Also exported as a 1200x630 PNG because some social crawlers do not accept WebP. Keep the centre uncluttered."
+    }
+  ]
+}

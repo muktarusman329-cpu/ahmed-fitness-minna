@@ -1,0 +1,151 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { CloseIcon, MenuIcon, MessageIcon } from "@/components/ui/Icons";
+import { Logo } from "@/components/ui/Logo";
+import { ButtonLink } from "@/components/ui/ButtonLink";
+import type { GymConfig } from "@/config/schema";
+import { useEffect, useRef } from "react";
+
+export function SiteHeader({ brand, navigation, whatsappHref }: SiteHeaderProps) {
+  const pathname = usePathname();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const previousOverflow = useRef("");
+
+  const openMenu = () => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    previousOverflow.current = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialog.showModal();
+  };
+
+  const closeMenu = () => dialogRef.current?.close();
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const onClose = () => {
+      document.body.style.overflow = previousOverflow.current;
+    };
+    dialog.addEventListener("close", onClose);
+    return () => dialog.removeEventListener("close", onClose);
+  }, []);
+
+  useEffect(() => {
+    dialogRef.current?.close();
+  }, [pathname]);
+
+  const isActive = (href: string) =>
+    pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+
+  return (
+    <header className="site-header">
+      <div className="container site-header__inner">
+        <Logo brand={brand} priority />
+
+        <nav className="site-nav" aria-label="Primary">
+          <ul>
+            {navigation.map((item) => (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  aria-current={isActive(item.href) ? "page" : undefined}
+                  className="site-nav__link"
+                >
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <div className="site-header__actions">
+          {whatsappHref ? (
+            <a
+              className="header-whatsapp"
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <MessageIcon size={18} aria-hidden="true" />
+              <span>WhatsApp</span>
+            </a>
+          ) : null}
+          <ButtonLink href="/join" className="btn--compact">
+            Join now
+          </ButtonLink>
+          <button
+            type="button"
+            className="menu-toggle"
+            onClick={openMenu}
+            aria-haspopup="dialog"
+            aria-label="Open menu"
+          >
+            <MenuIcon size={22} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <dialog
+        ref={dialogRef}
+        className="mobile-menu"
+        aria-label="Site menu"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) closeMenu();
+        }}
+      >
+        <div className="mobile-menu__top">
+          <Logo brand={brand} />
+          <button
+            type="button"
+            className="icon-button"
+            onClick={closeMenu}
+            aria-label="Close menu"
+          >
+            <CloseIcon size={22} aria-hidden="true" />
+          </button>
+        </div>
+        <nav className="mobile-menu__nav" aria-label="Mobile">
+          <ul>
+            {navigation.map((item) => (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  onClick={closeMenu}
+                  aria-current={isActive(item.href) ? "page" : undefined}
+                >
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="mobile-menu__actions">
+          <ButtonLink href="/join" className="btn" onClick={closeMenu}>
+            Join now
+          </ButtonLink>
+          {whatsappHref ? (
+            <ButtonLink
+              variant="secondary"
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={closeMenu}
+            >
+              <MessageIcon size={18} aria-hidden="true" />
+              Message us on WhatsApp
+            </ButtonLink>
+          ) : null}
+        </div>
+      </dialog>
+    </header>
+  );
+}
+
+type SiteHeaderProps = {
+  brand: GymConfig["brand"];
+  navigation: GymConfig["navigation"];
+  whatsappHref: string | null;
+};
