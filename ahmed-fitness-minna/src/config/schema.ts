@@ -91,6 +91,7 @@ const galleryItemSchema = z.object({
 const faqSchema = z.object({
   question: z.string().trim().min(1),
   answer: z.string().trim().min(1),
+  category: z.string().trim().optional(),
 });
 
 const featureSchema = z.object({
@@ -121,8 +122,6 @@ const legalSchema = z.object({
 
 export const gymConfigSchema = z
   .object({
-    isDemo: z.boolean(),
-    demoNotice: z.string().trim().min(1).optional(),
     brand: z.object({
       name: z.string().trim().min(1),
       shortName: z.string().trim().min(1),
@@ -135,14 +134,14 @@ export const gymConfigSchema = z
       accent: hexColor,
     }),
     contact: z.object({
-      phone: z.string().trim().min(1),
+      phone: z.string().trim().default(""),
       whatsappNumber: z
         .string()
         .trim()
         .regex(/^\d{8,15}$/, "Use digits only, including the country code.")
         .or(z.literal("")),
       email: z.string().trim().email().or(z.literal("")),
-      address: z.string().trim().min(1),
+      address: z.string().trim().default(""),
       mapsUrl: z.string().trim().url().or(z.literal("")),
       backgroundImage: imageAssetSchema.optional(),
     }),
@@ -160,12 +159,11 @@ export const gymConfigSchema = z
       }),
     ),
     hero: z.object({
-      headline: z.string().trim().min(1),
-      subtext: z.string().trim().min(1),
-      primaryCta: z.string().trim().min(1),
-      secondaryCta: z.string().trim().min(1),
-      poster: imageAssetSchema,
-      model: z.string().trim().min(1).nullable().default(null),
+      headline: z.string().trim().default(""),
+      subtext: z.string().trim().default(""),
+      primaryCta: z.string().trim().default(""),
+      secondaryCta: z.string().trim().default(""),
+      poster: imageAssetSchema.nullable().default(null),
     }),
     features: z.array(featureSchema),
     plans: z.array(planSchema),
@@ -176,28 +174,28 @@ export const gymConfigSchema = z
     gallery: z.array(galleryItemSchema),
     faqs: z.array(faqSchema),
     about: z.object({
-      title: z.string().trim().min(1),
-      intro: z.string().trim().min(1),
-      paragraphs: z.array(z.string().trim().min(1)).min(1),
-      image: imageAssetSchema,
+      title: z.string().trim().default(""),
+      intro: z.string().trim().default(""),
+      paragraphs: z.array(z.string().trim().min(1)).default([]),
+      image: imageAssetSchema.nullable().default(null),
       secondaryImage: imageAssetSchema.optional(),
     }),
     leadForm: z.object({
+      enabled: z.boolean().default(false),
       redirectToWhatsApp: z.boolean(),
-      consent: z.string().trim().min(1),
-      successTitle: z.string().trim().min(1),
-      successBody: z.string().trim().min(1),
-      alreadyBody: z.string().trim().min(1),
-      freeTrialLabel: z.string().trim().min(1),
+      consent: z.string().trim().optional(),
+      successTitle: z.string().trim().optional(),
+      successBody: z.string().trim().optional(),
+      alreadyBody: z.string().trim().optional(),
     }),
     legal: z.object({
-      privacy: legalSchema,
-      terms: legalSchema,
+      privacy: legalSchema.optional(),
+      terms: legalSchema.optional(),
     }),
     seo: z.object({
       title: z.string().trim().min(1),
       description: z.string().trim().min(1),
-      ogImage: imageAssetSchema,
+      ogImage: imageAssetSchema.nullable().default(null),
     }),
   })
   .superRefine((config, ctx) => {
@@ -260,11 +258,26 @@ export const gymConfigSchema = z
       galleryIds.add(item.id);
     });
 
-    if (config.isDemo && !config.demoNotice) {
+    if (
+      config.leadForm.enabled &&
+      (!config.leadForm.consent ||
+        !config.leadForm.successTitle ||
+        !config.leadForm.successBody ||
+        !config.leadForm.alreadyBody ||
+        !config.legal.privacy)
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ["demoNotice"],
-        message: "Demo sites must show a visible demo notice.",
+        path: ["leadForm", "enabled"],
+        message: "Enabled enquiry forms require consent, confirmation copy and a privacy notice.",
+      });
+    }
+
+    if (config.leadForm.redirectToWhatsApp && !config.contact.whatsappNumber) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["leadForm", "redirectToWhatsApp"],
+        message: "WhatsApp redirects require a configured WhatsApp number.",
       });
     }
   });

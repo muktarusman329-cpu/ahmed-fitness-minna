@@ -9,10 +9,12 @@ type LogoProps = {
 };
 
 export function Logo({ brand, className, priority = false }: LogoProps) {
+  const isWordmark = brand.logo !== null && brand.logo.width / brand.logo.height >= 2;
+
   return (
     <Link
       href="/"
-      className={`logo${className ? ` ${className}` : ""}`}
+      className={`logo${isWordmark ? " logo--wordmark" : ""}${className ? ` ${className}` : ""}`}
       aria-label={`${brand.name} home`}
     >
       {brand.logo ? (
@@ -25,7 +27,7 @@ export function Logo({ brand, className, priority = false }: LogoProps) {
           priority={priority}
         />
       ) : null}
-      <span className="logo__text">{brand.shortName}</span>
+      {!isWordmark ? <span className="logo__text">{brand.shortName}</span> : null}
     </Link>
   );
 }

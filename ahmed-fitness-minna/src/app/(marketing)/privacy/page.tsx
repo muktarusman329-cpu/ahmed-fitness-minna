@@ -1,4 +1,5 @@
 import { LegalArticle } from "@/components/ui/LegalArticle";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
 import { pageMetadata } from "@/lib/metadata";
@@ -7,10 +8,9 @@ import { getContent } from "@/server/content";
 export async function generateMetadata() {
   const content = await getContent();
   return pageMetadata({
-    title: content.legal.privacy.title,
-    description: content.legal.privacy.intro,
+    title: content.legal.privacy?.title ?? "Privacy",
+    description: content.legal.privacy?.intro ?? `Privacy information for ${content.brand.name}.`,
     path: "/privacy",
-    ogImage: "/og/privacy.png",
   });
 }
 
@@ -20,9 +20,16 @@ export default async function PrivacyPage() {
 
   return (
     <>
-      <PageHeader title={page.title} intro={page.intro} />
+      <PageHeader title={page?.title ?? "Privacy"} intro={page?.intro} />
       <Section>
-        <LegalArticle page={page} />
+        {page ? (
+          <LegalArticle page={page} />
+        ) : (
+          <EmptyState
+            title="Privacy information not published"
+            body="A privacy notice has not been configured."
+          />
+        )}
       </Section>
     </>
   );

@@ -14,7 +14,6 @@ const config = [
       ".shots/**",
       "playwright-report/**",
       "test-results/**",
-      ".template-package/**",
     ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),

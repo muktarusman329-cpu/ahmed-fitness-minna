@@ -55,14 +55,14 @@ export function createLeadSchema(interests: string[]) {
         emptyToUndefined,
         z
           .string()
-          .email("Enter a valid email address, like name@example.com, or leave it empty.")
+          .email("Enter a valid email address or leave it empty.")
           .max(120, "Keep your email under 120 characters.")
           .optional(),
       ),
       interest: z
         .string()
         .trim()
-        .min(1, "Choose a plan or the free trial.")
+        .min(1, "Choose a valid enquiry topic.")
         .max(80, "Choose one of the options in the list.")
         .refine((value) => allowed.has(value), "Choose one of the options in the list."),
       message: z.preprocess(

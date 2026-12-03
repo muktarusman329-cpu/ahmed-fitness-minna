@@ -10,9 +10,8 @@ export async function generateMetadata() {
   const content = await getContent();
   return pageMetadata({
     title: "Programs",
-    description: `Coached programs at ${content.brand.name}: strength, conditioning, mobility and more, with a level for every starting point.`,
+    description: `Program information for ${content.brand.name}.`,
     path: "/programs",
-    ogImage: "/og/programs.png",
   });
 }
 
@@ -23,7 +22,7 @@ export default async function ProgramsPage() {
     <>
       <PageHeader
         title="Programs"
-        intro="Structured sessions with a coach, a level and a clear purpose. Start where you are and build from there."
+        intro="Published program information."
       />
 
       <Section>
@@ -37,8 +36,8 @@ export default async function ProgramsPage() {
           </ul>
         ) : (
           <EmptyState
-            title="Programs are being updated"
-            body="The program list is being confirmed. Contact the gym and we will tell you what is running this week."
+            title="Program information not published"
+            body="Program details have not been configured."
           />
         )}
       </Section>

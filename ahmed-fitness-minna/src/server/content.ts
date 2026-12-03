@@ -1,26 +1,27 @@
 import { cache } from "react";
-import { rawConfig } from "../../gym.active.config";
+import { rawConfig } from "../../gym.config";
+import { applyGymSettings } from "@/config/gym-settings";
 import { gymConfigSchema, type GymConfig } from "@/config/schema";
 import { createTheme, type Theme } from "@/config/theme";
 import { getSiteUrl } from "@/lib/site";
+import { getGymSettings } from "@/server/gym-settings";
 
 export type SiteContent = GymConfig & {
   theme: Theme;
-  siteUrl: string;
+  siteUrl: string | null;
 };
 
-/**
- * The marketing site reads from gym.config.ts today. When Phase B lands, this
- * function can merge database overrides without changing any page component.
- */
+/** Combines confirmed defaults with persisted business settings for all routes. */
 export const getContent = cache(async (): Promise<SiteContent> => {
-  const config = gymConfigSchema.parse(rawConfig);
+  const baseConfig = gymConfigSchema.parse(rawConfig);
+  const persisted = await getGymSettings();
+  const config = applyGymSettings(baseConfig, persisted.settings);
   const theme = createTheme(config.colors);
   return { ...config, theme, siteUrl: getSiteUrl() };
 });
 
 export function getLeadInterests(config: GymConfig): string[] {
-  return [...config.plans.map((plan) => plan.slug), "free-trial"];
+  return [...config.plans.map((plan) => plan.slug), "general-enquiry"];
 }
 
 export function findProgram(config: GymConfig, slug: string) {

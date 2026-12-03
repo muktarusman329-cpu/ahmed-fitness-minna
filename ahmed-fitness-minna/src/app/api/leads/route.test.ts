@@ -18,14 +18,24 @@ vi.mock("@/lib/mongodb", () => ({
   })),
 }));
 
+vi.mock("@/server/content", () => ({
+  getContent: vi.fn(async () => ({
+    brand: { shortName: "AHMED FITNESS" },
+    contact: { whatsappNumber: null },
+    leadForm: { redirectToWhatsApp: false },
+  })),
+  getLeadInterests: vi.fn(() => ["general-enquiry"]),
+}));
+
 import { resetRateLimits } from "@/lib/rateLimit";
+import { getContent } from "@/server/content";
 import { POST } from "./route";
 
 const validLead = {
   name: "Ada Okafor",
   phone: "0801 234 5678",
   email: "",
-  interest: "free-trial",
+  interest: "general-enquiry",
   message: "",
   website: "",
 };
@@ -57,7 +67,7 @@ describe("POST /api/leads", () => {
     expect(db.insertOne).toHaveBeenCalledWith({
       name: "Ada Okafor",
       phone: "+2348012345678",
-      interest: "free-trial",
+      interest: "general-enquiry",
       createdAt: expect.any(Date),
     });
   });
@@ -69,7 +79,7 @@ describe("POST /api/leads", () => {
     const query = db.findOne.mock.calls[0][0];
     expect(query).toMatchObject({
       phone: "+2348012345678",
-      interest: "free-trial",
+      interest: "general-enquiry",
     });
     expect(query.createdAt.$gte.getTime()).toBeGreaterThanOrEqual(now - 24 * 60 * 60 * 1000);
   });
@@ -159,9 +169,21 @@ describe("POST /api/leads", () => {
 
     expect(response.status).toBe(503);
     expect(body.ok).toBe(false);
-    expect(body.message).toMatch(/call or message us/i);
+    expect(body.message).toMatch(/try again later/i);
     expect(JSON.stringify(body)).not.toContain("connection refused");
     expect(db.insertOne).not.toHaveBeenCalled();
+  });
+
+  it("returns 503 when the public settings database is unavailable", async () => {
+    vi.mocked(getContent).mockRejectedValueOnce(new Error("database details"));
+
+    const response = await POST(leadRequest(validLead, "203.0.113.18"));
+    const body = await response.json();
+
+    expect(response.status).toBe(503);
+    expect(body.message).toMatch(/temporarily unavailable/i);
+    expect(JSON.stringify(body)).not.toContain("database details");
+    expect(db.findOne).not.toHaveBeenCalled();
   });
 
   it("returns 503 when the insert fails", async () => {

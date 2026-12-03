@@ -28,7 +28,7 @@ export function expandDayLabel(label: string): string[] {
 
 export function buildGymJsonLd(content: SiteContent) {
   const url = content.siteUrl;
-  const absolute = (path: string) => new URL(path, url).toString();
+  const absolute = (path: string) => (url ? new URL(path, url).toString() : undefined);
 
   const openingHoursSpecification = content.hours.flatMap((entry) => {
     const days = expandDayLabel(entry.day);
@@ -55,21 +55,22 @@ export function buildGymJsonLd(content: SiteContent) {
   return {
     "@context": "https://schema.org",
     "@type": "ExerciseGym",
-    "@id": `${url}/#gym`,
+    "@id": url ? `${url}/#gym` : undefined,
     name: content.brand.name,
     description: content.seo.description,
-    url,
-    image: absolute(content.seo.ogImage.src),
+    url: url ?? undefined,
+    image: content.seo.ogImage ? absolute(content.seo.ogImage.src) : undefined,
     logo: content.brand.logo ? absolute(content.brand.logo.src) : undefined,
     telephone: content.contact.phone || undefined,
     email: content.contact.email || undefined,
     sameAs: content.socials.map((social) => social.href),
     hasMap: content.contact.mapsUrl || undefined,
-    address: {
-      "@type": "PostalAddress",
-      streetAddress: content.contact.address,
-      addressCountry: "NG",
-    },
+    address: content.contact.address
+      ? {
+          "@type": "PostalAddress",
+          streetAddress: content.contact.address,
+        }
+      : undefined,
     openingHoursSpecification:
       openingHoursSpecification.length > 0 ? openingHoursSpecification : undefined,
     makesOffer: offers.length > 0 ? offers : undefined,

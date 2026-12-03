@@ -13,7 +13,6 @@ import type { Plan } from "@/config/schema";
 
 type LeadFormProps = {
   plans: Pick<Plan, "slug" | "name">[];
-  freeTrialLabel: string;
   consent: string;
   successTitle: string;
   successBody: string;
@@ -34,7 +33,6 @@ type FormStatus = "idle" | "submitting" | "success" | "duplicate" | "error";
 
 export function LeadForm({
   plans,
-  freeTrialLabel,
   consent,
   successTitle,
   successBody,
@@ -103,7 +101,7 @@ export function LeadForm({
     } catch {
       setStatus("error");
       setMessage(
-        "We could not reach the server. Check your connection and try again, or message us on WhatsApp.",
+        "We could not reach the server. Check your connection and try again.",
       );
     }
   }
@@ -171,7 +169,6 @@ export function LeadForm({
             inputMode="tel"
             autoComplete="tel"
             required
-            placeholder="0801 234 5678"
             aria-invalid={errors.phone ? true : undefined}
             aria-describedby={describedBy("phone")}
           />
@@ -212,12 +209,15 @@ export function LeadForm({
             aria-invalid={errors.interest ? true : undefined}
             aria-describedby={describedBy("interest")}
           >
-            <option value="free-trial">{freeTrialLabel}</option>
-            {plans.map((plan) => (
-              <option key={plan.slug} value={plan.slug}>
-                {plan.name}
-              </option>
-            ))}
+            {plans.length > 0 ? (
+              plans.map((plan) => (
+                <option key={plan.slug} value={plan.slug}>
+                  {plan.name}
+                </option>
+              ))
+            ) : (
+              <option value="general-enquiry">General enquiry</option>
+            )}
           </select>
           {errors.interest ? (
             <p className="field-error" id={`${uid}-interest-error`}>
@@ -235,7 +235,7 @@ export function LeadForm({
             name="message"
             rows={compact ? 3 : 4}
             maxLength={800}
-            placeholder="Anything we should know before your first session?"
+            placeholder="How can we help?"
             aria-invalid={errors.message ? true : undefined}
             aria-describedby={describedBy("message")}
           />

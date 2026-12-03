@@ -8,7 +8,9 @@ export function GalleryPreview({ gallery }: { gallery: GalleryItem[] }) {
   if (items.length === 0) return null;
 
   return (
-    <div className="gallery-grid gallery-grid--preview">
+    <div
+      className={`gallery-grid gallery-grid--preview${items.length === 2 ? " gallery-grid--preview--two" : ""}`}
+    >
       {items.map((item, index) => (
         <Link
           key={item.id}
@@ -21,7 +23,11 @@ export function GalleryPreview({ gallery }: { gallery: GalleryItem[] }) {
             alt=""
             width={item.image.width}
             height={item.image.height}
-            sizes="(max-width: 640px) 92vw, (max-width: 1000px) 45vw, 340px"
+            sizes={
+              items.length === 2
+                ? "(max-width: 640px) 92vw, (max-width: 1000px) 45vw, 48vw"
+                : "(max-width: 640px) 92vw, (max-width: 1000px) 45vw, 340px"
+            }
           />
           <span className="gallery-tile__overlay" aria-hidden="true">
             <span className="gallery-tile__title">

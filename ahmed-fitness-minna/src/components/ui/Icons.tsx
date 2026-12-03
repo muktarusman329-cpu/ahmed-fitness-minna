@@ -45,6 +45,24 @@ export function MessageIcon(props: IconProps) {
   return <Svg path="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" {...props} />;
 }
 
+export function SearchIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="11" cy="11" r="8" />
+      <path d="M21 21l-4.35-4.35" />
+    </Svg>
+  );
+}
+
+export function XIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </Svg>
+  );
+}
+
 export function CheckIcon(props: IconProps) {
   return <Svg path="M20 6 9 17l-5-5" {...props} />;
 }

@@ -7,7 +7,7 @@ import {
   PHONE_ERROR,
 } from "./leads";
 
-const interests = ["basic", "premium", "free-trial"];
+const interests = ["basic", "premium", "general-enquiry"];
 
 function parseLead(input: Record<string, unknown>) {
   return createLeadSchema(interests).safeParse(input);
@@ -62,7 +62,7 @@ describe("createLeadSchema", () => {
       name: "Ada Okafor",
       phone: "0801 234 5678",
       email: "   ",
-      interest: "free-trial",
+      interest: "general-enquiry",
       message: "",
     });
 

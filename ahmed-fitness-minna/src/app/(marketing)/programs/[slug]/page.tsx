@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeftIcon, ClockIcon } from "@/components/ui/Icons";
 import { Badge } from "@/components/ui/Badge";
-import { ButtonLink } from "@/components/ui/ButtonLink";
 import { CtaBand } from "@/components/ui/CtaBand";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
@@ -16,11 +15,6 @@ type ProgramPageProps = {
   params: Promise<{ slug: string }>;
 };
 
-export async function generateStaticParams() {
-  const content = await getContent();
-  return content.programs.map((program) => ({ slug: program.slug }));
-}
-
 export async function generateMetadata({ params }: ProgramPageProps) {
   const { slug } = await params;
   const content = await getContent();
@@ -31,7 +25,6 @@ export async function generateMetadata({ params }: ProgramPageProps) {
     title: program.title,
     description: program.description,
     path: `/programs/${program.slug}`,
-    ogImage: `/og/program-${program.slug}.png`,
   });
 }
 
@@ -103,7 +96,6 @@ export default async function ProgramPage({ params }: ProgramPageProps) {
                 <dd>{slots.length}</dd>
               </div>
             </dl>
-            <ButtonLink href="/join">Book a free trial</ButtonLink>
           </div>
         </div>
 
@@ -118,11 +110,7 @@ export default async function ProgramPage({ params }: ProgramPageProps) {
                     <span className="plain-sessions__day">{slot.day}</span>
                     <time dateTime={slot.startTime}>{formatClockTime(slot.startTime)}</time>
                     <span className="plain-sessions__meta">
-                      {trainer ? (
-                        <Link href={`/trainers/${trainer.slug}`}>{trainer.name}</Link>
-                      ) : (
-                        "Coach to be confirmed"
-                      )}
+                      {trainer ? <Link href={`/trainers/${trainer.slug}`}>{trainer.name}</Link> : null}
                       {slot.womenOnly || program.womenOnly ? " · Women-only" : ""}
                     </span>
                   </li>

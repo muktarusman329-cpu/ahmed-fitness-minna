@@ -1,5 +1,6 @@
 import { ChevronDownIcon } from "@/components/ui/Icons";
 import type { GymConfig } from "@/config/schema";
+import { FaqSearchable } from "@/components/ui/FaqSearchable";
 
 export function FaqList({ faqs }: { faqs: GymConfig["faqs"] }) {
   if (faqs.length === 0) return null;
@@ -18,3 +19,5 @@ export function FaqList({ faqs }: { faqs: GymConfig["faqs"] }) {
     </div>
   );
 }
+
+export { FaqSearchable };

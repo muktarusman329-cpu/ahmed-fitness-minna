@@ -1,0 +1,157 @@
+import "server-only";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { NextResponse } from "next/server";
+import { getAuth, getAuthBaseURL } from "@/lib/auth";
+import { isMfaEnforcementEnabled } from "@/lib/auth-config";
+import {
+  canAccessMemberWith,
+  hasSatisfiedRoleMfa as hasSatisfiedRoleMfaWithPolicy,
+  hasPermission,
+  isAccountSuspended,
+  type AuthActor,
+} from "@/lib/authorization";
+import {
+  AUTH_PERMISSIONS,
+  AUTH_ROLES,
+  type AuthPermission,
+  type AuthRole,
+  getRoleAssignment,
+  isTrainerAssignedToMember,
+} from "@/server/identity";
+
+export type { AuthActor } from "@/lib/authorization";
+
+const privilegedRoles: AuthRole[] = ["Owner", "Administrator"];
+
+function hasSatisfiedRoleMfa(actor: AuthActor): boolean {
+  return hasSatisfiedRoleMfaWithPolicy(actor, isMfaEnforcementEnabled());
+}
+
+export async function getAuthActor(requestHeaders: Headers): Promise<AuthActor | null> {
+  const session = await getAuth().api.getSession({ headers: requestHeaders });
+  if (!session) return null;
+
+  const assignment = await getRoleAssignment(session.user.id);
+  if (!assignment || !AUTH_ROLES.includes(assignment.role)) return null;
+  if (isAccountSuspended(assignment.suspendedAt)) return null;
+
+  const permissions = Array.isArray(assignment.permissions)
+    ? assignment.permissions.filter((permission): permission is AuthPermission =>
+        AUTH_PERMISSIONS.includes(permission),
+      )
+    : [];
+
+  return {
+    userId: session.user.id,
+    name: session.user.name,
+    email: session.user.email,
+    role: assignment.role,
+    permissions,
+    twoFactorEnabled:
+      "twoFactorEnabled" in session.user && session.user.twoFactorEnabled === true,
+  };
+}
+
+export async function canAccessMember(
+  actor: AuthActor,
+  memberUserId: string,
+): Promise<boolean> {
+  return canAccessMemberWith(actor, memberUserId, isTrainerAssignedToMember);
+}
+
+export async function requirePageActor(): Promise<AuthActor> {
+  const actor = await getAuthActor(await headers());
+  if (!actor) redirect("/login");
+  return actor;
+}
+
+export async function requirePageRole(role: AuthRole | AuthRole[]): Promise<AuthActor> {
+  const actor = await requirePageActor();
+  if (!(Array.isArray(role) ? role : [role]).includes(actor.role)) redirect("/dashboard");
+  if (!hasSatisfiedRoleMfa(actor)) {
+    redirect("/admin/security");
+  }
+  return actor;
+}
+
+export async function requirePagePermission(permission: AuthPermission): Promise<AuthActor> {
+  const actor = await requirePageActor();
+  if (!hasSatisfiedRoleMfa(actor)) redirect("/admin/security");
+  if (!hasPermission(actor, permission)) redirect("/dashboard");
+  return actor;
+}
+
+export async function requireApiPermission(
+  requestHeaders: Headers,
+  permission: AuthPermission,
+): Promise<{ actor: AuthActor } | { response: NextResponse }> {
+  const actor = await getAuthActor(requestHeaders);
+  if (!actor) {
+    return {
+      response: NextResponse.json({ ok: false, message: "Authentication required." }, { status: 401 }),
+    };
+  }
+  if (!hasSatisfiedRoleMfa(actor)) {
+    return {
+      response: NextResponse.json(
+        { ok: false, message: "Complete multi-factor authentication setup first." },
+        { status: 403 },
+      ),
+    };
+  }
+  if (!hasPermission(actor, permission)) {
+    return {
+      response: NextResponse.json({ ok: false, message: "You do not have permission." }, { status: 403 }),
+    };
+  }
+  return { actor };
+}
+
+export function hasTrustedMutationOrigin(requestHeaders: Headers): boolean {
+  const origin = requestHeaders.get("origin");
+  if (!origin) return false;
+
+  const allowedOrigins = [getAuthBaseURL(), process.env.NEXT_PUBLIC_SITE_URL]
+    .filter((value): value is string => Boolean(value))
+    .map((value) => {
+      try {
+        return new URL(value).origin;
+      } catch {
+        return null;
+      }
+    })
+    .filter((value): value is string => value !== null);
+
+  return allowedOrigins.includes(origin);
+}
+
+export async function requireApiRole(
+  requestHeaders: Headers,
+  role: AuthRole,
+): Promise<{ actor: AuthActor } | { response: NextResponse }> {
+  const actor = await getAuthActor(requestHeaders);
+  if (!actor) {
+    return {
+      response: NextResponse.json({ ok: false, message: "Authentication required." }, { status: 401 }),
+    };
+  }
+  if (actor.role !== role) {
+    return {
+      response: NextResponse.json({ ok: false, message: "You do not have permission." }, { status: 403 }),
+    };
+  }
+  if (!hasSatisfiedRoleMfa(actor)) {
+    return {
+      response: NextResponse.json(
+        { ok: false, message: "Complete multi-factor authentication setup first." },
+        { status: 403 },
+      ),
+    };
+  }
+  return { actor };
+}
+
+export function isPrivilegedRole(role: AuthRole): boolean {
+  return privilegedRoles.includes(role);
+}

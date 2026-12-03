@@ -1,26 +1,43 @@
 import { MongoClient, type Db } from "mongodb";
+import { ensureDatabaseIndexGroup } from "@/lib/database-initialization";
 
 declare global {
+  var _gymMongoClient: MongoClient | undefined;
   var _gymMongoClientPromise: Promise<MongoClient> | undefined;
-  var _leadIndexPromise: Promise<void> | undefined;
 }
 
-function getClientPromise(): Promise<MongoClient> {
+export function getMongoClient(): MongoClient {
   const uri = process.env.MONGODB_URI;
   if (!uri) {
     throw new Error("MONGODB_URI is not set. Copy .env.example to .env.local and fill it in.");
   }
-  if (!global._gymMongoClientPromise) {
-    global._gymMongoClientPromise = new MongoClient(uri, {
+  if (!global._gymMongoClient) {
+    global._gymMongoClient = new MongoClient(uri, {
       serverSelectionTimeoutMS: 5000,
-    }).connect();
+    });
+  }
+  return global._gymMongoClient;
+}
+
+function getClientPromise(): Promise<MongoClient> {
+  if (!global._gymMongoClientPromise) {
+    global._gymMongoClientPromise = getMongoClient()
+      .connect()
+      .catch((error: unknown) => {
+        global._gymMongoClientPromise = undefined;
+        throw error;
+      });
   }
   return global._gymMongoClientPromise;
 }
 
+export function getMongoDb(): Db {
+  return getMongoClient().db(process.env.MONGODB_DB ?? "ahmed_fitness");
+}
+
 export async function getDb(): Promise<Db> {
-  const client = await getClientPromise();
-  return client.db(process.env.MONGODB_DB ?? "gym_template");
+  await getClientPromise();
+  return getMongoDb();
 }
 
 export type LeadEntry = {
@@ -35,15 +52,6 @@ export type LeadEntry = {
 export async function getLeadsCollection() {
   const db = await getDb();
   const col = db.collection<LeadEntry>("leads");
-  if (!global._leadIndexPromise) {
-    global._leadIndexPromise = col
-      .createIndex({ phone: 1, interest: 1, createdAt: -1 })
-      .then(() => undefined)
-      .catch((error) => {
-        global._leadIndexPromise = undefined;
-        throw error;
-      });
-  }
-  await global._leadIndexPromise;
+  await ensureDatabaseIndexGroup(db, "leads");
   return col;
 }

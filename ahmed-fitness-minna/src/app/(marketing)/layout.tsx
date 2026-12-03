@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { DemoBanner } from "@/components/layout/DemoBanner";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SkipLink } from "@/components/layout/SkipLink";
@@ -16,13 +15,11 @@ export default async function MarketingLayout({ children }: { children: ReactNod
   return (
     <>
       <SkipLink />
-      {content.isDemo && content.demoNotice ? (
-        <DemoBanner notice={content.demoNotice} />
-      ) : null}
       <SiteHeader
         brand={content.brand}
         navigation={content.navigation}
         whatsappHref={whatsappHref}
+        showJoin={content.leadForm.enabled}
       />
       <main id="main" tabIndex={-1}>
         {children}

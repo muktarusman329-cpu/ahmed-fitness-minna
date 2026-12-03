@@ -1,8 +1,38 @@
-# Admin routes (reserved)
+# Admin workspace
 
-Phase C adds the staff dashboard under this route group, for example `/admin`,
-`/admin/leads` and `/admin/content`. It is empty in Phase A on purpose.
+The `/admin` route is available to owners and administrators with verified
+multi-factor authentication. Its overview reads only operational totals and
+audit entries covered by the current actor's server-side permissions.
 
-No admin UI or credentials are shipped yet. The only server-side admin surface
-today is `GET /api/leads/export`, which is disabled unless `ADMIN_EXPORT_TOKEN`
-is at least 16 characters.
+The `/admin/settings` website workspace is available to owners and
+administrators granted `settings:write`. It has an overview plus dedicated
+general, branding, homepage, contact, social, SEO, navigation, and legal
+settings pages. All pages use the same validated settings API and
+`gymSettings` MongoDB collection with revision checks to prevent stale saves.
+Image paths are restricted to local paths under `public/`; assignments are
+entered by an authorized administrator rather than inferred from filenames
+and should be checked after saving.
+
+The `/admin/members` directory requires `members:read`; private contact fields
+and searching by email or phone require `members:private:read`. Member
+invitations, profile changes, and account suspension each require their
+specific permissions. Public signup and staff invitations create only Member
+accounts.
+
+The `/admin/trainers` page requires `trainers:read`; profile changes require
+`trainers:write`. Member assignments require both `assignments:manage` and
+`members:read`. Trainer access to an individual member is checked against an
+active assignment on every server-side read.
+
+The `/admin/staff` page requires `staff:read`. Permission changes require
+`staff:write`; administrators can grant only permissions they themselves
+hold, cannot change their own permissions, and cannot edit Owner permissions.
+Only the Owner can invite staff accounts, and Owner provisioning remains
+restricted to the secure bootstrap procedure.
+
+Membership plan, subscription, and verified payment interfaces are active.
+The owner supplies real plans and prices; no sample subscriptions or
+transactions are fabricated. Attendance, scheduled training sessions,
+workouts, and progress records are not implemented. The Reception role has a
+separate `/reception` shell for future entrance operations; check-in and QR
+verification are not active.

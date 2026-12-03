@@ -8,8 +8,10 @@ import "./globals.css";
 import { Analytics } from "@/components/Analytics";
 import { getContent } from "@/server/content";
 
+export const dynamic = "force-dynamic";
+
 export const viewport: Viewport = {
-  themeColor: "#0F172A",
+  themeColor: "#1C1C1C",
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
@@ -18,7 +20,7 @@ export const viewport: Viewport = {
 export async function generateMetadata(): Promise<Metadata> {
   const content = await getContent();
   return {
-    metadataBase: new URL(content.siteUrl),
+    metadataBase: content.siteUrl ? new URL(content.siteUrl) : undefined,
     title: {
       default: content.seo.title,
       template: `%s — ${content.brand.shortName}`,

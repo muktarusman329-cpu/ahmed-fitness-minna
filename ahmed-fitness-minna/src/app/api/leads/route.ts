@@ -17,7 +17,23 @@ function json(body: unknown, status = 200) {
 }
 
 export async function POST(request: Request) {
-  const content = await getContent();
+  let content: Awaited<ReturnType<typeof getContent>>;
+  try {
+    content = await getContent();
+  } catch (error) {
+    console.error(
+      "Lead configuration load failed:",
+      error instanceof Error ? error.name : "UnknownError",
+    );
+    return json(
+      {
+        ok: false,
+        message: "Our enquiry service is temporarily unavailable. Please try again later.",
+      },
+      503,
+    );
+  }
+
   const ip = getClientIp(request.headers);
   const limit = rateLimit(`leads:${ip}`, RATE_LIMIT, RATE_WINDOW_MS);
   if (!limit.allowed) {
@@ -97,7 +113,7 @@ export async function POST(request: Request) {
       {
         ok: false,
         message:
-          "We could not save your request right now. Please call or message us instead.",
+          "We could not save your request right now. Please try again later.",
       },
       503,
     );

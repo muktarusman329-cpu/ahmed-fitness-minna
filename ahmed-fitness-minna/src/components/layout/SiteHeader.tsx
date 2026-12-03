@@ -8,7 +8,7 @@ import { ButtonLink } from "@/components/ui/ButtonLink";
 import type { GymConfig } from "@/config/schema";
 import { useEffect, useRef } from "react";
 
-export function SiteHeader({ brand, navigation, whatsappHref }: SiteHeaderProps) {
+export function SiteHeader({ brand, navigation, whatsappHref, showJoin }: SiteHeaderProps) {
   const pathname = usePathname();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const previousOverflow = useRef("");
@@ -73,9 +73,11 @@ export function SiteHeader({ brand, navigation, whatsappHref }: SiteHeaderProps)
               <span>WhatsApp</span>
             </a>
           ) : null}
-          <ButtonLink href="/join" className="btn--compact">
-            Join now
-          </ButtonLink>
+          {showJoin ? (
+            <ButtonLink href="/join" className="btn--compact">
+              Join
+            </ButtonLink>
+          ) : null}
           <button
             type="button"
             className="menu-toggle"
@@ -123,9 +125,11 @@ export function SiteHeader({ brand, navigation, whatsappHref }: SiteHeaderProps)
           </ul>
         </nav>
         <div className="mobile-menu__actions">
-          <ButtonLink href="/join" className="btn" onClick={closeMenu}>
-            Join now
-          </ButtonLink>
+          {showJoin ? (
+            <ButtonLink href="/join" className="btn" onClick={closeMenu}>
+              Join
+            </ButtonLink>
+          ) : null}
           {whatsappHref ? (
             <ButtonLink
               variant="secondary"
@@ -148,4 +152,5 @@ type SiteHeaderProps = {
   brand: GymConfig["brand"];
   navigation: GymConfig["navigation"];
   whatsappHref: string | null;
+  showJoin: boolean;
 };

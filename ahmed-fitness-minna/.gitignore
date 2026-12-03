@@ -9,13 +9,3 @@ next-env.d.ts
 playwright-report
 test-results
 .shots
-gym.active.config.ts
-demo-assets/originals/
-demo-assets/cache/
-demo-assets/thumbnails/
-demo-assets/manual-originals/
-demo-assets/manual-candidates.json
-demo-assets/contact-sheet.html
-demo-assets/selection.json
-.template-package/
-template-package.tar.gz

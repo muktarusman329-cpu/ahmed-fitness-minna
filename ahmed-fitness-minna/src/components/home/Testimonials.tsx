@@ -3,10 +3,8 @@ import type { Testimonial } from "@/config/schema";
 
 export function Testimonials({
   testimonials,
-  isDemo,
 }: {
   testimonials: Testimonial[];
-  isDemo: boolean;
 }) {
   if (testimonials.length === 0) return null;
 
@@ -22,7 +20,7 @@ export function Testimonials({
               <figcaption>
                 <span className="testimonial-card__name">{testimonial.name}</span>
                 <span className="testimonial-card__detail">{testimonial.detail}</span>
-                {isDemo && testimonial.photo && (
+                {testimonial.photo ? (
                   <span className="testimonial-card__avatar">
                     <Image
                       src={testimonial.photo.src}
@@ -32,17 +30,12 @@ export function Testimonials({
                       loading="lazy"
                     />
                   </span>
-                )}
+                ) : null}
               </figcaption>
             </figure>
           </li>
         ))}
       </ul>
-      {isDemo ? (
-        <p className="testimonial-disclaimer">
-          Sample reviews for layout preview only; these are not verified member reviews.
-        </p>
-      ) : null}
     </>
   );
 }

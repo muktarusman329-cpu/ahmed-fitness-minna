@@ -9,7 +9,7 @@ import {
 
 /**
  * A small tangent-space normal map with a cross-hatch height field. Generated
- * at runtime so the template ships no texture files and no licensed imagery.
+ * at runtime so the scene needs no external image assets.
  */
 export function createKnurlNormalTexture(size = 256): DataTexture {
   const data = new Uint8Array(size * size * 4);

@@ -1,8 +1,7 @@
-const FALLBACK_URL = "https://example.com";
-
-export function getSiteUrl(): string {
+export function getSiteUrl(): string | null {
   const configured = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/+$/, "");
-  return configured || FALLBACK_URL;
+  if (configured) return configured;
+  return process.env.NODE_ENV === "production" ? null : "http://localhost:3000";
 }
 
 export function getWhatsAppHref(number: string, message: string): string | null {

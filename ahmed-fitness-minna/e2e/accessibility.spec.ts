@@ -1,21 +1,23 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { rawConfig } from "../gym.active.config";
 
 const routes = [
   "/",
   "/programs",
-  ...rawConfig.programs.map((program) => `/programs/${program.slug}`),
   "/schedule",
   "/pricing",
   "/trainers",
-  ...rawConfig.trainers.map((trainer) => `/trainers/${trainer.slug}`),
   "/gallery",
   "/about",
   "/contact",
   "/join",
   "/privacy",
   "/terms",
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+  "/verify-email",
   "/this-page-does-not-exist",
 ];
 
