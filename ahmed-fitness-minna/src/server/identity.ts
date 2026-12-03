@@ -1,5 +1,5 @@
 import "server-only";
-import type { Collection, Db, ObjectId } from "mongodb";
+import type { ClientSession, Collection, Db, ObjectId } from "mongodb";
 import { type AuthPermission } from "@/lib/auth-permissions";
 import { ensureDatabaseIndexGroup } from "@/lib/database-initialization";
 import { getDb } from "@/lib/mongodb";
@@ -88,6 +88,8 @@ export type AuditAction =
   | "membership.payment.verify.attempted"
   | "membership.payment.verified"
   | "membership.payment.verify.failed"
+  | "membership.payment.activation.failed"
+  | "membership.payment.late-success.detected"
   | "subscription.status.update.attempted"
   | "subscription.status.updated"
   | "subscription.status.update.failed"
@@ -350,8 +352,18 @@ export async function isTrainerAssignedToMember(
 export async function writeAuditEntry(
   entry: Omit<AuditEntry, "_id" | "gymId" | "occurredAt">,
   db?: Db,
+  session?: ClientSession,
 ): Promise<void> {
   const database = db ?? (await getDb());
+  // Callers that pass a session are inside a transaction where DDL is unsafe;
+  // they must pre-warm identity indexes before opening it.
+  if (session) {
+    await database.collection<AuditEntry>("auditLogs").insertOne(
+      { ...entry, gymId: GYM_ID, occurredAt: new Date() },
+      { session },
+    );
+    return;
+  }
   await ensureIdentityIndexes(database);
   await database.collection<AuditEntry>("auditLogs").insertOne({
     ...entry,

@@ -27,6 +27,8 @@ let providerTxId = 10_000;
 beforeAll(async () => {
   replSet = await MongoMemoryReplSet.create({
     replSet: { count: 1, storageEngine: "wiredTiger" },
+    // Keep the on-disk footprint small enough for constrained machines.
+    instanceOpts: [{ args: ["--oplogSize", "64"] }],
   });
   client = await MongoClient.connect(replSet.getUri());
 }, 180_000);
@@ -406,7 +408,7 @@ describe("partial failure during activation", () => {
     {
       label: "the subscription activation write",
       fault: { collection: "subscriptions", method: "updateOne" },
-      afterPaymentStatus: "succeeded",
+      afterPaymentStatus: "pending",
       afterSubscriptionStatus: "pending",
       expectedVerifiedAuditsAfterRetry: 1,
     },
@@ -418,9 +420,9 @@ describe("partial failure during activation", () => {
         match: (args) =>
           (args[0] as { action?: string } | undefined)?.action === "membership.payment.verified",
       },
-      afterPaymentStatus: "succeeded",
-      afterSubscriptionStatus: "active",
-      expectedVerifiedAuditsAfterRetry: 0,
+      afterPaymentStatus: "pending",
+      afterSubscriptionStatus: "pending",
+      expectedVerifiedAuditsAfterRetry: 1,
     },
   ];
 
@@ -552,6 +554,140 @@ describe("abandoned checkout", () => {
     );
     expect(retriedCheckout.status).toBe("pending");
     expect(retriedCheckout.authorizationUrl).toContain("checkout.paystack.com");
+  }, 60_000);
+});
+
+describe("late success", () => {
+  async function markPurchaseFailed(db: Db, paymentId: ObjectId, subscriptionId: ObjectId) {
+    await db
+      .collection("paymentTransactions")
+      .updateOne({ _id: paymentId }, { $set: { status: "failed", failureCode: "provider_failed" } });
+    await db
+      .collection("subscriptions")
+      .updateOne({ _id: subscriptionId }, { $set: { status: "failed" } });
+  }
+
+  async function seedActiveSubscription(db: Db, memberUserId: string): Promise<ObjectId> {
+    const now = new Date();
+    const _id = new ObjectId();
+    await db.collection("subscriptions").insertOne({
+      _id,
+      gymId: GYM_ID,
+      memberUserId,
+      memberProfileId: new ObjectId(),
+      planId: new ObjectId(),
+      planSnapshot,
+      paymentReference: makeReference(),
+      idempotencyKey: new ObjectId().toHexString(),
+      status: "active",
+      amountKobo: planSnapshot.priceNaira * 100,
+      currency: "NGN",
+      startsAt: new Date(now.getTime() - 24 * 60 * 60 * 1000),
+      expiresAt: new Date(now.getTime() + 20 * 24 * 60 * 60 * 1000),
+      activatedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return _id;
+  }
+
+  it("records a provider success for a failed payment for review and grants no access", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    await seedMember(db, memberId);
+    const reference = makeReference();
+    const { paymentId, subscriptionId, amountKobo } = await seedPendingPurchase(
+      db,
+      memberId,
+      reference,
+    );
+    await markPurchaseFailed(db, paymentId, subscriptionId);
+    // Paystack later reports the charge actually succeeded.
+    stubVerifyProvider({ reference, amount: amountKobo });
+
+    const result = await verifyMemberPayment(makeActor(memberId), reference, db);
+
+    expect(result.status).toBe("failed");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const payment = await db.collection("paymentTransactions").findOne({ _id: paymentId });
+    expect(payment?.status).toBe("failed");
+    expect(payment?.requiresReview).toBe(true);
+    expect(payment?.lateSuccessDetectedAt).toBeInstanceOf(Date);
+    expect(payment?.lateSuccessReferenceMatched).toBe(true);
+    expect(
+      await db
+        .collection("auditLogs")
+        .countDocuments({ action: "membership.payment.late-success.detected" }),
+    ).toBe(1);
+    const subscription = await db.collection("subscriptions").findOne({ _id: subscriptionId });
+    expect(subscription?.status).toBe("failed");
+    await expect(checkMembershipAccess({ memberUserId: memberId }, db)).resolves.toMatchObject({
+      eligible: false,
+      reason: "not_found",
+    });
+
+    // The review flag surfaces in the admin payments directory.
+    const adminView = await getAdminPayments(makeActor("admin-user", "Owner"), { status: "all" }, db);
+    expect(adminView.payments.find((entry) => entry.reference === reference)).toMatchObject({
+      status: "failed",
+      requiresReview: true,
+    });
+  }, 60_000);
+
+  it("does not disturb an existing active subscription or create a second one", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    await seedMember(db, memberId);
+    const activeSubscriptionId = await seedActiveSubscription(db, memberId);
+    const reference = makeReference();
+    const { paymentId, subscriptionId, amountKobo } = await seedPendingPurchase(
+      db,
+      memberId,
+      reference,
+    );
+    await markPurchaseFailed(db, paymentId, subscriptionId);
+    stubVerifyProvider({ reference, amount: amountKobo });
+
+    await expect(verifyMemberPayment(makeActor(memberId), reference, db)).resolves.toMatchObject({
+      status: "failed",
+    });
+
+    const activeSubscriptions = await db
+      .collection("subscriptions")
+      .find({ memberUserId: memberId, status: "active" })
+      .toArray();
+    expect(activeSubscriptions).toHaveLength(1);
+    expect(activeSubscriptions[0]?._id.toHexString()).toBe(activeSubscriptionId.toHexString());
+    await expect(checkMembershipAccess({ memberUserId: memberId }, db)).resolves.toMatchObject({
+      eligible: true,
+      reason: "active",
+    });
+  }, 60_000);
+
+  it("records a late success delivered again by webhook", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    const reference = makeReference();
+    const { paymentId, subscriptionId, amountKobo } = await seedPendingPurchase(
+      db,
+      memberId,
+      reference,
+    );
+    await markPurchaseFailed(db, paymentId, subscriptionId);
+    stubVerifyProvider({ reference, amount: amountKobo });
+
+    await expect(
+      processPaystackWebhookEvent({ event: "charge.success", data: { reference } }, db),
+    ).resolves.toBe("processed");
+
+    const payment = await db.collection("paymentTransactions").findOne({ _id: paymentId });
+    expect(payment?.status).toBe("failed");
+    expect(payment?.requiresReview).toBe(true);
+    expect(
+      await db
+        .collection("auditLogs")
+        .countDocuments({ action: "membership.payment.late-success.detected" }),
+    ).toBe(1);
   }, 60_000);
 });
 

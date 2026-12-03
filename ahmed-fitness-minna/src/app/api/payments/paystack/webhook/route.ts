@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error(
       "Paystack webhook processing failed:",
-      error instanceof Error ? error.name : "UnknownError",
+      error instanceof Error ? error.message : "UnknownError",
     );
     return NextResponse.json({ ok: false, message: "Webhook processing is temporarily unavailable." }, { status: 503 });
   }

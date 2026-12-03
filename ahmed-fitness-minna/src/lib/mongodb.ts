@@ -1,4 +1,4 @@
-import { MongoClient, type Db } from "mongodb";
+import { MongoClient, type ClientSession, type Db } from "mongodb";
 import { ensureDatabaseIndexGroup } from "@/lib/database-initialization";
 
 declare global {
@@ -38,6 +38,47 @@ export function getMongoDb(): Db {
 export async function getDb(): Promise<Db> {
   await getClientPromise();
   return getMongoDb();
+}
+
+const transactionSupport = new WeakMap<Db, Promise<void>>();
+
+export function assertTransactionSupport(db: Db): Promise<void> {
+  const existing = transactionSupport.get(db);
+  if (existing) return existing;
+  const check = db
+    .admin()
+    .command({ hello: 1 })
+    .then((info: { setName?: unknown }) => {
+      if (typeof info.setName !== "string" || !info.setName) {
+        throw new Error(
+          "MongoDB transactions require a replica set. Point MONGODB_URI at Atlas or a local replica set; see docs/mongodb-setup.md.",
+        );
+      }
+    })
+    .catch((error: unknown) => {
+      transactionSupport.delete(db);
+      throw error;
+    });
+  transactionSupport.set(db, check);
+  return check;
+}
+
+// All money-path writes go through one transaction; there is no
+// non-transactional fallback, so a standalone MongoDB fails loudly here.
+export async function withDatabaseTransaction<T>(
+  db: Db,
+  operation: (session: ClientSession) => Promise<T>,
+): Promise<T> {
+  await assertTransactionSupport(db);
+  const session = db.client.startSession();
+  try {
+    return await session.withTransaction(async () => operation(session), {
+      readConcern: { level: "snapshot" },
+      writeConcern: { w: "majority" },
+    });
+  } finally {
+    await session.endSession();
+  }
 }
 
 export type LeadEntry = {

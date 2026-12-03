@@ -187,7 +187,18 @@ function createDb() {
     }
     return existing;
   };
-  const db = { collection } as unknown as Db;
+  // The real code runs activation in a MongoDB transaction. This fake reports
+  // itself as a replica set and runs the callback inline; rollback semantics
+  // are covered by the replica-set integration tests.
+  const session = {
+    withTransaction: async <T,>(callback: () => Promise<T>): Promise<T> => callback(),
+    endSession: async () => undefined,
+  };
+  const db = {
+    collection,
+    admin: () => ({ command: async () => ({ setName: "rs0" }) }),
+    client: { startSession: () => session },
+  } as unknown as Db;
   return { db, collection };
 }
 
@@ -452,9 +463,9 @@ describe("payment integrity checks", () => {
     expect(subscription.status).toBe("pending");
   });
 
-  it("never activates a payment that is already marked failed", async () => {
+  it("flags a provider success on an already failed payment for review without activating it", async () => {
     const { db, collection } = createDb();
-    const { subscription } = seedPending(collection, {
+    const { payment, subscription } = seedPending(collection, {
       payment: { status: "failed", failureCode: "provider_failed" },
       subscription: { status: "failed" },
     });
@@ -462,8 +473,16 @@ describe("payment integrity checks", () => {
 
     await expect(verifyMemberPayment(actor, REF, db)).resolves.toMatchObject({ status: "failed" });
 
-    expect(fetchMock).not.toHaveBeenCalled();
+    // The provider is consulted so a late success is never ignored...
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // ...but nothing is activated; it is recorded for admin review.
     expect(subscription.status).toBe("failed");
+    expect(payment.requiresReview).toBe(true);
+    expect(audit.writeAuditEntry).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "membership.payment.late-success.detected" }),
+      expect.anything(),
+      expect.anything(),
+    );
   });
 });
 

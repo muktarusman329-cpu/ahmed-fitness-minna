@@ -1,8 +1,8 @@
 import "server-only";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { ObjectId, type Db } from "mongodb";
+import { ObjectId, type ClientSession, type Db } from "mongodb";
 import { checkoutRequestSchema } from "@/config/membership-schema";
-import { getDb } from "@/lib/mongodb";
+import { getDb, withDatabaseTransaction } from "@/lib/mongodb";
 import type { AuthActor } from "@/lib/authorization";
 import { ensureMemberProfile } from "@/server/member-management";
 import {
@@ -13,7 +13,7 @@ import {
   type PaymentTransactionRecord,
   type SubscriptionRecord,
 } from "@/server/membership-service";
-import { GYM_ID, writeAuditEntry } from "@/server/identity";
+import { ensureIdentityIndexes, GYM_ID, writeAuditEntry } from "@/server/identity";
 
 type PaystackTransaction = {
   status: string;
@@ -414,33 +414,67 @@ async function markTransactionFailed(
   db: Db,
   payment: PaymentTransactionRecord,
   failureCode: "provider_failed" | "verification_mismatch",
+  actorUserId: string | null,
 ): Promise<void> {
-  const now = new Date();
-  const changed = await payments(db).updateOne(
-    { _id: payment._id, status: "pending" },
-    { $set: { status: "failed", failureCode, updatedAt: now } },
-  );
-  if (changed.matchedCount) {
-    await subscriptions(db).updateOne(
+  await ensureIdentityIndexes(db);
+  await withDatabaseTransaction(db, async (session) => {
+    const now = new Date();
+    const changed = await payments(db).updateOne(
+      { _id: payment._id, status: "pending" },
+      { $set: { status: "failed", failureCode, updatedAt: now } },
+      { session },
+    );
+    if (!changed.matchedCount) {
+      const current = await payments(db).findOne({ _id: payment._id }, { session });
+      // Either already failed (idempotent replay) or activated elsewhere; in
+      // both cases there is nothing to fail.
+      if (current) return;
+      throw new Error("The failed payment could not be recorded.");
+    }
+    const failedSubscription = await subscriptions(db).updateOne(
       { _id: payment.subscriptionId, status: "pending" },
       { $set: { status: "failed", updatedAt: now } },
+      { session },
     );
-  }
+    if (!failedSubscription.matchedCount) {
+      const currentSubscription = await subscriptions(db).findOne(
+        { _id: payment.subscriptionId },
+        { session },
+      );
+      if (currentSubscription?.status !== "failed") {
+        throw new Error("The subscription could not be marked failed.");
+      }
+    }
+    await writeAuditEntry(
+      {
+        actorUserId,
+        targetUserId: payment.memberUserId,
+        action: "membership.payment.activation.failed",
+        changedSections: [`payment:${failureCode}`],
+      },
+      db,
+      session,
+    );
+  });
 }
 
 async function getMembershipPeriod(
   db: Db,
   subscription: SubscriptionRecord,
   verifiedAt: Date,
+  session?: ClientSession,
 ): Promise<{ startsAt: Date; expiresAt: Date; renewedFrom: ObjectId | null }> {
   const current = await subscriptions(db)
-    .find({
-      gymId: GYM_ID,
-      memberUserId: subscription.memberUserId,
-      _id: { $ne: subscription._id },
-      status: { $in: ["active", "cancelled"] },
-      expiresAt: { $gt: verifiedAt },
-    })
+    .find(
+      {
+        gymId: GYM_ID,
+        memberUserId: subscription.memberUserId,
+        _id: { $ne: subscription._id },
+        status: { $in: ["active", "cancelled"] },
+        expiresAt: { $gt: verifiedAt },
+      },
+      session ? { session } : undefined,
+    )
     .sort({ expiresAt: -1 })
     .limit(1)
     .next();
@@ -463,101 +497,158 @@ async function activateVerifiedPayment(
     providerTransaction.amount !== payment.amountKobo ||
     providerTransaction.currency !== "NGN"
   ) {
-    await markTransactionFailed(db, payment, "verification_mismatch");
+    await markTransactionFailed(db, payment, "verification_mismatch", payment.memberUserId);
     return "failed";
   }
   if (providerTransaction.status !== "success") {
     if (providerTransaction.status === "failed" || providerTransaction.status === "abandoned") {
-      await markTransactionFailed(db, payment, "provider_failed");
+      await markTransactionFailed(db, payment, "provider_failed", payment.memberUserId);
       return "failed";
     }
     return "pending";
   }
 
-  const subscription = await subscriptions(db).findOne({
-    _id: payment.subscriptionId,
-    gymId: GYM_ID,
-    memberUserId: payment.memberUserId,
-    paymentReference: payment.reference,
-  });
-  if (!subscription) throw new Error("The membership record for this payment could not be found.");
+  await ensureIdentityIndexes(db);
 
-  let verifiedPayment = await payments(db).findOne({ _id: payment._id });
-  if (!verifiedPayment) throw new Error("The payment record could not be found.");
-  if (verifiedPayment.status === "failed") return "failed";
+  // The provider call has already happened; everything that commits the
+  // membership (payment, subscription, audit) is one transaction.
+  return withDatabaseTransaction<"succeeded" | "pending" | "failed">(db, async (session) => {
+    const subscription = await subscriptions(db).findOne(
+      {
+        _id: payment.subscriptionId,
+        gymId: GYM_ID,
+        memberUserId: payment.memberUserId,
+        paymentReference: payment.reference,
+      },
+      { session },
+    );
+    if (!subscription) throw new Error("The membership record for this payment could not be found.");
 
-  if (verifiedPayment.status === "pending") {
-    const verifiedAt = new Date();
-    const period = await getMembershipPeriod(db, subscription, verifiedAt);
-    const paidAt = providerTransaction.paid_at ? new Date(providerTransaction.paid_at) : verifiedAt;
-    const update = await payments(db).updateOne(
-      { _id: payment._id, status: "pending" },
+    let verifiedPayment = await payments(db).findOne({ _id: payment._id }, { session });
+    if (!verifiedPayment) throw new Error("The payment record could not be found.");
+    if (verifiedPayment.status === "failed") return "failed";
+
+    if (verifiedPayment.status === "pending") {
+      const verifiedAt = new Date();
+      const period = await getMembershipPeriod(db, subscription, verifiedAt, session);
+      const paidAt = providerTransaction.paid_at
+        ? new Date(providerTransaction.paid_at)
+        : verifiedAt;
+      await payments(db).updateOne(
+        { _id: payment._id, status: "pending" },
+        {
+          $set: {
+            status: "succeeded",
+            providerTransactionId: String(providerTransaction.id),
+            paidAt: Number.isFinite(paidAt.getTime()) ? paidAt : verifiedAt,
+            verifiedAt,
+            membershipStartsAt: period.startsAt,
+            membershipExpiresAt: period.expiresAt,
+            ...(period.renewedFrom
+              ? { membershipRenewedFromSubscriptionId: period.renewedFrom }
+              : {}),
+            updatedAt: verifiedAt,
+          },
+        },
+        { session },
+      );
+      verifiedPayment = await payments(db).findOne({ _id: payment._id }, { session });
+      if (!verifiedPayment) throw new Error("The verified payment record could not be reloaded.");
+    }
+    if (verifiedPayment.status !== "succeeded") return "failed";
+    if (!verifiedPayment.membershipStartsAt || !verifiedPayment.membershipExpiresAt) {
+      throw new Error("The verified payment has no saved membership period.");
+    }
+
+    const activated = await subscriptions(db).updateOne(
+      { _id: subscription._id, gymId: GYM_ID, status: "pending" },
       {
         $set: {
-          status: "succeeded",
-          providerTransactionId: String(providerTransaction.id),
-          paidAt: Number.isFinite(paidAt.getTime()) ? paidAt : verifiedAt,
-          verifiedAt,
-          membershipStartsAt: period.startsAt,
-          membershipExpiresAt: period.expiresAt,
-          ...(period.renewedFrom
-            ? { membershipRenewedFromSubscriptionId: period.renewedFrom }
+          status: "active",
+          startsAt: verifiedPayment.membershipStartsAt,
+          expiresAt: verifiedPayment.membershipExpiresAt,
+          activatedAt: verifiedPayment.verifiedAt ?? new Date(),
+          ...(verifiedPayment.membershipRenewedFromSubscriptionId
+            ? {
+                renewedFromSubscriptionId:
+                  verifiedPayment.membershipRenewedFromSubscriptionId,
+              }
             : {}),
-          updatedAt: verifiedAt,
+          updatedAt: new Date(),
         },
       },
+      { session },
     );
-    if (update.matchedCount) {
-      verifiedPayment = await payments(db).findOne({ _id: payment._id });
+    if (!activated.matchedCount) {
+      const currentSubscription = await subscriptions(db).findOne(
+        { _id: subscription._id },
+        { session },
+      );
+      if (
+        currentSubscription?.status !== "active" ||
+        currentSubscription.startsAt?.getTime() !== verifiedPayment.membershipStartsAt.getTime() ||
+        currentSubscription.expiresAt?.getTime() !== verifiedPayment.membershipExpiresAt.getTime()
+      ) {
+        throw new Error("The verified payment could not activate its membership.");
+      }
     } else {
-      verifiedPayment = await payments(db).findOne({ _id: payment._id });
+      await writeAuditEntry(
+        {
+          actorUserId: payment.memberUserId,
+          targetUserId: payment.memberUserId,
+          action: "membership.payment.verified",
+          changedSections: ["payment:succeeded", "subscription:active"],
+        },
+        db,
+        session,
+      );
     }
-    if (!verifiedPayment) throw new Error("The verified payment record could not be reloaded.");
-  }
-  if (verifiedPayment.status !== "succeeded") return "failed";
-  if (!verifiedPayment.membershipStartsAt || !verifiedPayment.membershipExpiresAt) {
-    throw new Error("The verified payment has no saved membership period.");
-  }
+    return "succeeded";
+  });
+}
 
-  const activated = await subscriptions(db).updateOne(
-    { _id: subscription._id, gymId: GYM_ID, status: "pending" },
-    {
-      $set: {
-        status: "active",
-        startsAt: verifiedPayment.membershipStartsAt,
-        expiresAt: verifiedPayment.membershipExpiresAt,
-        activatedAt: verifiedPayment.verifiedAt ?? new Date(),
-        ...(verifiedPayment.membershipRenewedFromSubscriptionId
-          ? {
-              renewedFromSubscriptionId:
-                verifiedPayment.membershipRenewedFromSubscriptionId,
-            }
-          : {}),
-        updatedAt: new Date(),
+async function recordLateSuccess(
+  db: Db,
+  payment: PaymentTransactionRecord,
+  providerTransaction: PaystackTransaction,
+  actorUserId: string | null,
+): Promise<void> {
+  const detectedAt = new Date();
+  const matches =
+    providerTransaction.reference === payment.reference &&
+    providerTransaction.amount === payment.amountKobo &&
+    providerTransaction.currency === "NGN";
+  await ensureIdentityIndexes(db);
+  await withDatabaseTransaction(db, async (session) => {
+    const changed = await payments(db).updateOne(
+      { _id: payment._id, status: "failed", requiresReview: { $ne: true } },
+      {
+        $set: {
+          requiresReview: true,
+          lateSuccessDetectedAt: detectedAt,
+          lateSuccessProviderTransactionId: String(providerTransaction.id),
+          lateSuccessReferenceMatched: matches,
+          updatedAt: detectedAt,
+        },
       },
-    },
-  );
-  if (!activated.matchedCount) {
-    const currentSubscription = await subscriptions(db).findOne({ _id: subscription._id });
-    if (
-      currentSubscription?.status !== "active" ||
-      currentSubscription.startsAt?.getTime() !== verifiedPayment.membershipStartsAt.getTime() ||
-      currentSubscription.expiresAt?.getTime() !== verifiedPayment.membershipExpiresAt.getTime()
-    ) {
-      throw new Error("The verified payment could not activate its membership.");
+      { session },
+    );
+    if (!changed.matchedCount) {
+      const current = await payments(db).findOne({ _id: payment._id }, { session });
+      if (current?.requiresReview === true) return;
+      throw new Error("The late payment success could not be recorded for review.");
     }
-  } else {
     await writeAuditEntry(
       {
-        actorUserId: payment.memberUserId,
+        actorUserId,
         targetUserId: payment.memberUserId,
-        action: "membership.payment.verified",
-        changedSections: ["payment:succeeded", "subscription:active"],
+        action: "membership.payment.late-success.detected",
+        changedSections: [matches ? "payment:late-success" : "payment:late-success-mismatch"],
       },
       db,
+      session,
     );
-  }
-  return "succeeded";
+  });
 }
 
 async function verifyAndProcessPayment(
@@ -577,7 +668,15 @@ async function verifyAndProcessPayment(
     db,
   );
   try {
-    if (payment.status === "failed") return { status: "failed", reference };
+    if (payment.status === "failed") {
+      // A provider success on a payment we already failed must never be
+      // ignored: flag it for admin review, but do not activate anything.
+      const providerTransaction = await getVerifiedProviderTransaction(reference);
+      if (providerTransaction?.status === "success") {
+        await recordLateSuccess(db, payment, providerTransaction, actorUserId);
+      }
+      return { status: "failed", reference };
+    }
     if (payment.status === "succeeded") {
       const subscription = await subscriptions(db).findOne({ _id: payment.subscriptionId });
       if (subscription?.status === "pending") {
@@ -594,17 +693,6 @@ async function verifyAndProcessPayment(
     const providerTransaction = await getVerifiedProviderTransaction(reference);
     if (!providerTransaction) throw new Error("Payment verification is unavailable.");
     const status = await activateVerifiedPayment(db, payment, providerTransaction);
-    if (status === "failed") {
-      await writeAuditEntry(
-        {
-          actorUserId,
-          targetUserId: payment.memberUserId,
-          action: "membership.payment.verify.failed",
-          changedSections: ["payment:failed"],
-        },
-        db,
-      );
-    }
     return { status, reference };
   } catch (error) {
     try {

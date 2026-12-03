@@ -36,6 +36,8 @@ const fetchMock = vi.fn();
 beforeAll(async () => {
   replSet = await MongoMemoryReplSet.create({
     replSet: { count: 1, storageEngine: "wiredTiger" },
+    // Keep the on-disk footprint small enough for constrained machines.
+    instanceOpts: [{ args: ["--oplogSize", "64"] }],
   });
   client = await MongoClient.connect(replSet.getUri());
 }, 180_000);
@@ -273,11 +275,12 @@ describe("POST /api/payments/paystack/webhook with the real service", () => {
     const first = await POST(webhookRequest(body));
     expect(first.status).toBe(503);
 
-    // The member has been charged, but the membership did not activate: the
-    // "paid but locked out" window, visible through the endpoint's 503.
+    // The activation transaction rolled back completely: nothing is
+    // half-saved, and the endpoint reports 503 so Paystack retries.
     const afterFailure = await readState(db, paymentId, subscriptionId);
-    expect(afterFailure.payment?.status).toBe("succeeded");
+    expect(afterFailure.payment?.status).toBe("pending");
     expect(afterFailure.subscription?.status).toBe("pending");
+    expect(afterFailure.verifiedAudits).toBe(0);
     await expect(checkMembershipAccess({ memberUserId: memberId }, db)).resolves.toMatchObject({
       eligible: false,
       reason: "not_found",

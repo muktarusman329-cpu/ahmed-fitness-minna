@@ -15,7 +15,8 @@ npm run dev
 Configure local MongoDB, authentication, and email settings in `.env.local`.
 Never commit that file or paste its secrets into chat, screenshots, or tickets.
 See [AUTHENTICATION.md](AUTHENTICATION.md) for identity setup and secure owner
-provisioning.
+provisioning, and [docs/mongodb-setup.md](docs/mongodb-setup.md) for the
+replica-set requirement (transactions are required for payments).
 
 ## Verification
 

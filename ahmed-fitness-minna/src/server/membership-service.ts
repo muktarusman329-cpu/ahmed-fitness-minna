@@ -79,6 +79,10 @@ export type PaymentTransactionRecord = {
   paidAt?: Date;
   verifiedAt?: Date;
   failureCode?: string;
+  requiresReview?: boolean;
+  lateSuccessDetectedAt?: Date;
+  lateSuccessProviderTransactionId?: string;
+  lateSuccessReferenceMatched?: boolean;
   initializationState?: "initializing" | "ready" | "unknown" | "rejected";
   initializationAttemptedAt?: Date;
   membershipStartsAt?: Date;
@@ -119,6 +123,8 @@ type DirectoryPaymentRow = {
   currency: "NGN";
   providerTransactionId?: string;
   paidAt?: Date;
+  requiresReview?: boolean;
+  lateSuccessDetectedAt?: Date;
   createdAt: Date;
   authUser: { name: string; email: string };
   profile?: { fullName: string; memberNumber: string } | null;
@@ -214,6 +220,8 @@ export type AdminPaymentView = {
   currency: "NGN";
   providerTransactionId: string | null;
   paidAt: string | null;
+  requiresReview: boolean;
+  lateSuccessDetectedAt: string | null;
   createdAt: string;
 };
 
@@ -903,6 +911,8 @@ export async function getAdminPayments(
               currency: 1,
               providerTransactionId: 1,
               paidAt: 1,
+              requiresReview: 1,
+              lateSuccessDetectedAt: 1,
               createdAt: 1,
               authUser: 1,
               profile: 1,
@@ -932,6 +942,8 @@ export async function getAdminPayments(
       currency: payment.currency,
       providerTransactionId: payment.providerTransactionId ?? null,
       paidAt: safeDate(payment.paidAt),
+      requiresReview: payment.requiresReview === true,
+      lateSuccessDetectedAt: safeDate(payment.lateSuccessDetectedAt),
       createdAt: payment.createdAt.toISOString(),
     })),
     total: result?.meta[0]?.total ?? 0,

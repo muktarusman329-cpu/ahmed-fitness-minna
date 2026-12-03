@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error(
       "Member payment verification failed:",
-      error instanceof Error ? error.name : "UnknownError",
+      error instanceof Error ? error.message : "UnknownError",
     );
     return NextResponse.json(
       { ok: false, message: "Payment status could not be verified. Try again shortly." },
