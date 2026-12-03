@@ -1,9 +1,9 @@
 import Image from "next/image";
-import type { CSSProperties } from "react";
 import { CtaBand } from "@/components/ui/CtaBand";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
+import { imageFrameStyle } from "@/lib/images";
 import { pageMetadata } from "@/lib/metadata";
 import { getContent } from "@/server/content";
 
@@ -18,24 +18,13 @@ export async function generateMetadata() {
 
 export default async function AboutPage() {
   const content = await getContent();
-  const hasAboutContent = Boolean(
+  const hasPrimaryAboutContent = Boolean(
     content.about.title ||
       content.about.intro ||
       content.about.paragraphs.length ||
       content.about.image,
   );
-  const primaryImageStyle: CSSProperties | undefined = content.about.image
-    ? {
-        width: `min(100%, ${content.about.image.width}px)`,
-        aspectRatio: `${content.about.image.width} / ${content.about.image.height}`,
-      }
-    : undefined;
-  const secondaryImageStyle: CSSProperties | undefined = content.about.secondaryImage
-    ? {
-        width: `min(100%, ${content.about.secondaryImage.width}px)`,
-        aspectRatio: `${content.about.secondaryImage.width} / ${content.about.secondaryImage.height}`,
-      }
-    : undefined;
+  const hasAboutContent = hasPrimaryAboutContent || Boolean(content.about.secondaryImage);
 
   return (
     <>
@@ -44,10 +33,10 @@ export default async function AboutPage() {
         intro={content.about.intro || undefined}
       />
       <Section>
-        {hasAboutContent ? (
+        {hasPrimaryAboutContent ? (
           <div className="about-layout">
             {content.about.image ? (
-              <div className="about-media" style={primaryImageStyle}>
+              <div className="about-media" style={imageFrameStyle(content.about.image)}>
                 <Image
                   src={content.about.image.src}
                   alt={content.about.image.alt}
@@ -63,14 +52,14 @@ export default async function AboutPage() {
               ))}
             </div>
           </div>
-        ) : (
+        ) : hasAboutContent ? null : (
           <EmptyState
             title="About information not published"
             body="A description of AHMED FITNESS has not been configured."
           />
         )}
         {content.about.secondaryImage ? (
-          <figure className="about-secondary" style={secondaryImageStyle}>
+          <figure className="about-secondary" style={imageFrameStyle(content.about.secondaryImage)}>
             <Image
               src={content.about.secondaryImage.src}
               alt={content.about.secondaryImage.alt}

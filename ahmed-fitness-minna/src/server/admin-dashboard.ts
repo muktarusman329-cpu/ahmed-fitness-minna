@@ -32,6 +32,22 @@ type MonthlyAggregate = {
   value: number;
 };
 
+export type ActiveMemberEntry = {
+  memberUserId: string;
+  memberName: string;
+  memberNumber: string;
+  checkIns: number;
+};
+
+type ActiveMemberAggregate = {
+  _id: string;
+  memberName: string;
+  memberNumber: string;
+  checkIns: number;
+};
+
+const ACTIVE_MEMBER_WINDOW_DAYS = 30;
+
 function getMonthKeys(at: Date, count: number): string[] {
   const parts = new Intl.DateTimeFormat("en-NG", {
     timeZone: "Africa/Lagos",
@@ -69,6 +85,57 @@ function fillMonthlyValues(
 ): MonthlyValue[] {
   const values = new Map(records.map((record) => [record._id, record.value]));
   return months.map((month) => ({ month, value: values.get(month) ?? 0 }));
+}
+
+/** Ranks members by recorded check-ins so the dashboard never invents a leaderboard. */
+export async function getMostActiveMembers(
+  actor: AuthActor,
+  at = new Date(),
+  limit = 5,
+): Promise<ActiveMemberEntry[] | null> {
+  if (!hasPermission(actor, "attendance:verify")) return null;
+
+  const db = await getDb();
+  const todayKey = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Lagos",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(at);
+  const windowStart = new Date(`${todayKey}T00:00:00.000Z`);
+  windowStart.setUTCDate(windowStart.getUTCDate() - (ACTIVE_MEMBER_WINDOW_DAYS - 1));
+  const fromKey = windowStart.toISOString().slice(0, 10);
+
+  const rows = await db
+    .collection("attendanceRecords")
+    .aggregate<ActiveMemberAggregate>([
+      {
+        $match: {
+          gymId: GYM_ID,
+          checkInDate: { $gte: fromKey, $lte: todayKey },
+        },
+      },
+      {
+        $group: {
+          _id: "$memberUserId",
+          memberName: { $first: "$memberName" },
+          memberNumber: { $first: "$memberNumber" },
+          checkIns: { $sum: 1 },
+        },
+      },
+      { $sort: { checkIns: -1, memberName: 1 } },
+      { $limit: limit },
+    ])
+    .toArray();
+
+  return rows
+    .filter((row) => typeof row._id === "string" && row.checkIns > 0)
+    .map((row) => ({
+      memberUserId: row._id,
+      memberName: row.memberName,
+      memberNumber: row.memberNumber,
+      checkIns: row.checkIns,
+    }));
 }
 
 export async function getAdminDashboardSnapshot(

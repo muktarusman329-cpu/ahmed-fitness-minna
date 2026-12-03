@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { GymSettingsForm } from "@/components/admin/GymSettingsForm";
-import { WebsiteSettingsNavigation } from "@/components/admin/WebsiteSettingsWorkspace";
+import { WebsiteSettingsHeader } from "@/components/admin/WebsiteSettingsWorkspace";
+import { WebsiteSettingsNav } from "@/components/admin/WebsiteSettingsNav";
 import { DashboardShell } from "@/components/auth/DashboardShell";
 import { getWebsiteSettingsPage } from "@/config/website-settings-pages";
 import { requirePagePermission } from "@/server/authz";
@@ -25,22 +26,26 @@ export default async function WebsiteSettingsCategoryPage({
       actor={actor}
       title="Website settings"
       description="Manage the published identity and content for your public website."
+      hidePageHeading
     >
-      <div className="website-settings">
-        <WebsiteSettingsNavigation active={section.id} />
-        <div className="website-settings-main">
-          <div className="website-settings-section-heading">
-            <div>
-              <span className="website-settings-kicker">WEBSITE CONFIGURATION</span>
-              <h2>{section.label}</h2>
-            </div>
-            <p>{section.description}</p>
-          </div>
-          <GymSettingsForm
-            section={section.id}
-            initialSettings={snapshot.settings}
-            initialRevision={snapshot.revision}
-          />
+      <div className="cms-settings">
+        <WebsiteSettingsHeader
+          eyebrow="Website configuration"
+          title={section.label}
+          description={section.description}
+          revision={snapshot.revision}
+          updatedAt={snapshot.updatedAt}
+        />
+        <div className="cms-settings__layout">
+          <WebsiteSettingsNav active={section.id} />
+          <main className="cms-settings__main">
+            <GymSettingsForm
+              section={section.id}
+              initialSettings={snapshot.settings}
+              initialRevision={snapshot.revision}
+              siteUrl={content.siteUrl}
+            />
+          </main>
         </div>
       </div>
     </DashboardShell>

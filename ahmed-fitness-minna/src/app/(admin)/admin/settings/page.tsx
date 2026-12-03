@@ -1,7 +1,8 @@
 import {
-  WebsiteSettingsNavigation,
+  WebsiteSettingsHeader,
   WebsiteSettingsOverview,
 } from "@/components/admin/WebsiteSettingsWorkspace";
+import { WebsiteSettingsNav } from "@/components/admin/WebsiteSettingsNav";
 import { DashboardShell } from "@/components/auth/DashboardShell";
 import { getContent } from "@/server/content";
 import { getGymSettings } from "@/server/gym-settings";
@@ -17,25 +18,25 @@ export default async function AdminSettingsPage() {
       actor={actor}
       title="Website settings"
       description="Manage the published identity and content for your public website."
+      hidePageHeading
     >
-      <div className="website-settings">
-        <WebsiteSettingsNavigation active="overview" />
-        <div className="website-settings-main">
-          <div className="website-settings-section-heading">
-            <div>
-              <span className="website-settings-kicker">WEBSITE WORKSPACE</span>
-              <h2>Configuration overview</h2>
-            </div>
-            <p>
-              Changes are validated and saved to the shared gym settings record. Approved image
-              paths must be entered explicitly.
-            </p>
-          </div>
-          <WebsiteSettingsOverview
-            settings={snapshot.settings}
-            revision={snapshot.revision}
-            updatedAt={snapshot.updatedAt}
-          />
+      <div className="cms-settings">
+        <WebsiteSettingsHeader
+          eyebrow="Website workspace"
+          title="Website control centre"
+          description="Review the identity, content and publishing state of the public AHMED FITNESS website. Changes save directly to the shared website record."
+          revision={snapshot.revision}
+          updatedAt={snapshot.updatedAt}
+        />
+        <div className="cms-settings__layout">
+          <WebsiteSettingsNav active="overview" />
+          <main className="cms-settings__main">
+            <WebsiteSettingsOverview
+              settings={snapshot.settings}
+              revision={snapshot.revision}
+              updatedAt={snapshot.updatedAt}
+            />
+          </main>
         </div>
       </div>
     </DashboardShell>

@@ -6,7 +6,15 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { authClient } from "@/lib/auth-client";
 import { hasPermission } from "@/lib/authorization";
 import { Logo } from "@/components/ui/Logo";
-import { CloseIcon, DumbbellIcon, MenuIcon, ShieldCheckIcon, UsersIcon } from "@/components/ui/Icons";
+import { GlobalSearch, type SearchDestination } from "@/components/admin/GlobalSearch";
+import {
+  BellIcon,
+  CloseIcon,
+  DumbbellIcon,
+  MenuIcon,
+  ShieldCheckIcon,
+  UsersIcon,
+} from "@/components/ui/Icons";
 import type { GymConfig } from "@/config/schema";
 import type { AuthActor } from "@/server/authz";
 
@@ -17,6 +25,7 @@ type DashboardShellProps = {
   description: string;
   children: ReactNode;
   dateLabel?: string;
+  hidePageHeading?: boolean;
 };
 
 type NavigationItem = {
@@ -59,6 +68,7 @@ export function DashboardShell({
   description,
   children,
   dateLabel,
+  hidePageHeading = false,
 }: DashboardShellProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -233,6 +243,15 @@ export function DashboardShell({
     { label: "Gym management", items: gymItems },
     { label: "Configuration", items: configurationItems },
   ].filter((section) => section.items.length > 0);
+  const searchDestinations: SearchDestination[] = sections.flatMap((section) =>
+    section.items.map((item) => ({
+      href: item.href,
+      label: item.label,
+      group: section.label,
+    })),
+  );
+  const canSearchMembers = hasPermission(actor, "members:read");
+  const canReadAudit = hasPermission(actor, "audit:read");
 
   function isActive(href: string) {
     return href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
@@ -316,31 +335,45 @@ export function DashboardShell({
 
       <div className="admin-main">
         <header className="admin-topbar">
-          <button
-            ref={menuButtonRef}
-            className="admin-topbar__menu"
-            type="button"
-            aria-label="Open navigation menu"
-            aria-expanded={sidebarOpen}
-            onClick={() => setSidebarOpen(true)}
-          >
-            <MenuIcon size={21} />
-          </button>
-          <button
-            className="admin-topbar__collapse"
-            type="button"
-            aria-label={sidebarPinned ? "Collapse sidebar" : "Pin sidebar expanded"}
-            aria-pressed={sidebarPinned}
-            aria-expanded={sidebarExpanded}
-            onClick={toggleSidebarPinned}
-          >
-            <DashboardGlyph name="collapse" />
-          </button>
-          <div className="admin-topbar__context">
-            <span>AHMED FITNESS</span>
-            {dateLabel ? <time>{dateLabel}</time> : null}
+          <div className="admin-topbar__lead">
+            <button
+              ref={menuButtonRef}
+              className="admin-topbar__menu"
+              type="button"
+              aria-label="Open navigation menu"
+              aria-expanded={sidebarOpen}
+              onClick={() => setSidebarOpen(true)}
+            >
+              <MenuIcon size={21} />
+            </button>
+            <button
+              className="admin-topbar__collapse"
+              type="button"
+              aria-label={sidebarPinned ? "Collapse sidebar" : "Pin sidebar expanded"}
+              aria-pressed={sidebarPinned}
+              aria-expanded={sidebarExpanded}
+              onClick={toggleSidebarPinned}
+            >
+              <DashboardGlyph name="collapse" />
+            </button>
+            <div className="admin-topbar__context">
+              <span>AHMED FITNESS</span>
+              {dateLabel ? <time>{dateLabel}</time> : null}
+            </div>
           </div>
-          <details className="admin-profile">
+          <GlobalSearch destinations={searchDestinations} canSearchMembers={canSearchMembers} />
+          <div className="admin-topbar__actions">
+            {canReadAudit ? (
+              <Link
+                className="admin-topbar__icon-button"
+                href="/admin#recent-activity"
+                aria-label="Recent administrative activity"
+                title="Recent administrative activity"
+              >
+                <BellIcon size={19} aria-hidden="true" />
+              </Link>
+            ) : null}
+            <details className="admin-profile">
             <summary aria-label={`Open ${actor.name}'s profile menu`}>
               <span className="admin-profile__avatar" aria-hidden="true">
                 {actor.name.trim().charAt(0).toUpperCase()}
@@ -356,15 +389,18 @@ export function DashboardShell({
               <Link href="/admin/security">Security settings</Link>
               <button type="button" onClick={signOut}>Sign out</button>
             </div>
-          </details>
+            </details>
+          </div>
         </header>
 
         <section className="admin-content">
-          <div className="admin-page-heading">
-            <p className="auth-eyebrow">{actor.role} workspace</p>
-            <h1 className="dashboard-title">{title}</h1>
-            <p className="dashboard-description">{description}</p>
-          </div>
+          {hidePageHeading ? null : (
+            <div className="admin-page-heading">
+              <p className="auth-eyebrow">{actor.role} workspace</p>
+              <h1 className="dashboard-title">{title}</h1>
+              <p className="dashboard-description">{description}</p>
+            </div>
+          )}
           {children}
         </section>
       </div>

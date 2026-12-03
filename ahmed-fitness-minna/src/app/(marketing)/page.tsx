@@ -15,6 +15,7 @@ import { ProgramCard } from "@/components/programs/ProgramCard";
 import { TrainerCard } from "@/components/trainers/TrainerCard";
 import { pageMetadata } from "@/lib/metadata";
 import { buildGymJsonLd } from "@/lib/jsonld";
+import { imageFrameStyle } from "@/lib/images";
 import { getContent } from "@/server/content";
 import { getPublishedMembershipPlans } from "@/server/membership-service";
 import Image from "next/image";
@@ -36,51 +37,48 @@ export default async function HomePage() {
     getContent(),
     getPublishedMembershipPlans(),
   ]);
+  const hasPrimaryAboutContent = Boolean(
+    content.about.title ||
+      content.about.intro ||
+      content.about.paragraphs.length > 0 ||
+      content.about.image,
+  );
+  const hasAboutContent = hasPrimaryAboutContent || Boolean(content.about.secondaryImage);
 
   return (
     <>
       <Hero content={content} hasPublishedPlans={publishedPlans.length > 0} />
 
-      {content.about.title || content.about.intro || content.about.paragraphs.length > 0 || content.about.image ? (
-        <Section id="about" labelledBy="about-title">
-          <div className="about-layout">
-            {content.about.image ? (
-              <div
-                className="about-media"
-                style={{
-                  width: `min(100%, ${content.about.image.width}px)`,
-                  aspectRatio: `${content.about.image.width} / ${content.about.image.height}`,
-                }}
-              >
-                <Image
-                  src={content.about.image.src}
-                  alt={content.about.image.alt}
-                  fill
-                  sizes="(max-width: 900px) 92vw, 540px"
-                />
+      {hasAboutContent ? (
+        <Section id="about" labelledBy={content.about.title ? "about-title" : undefined}>
+          {hasPrimaryAboutContent ? (
+            <div className="about-layout">
+              {content.about.image ? (
+                <div className="about-media" style={imageFrameStyle(content.about.image)}>
+                  <Image
+                    src={content.about.image.src}
+                    alt={content.about.image.alt}
+                    fill
+                    sizes="(max-width: 900px) 92vw, 540px"
+                  />
+                </div>
+              ) : null}
+              <div className="prose">
+                <span className="eyebrow">About {content.brand.shortName}</span>
+                {content.about.title ? <h2 id="about-title">{content.about.title}</h2> : null}
+                {content.about.intro ? <p><strong>{content.about.intro}</strong></p> : null}
+                {content.about.paragraphs.map((paragraph) => (
+                  <p key={paragraph}>{paragraph}</p>
+                ))}
+                <ButtonLink href="/about" className="btn--primary">
+                  Learn more
+                  <ArrowRightIcon size={17} aria-hidden="true" />
+                </ButtonLink>
               </div>
-            ) : null}
-            <div className="prose">
-              <span className="eyebrow">About {content.brand.shortName}</span>
-              {content.about.title ? <h2 id="about-title">{content.about.title}</h2> : null}
-              {content.about.intro ? <p><strong>{content.about.intro}</strong></p> : null}
-              {content.about.paragraphs.map((paragraph) => (
-                <p key={paragraph}>{paragraph}</p>
-              ))}
-              <ButtonLink href="/about" className="btn--primary">
-                Learn more
-                <ArrowRightIcon size={17} aria-hidden="true" />
-              </ButtonLink>
             </div>
-          </div>
+          ) : null}
           {content.about.secondaryImage ? (
-            <figure
-              className="about-secondary"
-              style={{
-                width: `min(100%, ${content.about.secondaryImage.width}px)`,
-                aspectRatio: `${content.about.secondaryImage.width} / ${content.about.secondaryImage.height}`,
-              }}
-            >
+            <figure className="about-secondary" style={imageFrameStyle(content.about.secondaryImage)}>
               <Image
                 src={content.about.secondaryImage.src}
                 alt={content.about.secondaryImage.alt}

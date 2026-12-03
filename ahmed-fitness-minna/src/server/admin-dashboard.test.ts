@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/lib/mongodb";
 import type { AuthActor } from "@/server/authz";
 import { GYM_ID } from "@/server/identity";
-import { getAdminDashboardSnapshot } from "./admin-dashboard";
+import { getAdminDashboardSnapshot, getMostActiveMembers } from "./admin-dashboard";
 
 vi.mock("@/lib/mongodb", () => ({
   getDb: vi.fn(),
@@ -42,6 +42,42 @@ describe("admin dashboard snapshot", () => {
       recentActivity: null,
     });
     expect(getDb).not.toHaveBeenCalled();
+  });
+
+  it("does not rank members without attendance permission", async () => {
+    await expect(
+      getMostActiveMembers(createActor(), new Date("2026-12-02T10:00:00.000Z")),
+    ).resolves.toBeNull();
+    expect(getDb).not.toHaveBeenCalled();
+  });
+
+  it("ranks members from real attendance records within the 30-day window", async () => {
+    const aggregate = vi.fn().mockReturnValue({
+      toArray: vi.fn().mockResolvedValue([
+        { _id: "member-1", memberName: "Ada Obi", memberNumber: "AF-000001", checkIns: 9 },
+        { _id: "member-2", memberName: "Bala Musa", memberNumber: "AF-000002", checkIns: 4 },
+      ]),
+    });
+    vi.mocked(getDb).mockResolvedValue({
+      collection: vi.fn(() => ({ aggregate })),
+    } as never);
+
+    const result = await getMostActiveMembers(
+      createActor({ role: "Owner" }),
+      new Date("2026-12-02T10:00:00.000Z"),
+    );
+
+    expect(result).toEqual([
+      { memberUserId: "member-1", memberName: "Ada Obi", memberNumber: "AF-000001", checkIns: 9 },
+      { memberUserId: "member-2", memberName: "Bala Musa", memberNumber: "AF-000002", checkIns: 4 },
+    ]);
+    const pipeline = aggregate.mock.calls[0][0] as Array<Record<string, unknown>>;
+    expect(pipeline[0]).toEqual({
+      $match: {
+        gymId: GYM_ID,
+        checkInDate: { $gte: "2026-11-03", $lte: "2026-12-02" },
+      },
+    });
   });
 
   it("returns metrics aggregated from gym-scoped records for an Owner", async () => {

@@ -15,7 +15,11 @@ export default async function AdminSecurityPage() {
 
   return (
     <AuthFrame>
-      <AuthPanel title="Protect your staff account." description="Set up an authenticator before entering the administrative workspace.">
+      <AuthPanel
+        eyebrow="ACCOUNT SECURITY"
+        title="Protect your staff account."
+        description="Set up an authenticator before entering the administrative workspace."
+      >
         <MfaSetupForm appName={process.env.GYM_NAME?.trim() || content.brand.name} />
       </AuthPanel>
     </AuthFrame>

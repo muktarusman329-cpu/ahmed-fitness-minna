@@ -15,22 +15,18 @@ export default function AuthError({
   }, [error]);
 
   return (
-    <div className="status-page status-page--inline">
-      <div className="container status-page__inner">
-        <p className="status-code">Error</p>
-        <h1>This account page could not load.</h1>
-        <p className="status-copy">
-          Try again, or return to the sign-in page.
-        </p>
-        <div className="status-actions">
-          <button type="button" className="btn btn--primary" onClick={reset}>
-            Try again
-          </button>
-          <ButtonLink href="/login" variant="secondary">
-            Go to sign in
-          </ButtonLink>
-        </div>
+    <section className="auth-card" aria-labelledby="auth-error-title">
+      <p className="auth-eyebrow">ACCOUNT ACCESS</p>
+      <h1 id="auth-error-title" className="auth-title">This account page could not load.</h1>
+      <p className="auth-description">Try again, or return to the sign-in page.</p>
+      <div className="auth-error__actions">
+        <button type="button" className="auth-submit" onClick={reset}>
+          Try again
+        </button>
+        <ButtonLink href="/login" variant="secondary">
+          Go to sign in
+        </ButtonLink>
       </div>
-    </div>
+    </section>
   );
 }
