@@ -5,10 +5,12 @@ multi-factor authentication. Its overview reads only operational totals and
 audit entries covered by the current actor's server-side permissions.
 
 The `/admin/settings` website workspace is available to owners and
-administrators granted `settings:write`. It has an overview plus dedicated
-general, branding, homepage, contact, social, SEO, navigation, and legal
-settings pages. All pages use the same validated settings API and
-`gymSettings` MongoDB collection with revision checks to prevent stale saves.
+administrators granted `settings:read`; only actors with `settings:write` can
+save. Read-only actors see the current values with editing disabled. It has an
+overview plus dedicated general, branding, homepage, contact, social, SEO,
+navigation, and legal settings pages. All pages use the same validated settings
+API and `gymSettings` MongoDB collection with revision checks to prevent stale
+saves.
 Image paths are restricted to local paths under `public/`; assignments are
 entered by an authorized administrator rather than inferred from filenames
 and should be checked after saving.

@@ -30,6 +30,15 @@ describe("email verification configuration", () => {
     expect(isEmailVerificationEnabled()).toBe(true);
   });
 
+  it("is always required in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    process.env.AUTH_EMAIL_VERIFICATION_ENABLED = "false";
+    expect(isEmailVerificationEnabled()).toBe(true);
+
+    delete process.env.AUTH_EMAIL_VERIFICATION_ENABLED;
+    expect(isEmailVerificationEnabled()).toBe(true);
+  });
+
   it("disables MFA enforcement by default outside production", () => {
     vi.stubEnv("NODE_ENV", "development");
     delete process.env.AUTH_MFA_ENFORCEMENT_ENABLED;

@@ -87,6 +87,7 @@ export type LeadEntry = {
   email?: string;
   interest: string;
   message?: string;
+  dedupeKey?: string;
   createdAt: Date;
 };
 

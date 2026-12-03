@@ -64,8 +64,11 @@ are not used by active pages.
 `gym.config.ts` is the initial source for site content. Authorized business
 settings are persisted in the `gymSettings` MongoDB collection. Do not populate
 contact, pricing, legal, staff, schedule, or member information without
-business confirmation. `NEXT_PUBLIC_SITE_URL` should be set to the deployed
-canonical URL; without it production metadata does not invent a domain.
+business confirmation. In production, `NEXT_PUBLIC_SITE_URL`,
+`BETTER_AUTH_URL`, and `BETTER_AUTH_SECRET` are required; the server fails at
+startup if they are missing or invalid, and localhost fallbacks are disabled.
+`NEXT_PUBLIC_SITE_URL` should be set to the deployed canonical URL; without it
+production does not invent a domain.
 
 MongoDB must be available to render public routes because current persisted
 settings are loaded at request time. If MongoDB is unavailable, the application

@@ -6,5 +6,7 @@ export function getAuthBaseURL(): string {
     return "http://127.0.0.1:3000";
   }
 
-  return process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000";
+  throw new Error(
+    "BETTER_AUTH_URL is required in production and must be the canonical HTTPS origin. Localhost fallbacks are disabled.",
+  );
 }

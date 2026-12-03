@@ -1,11 +1,21 @@
 import { NextResponse } from "next/server";
-import { createLeadSchema, fieldErrors, getClientIp } from "@/lib/leads";
+import {
+  createLeadSchema,
+  fieldErrors,
+  getClientIp,
+  getLeadDedupeKey,
+} from "@/lib/leads";
+import {
+  LEAD_MAX_BODY_BYTES,
+  declaredLengthExceeds,
+  readJsonBodyWithLimit,
+} from "@/lib/request-body";
 import { getLeadsCollection } from "@/lib/mongodb";
 import { getLeadInterests } from "@/lib/plans";
-import { rateLimit } from "@/lib/rateLimit";
 import { getWhatsAppHref } from "@/lib/site";
 import { getContent } from "@/server/content";
 import { getPublishedMembershipPlans } from "@/server/membership-service";
+import { checkSharedRateLimit } from "@/server/shared-rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +28,67 @@ function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status });
 }
 
+function isDuplicateKey(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === 11000
+  );
+}
+
 export async function POST(request: Request) {
+  if (declaredLengthExceeds(request.headers, LEAD_MAX_BODY_BYTES)) {
+    return json(
+      { ok: false, message: "Your request is too large. Shorten your message and try again." },
+      413,
+    );
+  }
+
+  const ip = getClientIp(request.headers);
+  try {
+    const limit = await checkSharedRateLimit("leads", ip, RATE_LIMIT, RATE_WINDOW_MS);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { ok: false, message: "Too many requests. Please try again in a few minutes." },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+      );
+    }
+  } catch (error) {
+    console.error(
+      "Lead rate-limit store unavailable:",
+      error instanceof Error ? error.name : "UnknownError",
+    );
+    return json(
+      {
+        ok: false,
+        message: "Our enquiry service is temporarily unavailable. Please try again later.",
+      },
+      503,
+    );
+  }
+
+  const body = await readJsonBodyWithLimit(request, LEAD_MAX_BODY_BYTES);
+  if (!body.ok) {
+    if (body.reason === "too_large") {
+      return json(
+        { ok: false, message: "Your request is too large. Shorten your message and try again." },
+        413,
+      );
+    }
+    return json({ ok: false, message: "Send the form again." }, 400);
+  }
+  const raw = body.value;
+
+  // Bots that fill the hidden field get a normal-looking success and no write.
+  const honeypot =
+    raw && typeof raw === "object" && typeof (raw as { website?: unknown }).website === "string"
+      ? ((raw as { website: string }).website ?? "")
+      : "";
+  if (honeypot.trim() !== "") {
+    return json({ ok: true });
+  }
+
   let content: Awaited<ReturnType<typeof getContent>>;
   let publishedPlans: Awaited<ReturnType<typeof getPublishedMembershipPlans>>;
   try {
@@ -40,31 +110,6 @@ export async function POST(request: Request) {
     );
   }
 
-  const ip = getClientIp(request.headers);
-  const limit = rateLimit(`leads:${ip}`, RATE_LIMIT, RATE_WINDOW_MS);
-  if (!limit.allowed) {
-    return NextResponse.json(
-      { ok: false, message: "Too many requests. Please try again in a few minutes." },
-      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
-    );
-  }
-
-  let raw: unknown;
-  try {
-    raw = await request.json();
-  } catch {
-    return json({ ok: false, message: "Send the form again." }, 400);
-  }
-
-  // Bots that fill the hidden field get a normal-looking success and no write.
-  const honeypot =
-    raw && typeof raw === "object" && typeof (raw as { website?: unknown }).website === "string"
-      ? ((raw as { website: string }).website ?? "")
-      : "";
-  if (honeypot.trim() !== "") {
-    return json({ ok: true });
-  }
-
   const parsed = createLeadSchema(getLeadInterests(publishedPlans)).safeParse(raw);
   if (!parsed.success) {
     return json(
@@ -82,6 +127,10 @@ export async function POST(request: Request) {
   try {
     const leads = await getLeadsCollection();
     const cutoff = new Date(Date.now() - DUPLICATE_WINDOW_MS);
+    const dedupeKey = getLeadDedupeKey(input.phone, input.interest);
+
+    // Fast path for leads stored before dedupe keys existed. The unique dedupe
+    // key below is what makes concurrent submissions safe.
     const existing = await leads.findOne({
       phone: input.phone,
       interest: input.interest,
@@ -92,14 +141,46 @@ export async function POST(request: Request) {
       return json({ ok: true, duplicate: true });
     }
 
-    await leads.insertOne({
+    const lead = {
       name: input.name,
       phone: input.phone,
       ...(input.email ? { email: input.email } : {}),
       interest: input.interest,
       ...(input.message ? { message: input.message } : {}),
+      dedupeKey,
       createdAt: new Date(),
-    });
+    };
+
+    try {
+      await leads.insertOne(lead);
+    } catch (error) {
+      if (!isDuplicateKey(error)) throw error;
+
+      const raced = await leads.findOne({ dedupeKey });
+      if (!raced) throw error;
+      if (!(raced.createdAt instanceof Date) || raced.createdAt >= cutoff) {
+        return json({ ok: true, duplicate: true });
+      }
+
+      // The previous submission is outside the 24-hour window. Only one
+      // request can clear the key, so only that one proceeds to insert.
+      const cleared = await leads.updateOne(
+        { _id: raced._id, dedupeKey },
+        { $unset: { dedupeKey: "" } },
+      );
+      if (cleared.modifiedCount !== 1) {
+        return json({ ok: true, duplicate: true });
+      }
+
+      try {
+        await leads.insertOne(lead);
+      } catch (retryError) {
+        if (isDuplicateKey(retryError)) {
+          return json({ ok: true, duplicate: true });
+        }
+        throw retryError;
+      }
+    }
 
     const whatsappUrl =
       content.leadForm.redirectToWhatsApp && content.contact.whatsappNumber
@@ -118,8 +199,7 @@ export async function POST(request: Request) {
     return json(
       {
         ok: false,
-        message:
-          "We could not save your request right now. Please try again later.",
+        message: "We could not save your request right now. Please try again later.",
       },
       503,
     );

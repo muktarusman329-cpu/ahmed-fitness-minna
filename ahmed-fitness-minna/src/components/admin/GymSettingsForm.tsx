@@ -433,11 +433,13 @@ export function GymSettingsForm({
   initialSettings,
   initialRevision,
   siteUrl,
+  canEdit,
 }: {
   section: WebsiteSettingsCategory;
   initialSettings: GymSettings;
   initialRevision: number;
   siteUrl?: string | null;
+  canEdit: boolean;
 }) {
   const [settings, setSettings] = useState(initialSettings);
   const [savedSettings, setSavedSettings] = useState(initialSettings);
@@ -612,6 +614,7 @@ export function GymSettingsForm({
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!canEdit) return;
     setMode("saving");
     setMessage("");
     setIssues([]);
@@ -1692,7 +1695,12 @@ export function GymSettingsForm({
 
   return (
     <form className="cms-form" onSubmit={save} noValidate>
-      {renderSection()}
+      <fieldset
+        disabled={!canEdit}
+        style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}
+      >
+        {renderSection()}
+      </fieldset>
 
       <div className={`cms-savebar${dirty || mode !== "idle" ? " is-active" : ""}${mode === "error" ? " is-error" : ""}${mode === "success" ? " is-success" : ""}`}>
         <div className="cms-savebar__status" aria-live="polite">
@@ -1707,23 +1715,27 @@ export function GymSettingsForm({
           )}
           <div>
             <strong>
-              {mode === "saving"
-                ? "Saving changes"
-                : mode === "success"
-                  ? "Saved"
-                  : mode === "error"
-                    ? "Not saved"
-                    : dirty
-                      ? "Unsaved changes"
-                      : "Settings up to date"}
+              {!canEdit
+                ? "Read-only access"
+                : mode === "saving"
+                  ? "Saving changes"
+                  : mode === "success"
+                    ? "Saved"
+                    : mode === "error"
+                      ? "Not saved"
+                      : dirty
+                        ? "Unsaved changes"
+                        : "Settings up to date"}
             </strong>
             <p>
-              {message ||
-                (dirty
-                  ? "Review your edits, then save to update the shared website record."
-                  : revision > 0
-                    ? `Saved revision #${revision} is the current published configuration.`
-                    : "No database save yet. Saving will publish the first stored revision of this configuration.")}
+              {!canEdit
+                ? "Your account can view these settings but cannot change them."
+                : message ||
+                  (dirty
+                    ? "Review your edits, then save to update the shared website record."
+                    : revision > 0
+                      ? `Saved revision #${revision} is the current published configuration.`
+                      : "No database save yet. Saving will publish the first stored revision of this configuration.")}
             </p>
             {issues.length > 0 ? (
               <ul className="cms-savebar__issues">
@@ -1737,20 +1749,22 @@ export function GymSettingsForm({
             ) : null}
           </div>
         </div>
-        <div className="cms-savebar__actions">
-          {dirty && mode !== "saving" ? (
-            <button className="cms-btn cms-btn--ghost" type="button" onClick={discardChanges}>
-              Discard
+        {canEdit ? (
+          <div className="cms-savebar__actions">
+            {dirty && mode !== "saving" ? (
+              <button className="cms-btn cms-btn--ghost" type="button" onClick={discardChanges}>
+                Discard
+              </button>
+            ) : null}
+            <button
+              className="cms-btn cms-btn--primary"
+              type="submit"
+              disabled={mode === "saving" || !dirty}
+            >
+              {mode === "saving" ? "Saving…" : `Save ${sectionTitle.toLowerCase()}`}
             </button>
-          ) : null}
-          <button
-            className="cms-btn cms-btn--primary"
-            type="submit"
-            disabled={mode === "saving" || !dirty}
-          >
-            {mode === "saving" ? "Saving…" : `Save ${sectionTitle.toLowerCase()}`}
-          </button>
-        </div>
+          </div>
+        ) : null}
       </div>
     </form>
   );

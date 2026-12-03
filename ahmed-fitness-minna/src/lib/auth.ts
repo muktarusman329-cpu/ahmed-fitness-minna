@@ -11,6 +11,7 @@ import { isEmailVerificationEnabled, isMfaEnforcementEnabled } from "@/lib/auth-
 import { getPasswordValidationError } from "@/lib/password-policy";
 import { assignRole } from "@/server/identity";
 import { getAuthBaseURL } from "@/lib/auth-url";
+import { assertProductionConfiguration } from "@/lib/production-config";
 
 export { getAuthBaseURL } from "@/lib/auth-url";
 
@@ -19,17 +20,12 @@ export function getAuthAppName(): string {
 }
 
 function createAuthInstance() {
+  assertProductionConfiguration();
   const baseURL = getAuthBaseURL();
   const secret = process.env.BETTER_AUTH_SECRET;
   const appName = getAuthAppName();
   const emailVerificationEnabled = isEmailVerificationEnabled();
   const mfaEnforcementEnabled = isMfaEnforcementEnabled();
-  if (process.env.NODE_ENV === "production" && (!secret || secret.length < 32)) {
-    throw new Error("BETTER_AUTH_SECRET must be set to at least 32 characters in production.");
-  }
-  if (process.env.NODE_ENV === "production" && !baseURL.startsWith("https://")) {
-    throw new Error("BETTER_AUTH_URL must be an HTTPS URL in production.");
-  }
 
   const transactionsEnabled = process.env.MONGODB_TRANSACTIONS_ENABLED === "true";
   return betterAuth({

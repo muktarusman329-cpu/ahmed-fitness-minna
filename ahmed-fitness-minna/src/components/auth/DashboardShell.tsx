@@ -82,7 +82,7 @@ export function DashboardShell({
   const sidebarCollapsed = !sidebarExpanded;
   const isAdministrator = actor.role === "Owner" || actor.role === "Administrator";
   const canManageSettings =
-    actor.role === "Owner" || hasPermission(actor, "settings:write");
+    actor.role === "Owner" || hasPermission(actor, "settings:read");
   const canOpenEntrance =
     actor.role === "Owner" ||
     actor.role === "Reception" ||

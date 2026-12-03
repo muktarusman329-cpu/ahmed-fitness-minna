@@ -4,6 +4,7 @@ import { WebsiteSettingsHeader } from "@/components/admin/WebsiteSettingsWorkspa
 import { WebsiteSettingsNav } from "@/components/admin/WebsiteSettingsNav";
 import { DashboardShell } from "@/components/auth/DashboardShell";
 import { getWebsiteSettingsPage } from "@/config/website-settings-pages";
+import { hasPermission } from "@/lib/authorization";
 import { requirePagePermission } from "@/server/authz";
 import { getContent } from "@/server/content";
 import { getGymSettings } from "@/server/gym-settings";
@@ -17,7 +18,8 @@ export default async function WebsiteSettingsCategoryPage({
   const section = getWebsiteSettingsPage(sectionId);
   if (!section || section.id === "overview") notFound();
 
-  const actor = await requirePagePermission("settings:write");
+  const actor = await requirePagePermission("settings:read");
+  const canEdit = hasPermission(actor, "settings:write");
   const [content, snapshot] = await Promise.all([getContent(), getGymSettings()]);
 
   return (
@@ -44,6 +46,7 @@ export default async function WebsiteSettingsCategoryPage({
               initialSettings={snapshot.settings}
               initialRevision={snapshot.revision}
               siteUrl={content.siteUrl}
+              canEdit={canEdit}
             />
           </main>
         </div>

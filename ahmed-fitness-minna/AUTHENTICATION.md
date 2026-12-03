@@ -15,13 +15,17 @@ Copy `.env.example` to `.env.local` and set:
 
 - `MONGODB_URI` and `MONGODB_DB` for the deployment database.
 - `BETTER_AUTH_SECRET` to a cryptographically random value of at least 32
-  characters. Keep it private and stable between deploys.
-- `BETTER_AUTH_URL` to the canonical application origin. Production must use
-  HTTPS. Keep it aligned with `NEXT_PUBLIC_SITE_URL`.
+  characters. Keep it private and stable between deploys. Production requires it.
+- `BETTER_AUTH_URL` to the canonical application origin. Production requires it,
+  must use HTTPS, and has no localhost fallback. Keep it aligned with
+  `NEXT_PUBLIC_SITE_URL`.
+- `NEXT_PUBLIC_SITE_URL` to the canonical public origin. Production requires it,
+  must use HTTPS, and has no localhost fallback.
 - `AUTH_EMAIL_VERIFICATION_ENABLED` to `true` to require and send email
-  verification on signup. It defaults to disabled; configure SMTP first before
-  enabling it. Disabling verification permits accounts with unverified email
-  addresses to sign in, but does not mark those addresses as verified.
+  verification on signup outside production. Production always requires
+  verification regardless of this value, so configure SMTP before deploying.
+  Disabling verification outside production permits accounts with unverified
+  email addresses to sign in, but does not mark those addresses as verified.
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` for
   verification, password recovery, and account invitations. Port 465 uses
   implicit TLS; other configured ports use the SMTP transport's normal
@@ -139,9 +143,9 @@ collections where the deployment platform permits it.
 ## Provisioning the owner
 
 1. Configure the production-equivalent MongoDB, canonical HTTPS URL, and
-   secret. Configure SMTP if email verification is enabled; the bootstrap
-   command does not require mail delivery while verification is disabled.
-   SMTP is still required for password recovery and invitations.
+   secret. Configure SMTP before provisioning; production requires email
+   verification, so the bootstrap command fails if mail delivery is not
+   configured. SMTP is also required for password recovery and invitations.
 2. Set `OWNER_BOOTSTRAP_NAME`, `OWNER_BOOTSTRAP_EMAIL`, and
    `OWNER_BOOTSTRAP_PASSWORD` in the trusted deployment environment or local
    `.env.local`. Use a unique owner email and a strong password of at least 12
@@ -174,10 +178,16 @@ and a safe existing role-assignment state.
 
 - Passwords are hashed by Better Auth using its maintained scrypt
   implementation; application code does not implement password cryptography.
-- Better Auth requires email verification only when
-  `AUTH_EMAIL_VERIFICATION_ENABLED=true`. When disabled, signup does not send a
-  verification email and unverified users can sign in; the user record remains
-  unverified. Password-reset emails still require working SMTP configuration.
+- Email verification is always required in production. Outside production it
+  is required only when `AUTH_EMAIL_VERIFICATION_ENABLED=true`. When disabled,
+  signup does not send a verification email and unverified users can sign in;
+  the user record remains unverified. Password-reset emails still require
+  working SMTP configuration.
+- Existing accounts that were never verified cannot sign in after production
+  verification is enforced. They are not permanently locked out: `/verify-email`
+  lets them request a new link without signing in, and the owner and invited
+  staff receive verification emails during provisioning. Configure and test
+  SMTP before deploying this requirement.
 - Sessions are opaque, stored server-side in MongoDB, refreshed after 12 hours
   of activity, and expire after 14 days. Cookie caching is disabled so
   revocation is checked against the database.
@@ -207,10 +217,12 @@ and a safe existing role-assignment state.
   accounts; both actions invalidate existing sessions.
 
 The admin overview displays only permission-scoped counts from MongoDB and
-recent audit activity. The admin settings editor persists configured brand,
-contact, homepage, legal, enquiry and explicitly assigned local image paths in
-`gymSettings`; image paths are restricted to local public paths and must be
-visually verified after assignment.
+recent audit activity. The admin settings editor requires `settings:read` to
+view settings (read-only actors see disabled controls) and `settings:write` to
+save; the write permission is enforced again by the settings API. It persists
+configured brand, contact, homepage, legal, enquiry and explicitly assigned
+local image paths in `gymSettings`; image paths are restricted to local public
+paths and must be visually verified after assignment.
 The `/admin/members` page provides a searchable, paginated member directory,
 profile editing, staff-assisted invitations, and permission-gated suspension.
 Private member fields are returned only to the member or staff with

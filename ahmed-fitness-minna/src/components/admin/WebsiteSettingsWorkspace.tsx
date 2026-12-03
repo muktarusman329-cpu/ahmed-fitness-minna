@@ -140,10 +140,12 @@ export function WebsiteSettingsOverview({
   settings,
   revision,
   updatedAt,
+  canEdit,
 }: {
   settings: GymSettings;
   revision: number;
   updatedAt: string | null;
+  canEdit: boolean;
 }) {
   const isPersisted = updatedAt !== null;
   const categoryIds = websiteSettingsPages
@@ -210,10 +212,16 @@ export function WebsiteSettingsOverview({
       <section className="cms-overview__section" aria-labelledby="cms-areas-title">
         <div className="cms-overview__section-head">
           <div>
-            <p className="cms-settings__kicker">Edit your website</p>
+            <p className="cms-settings__kicker">
+              {canEdit ? "Edit your website" : "Review your website"}
+            </p>
             <h2 id="cms-areas-title">Configuration areas</h2>
           </div>
-          <p>Every area writes to the same persisted settings record.</p>
+          <p>
+            {canEdit
+              ? "Every area writes to the same persisted settings record."
+              : "Every area reads from the same persisted settings record."}
+          </p>
         </div>
         <div className="cms-overview__grid">
           {categories.map(({ page, configured, summary }) => (

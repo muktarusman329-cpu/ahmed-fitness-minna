@@ -31,11 +31,11 @@ describe("Better Auth base URL", () => {
     expect(getAuthBaseURL()).toBe("https://gym.example.com");
   });
 
-  it("uses the configured public site URL as the production fallback", () => {
+  it("fails clearly when production auth URL is missing", () => {
     vi.stubEnv("NODE_ENV", "production");
     process.env.BETTER_AUTH_URL = "";
-    process.env.NEXT_PUBLIC_SITE_URL = " https://gym.example.com ";
+    process.env.NEXT_PUBLIC_SITE_URL = "https://gym.example.com";
 
-    expect(getAuthBaseURL()).toBe("https://gym.example.com");
+    expect(() => getAuthBaseURL()).toThrow(/BETTER_AUTH_URL is required in production/);
   });
 });

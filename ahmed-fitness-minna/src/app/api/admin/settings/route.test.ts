@@ -141,6 +141,27 @@ describe("admin settings API authorization and persistence", () => {
     expect((await manager.json()).message).toBe("You do not have permission.");
   });
 
+  it("lets settings:read view settings but not save them", async () => {
+    assignRole("Administrator", ["settings:read"]);
+
+    const readResponse = await GET(new Request("http://127.0.0.1:3000/api/admin/settings"));
+    expect(readResponse.status).toBe(200);
+    expect((await readResponse.json()).revision).toBe(0);
+
+    const writeResponse = await PATCH(patchRequest(initialSettings));
+    expect(writeResponse.status).toBe(403);
+    expect((await writeResponse.json()).message).toBe("You do not have permission.");
+    expect(fixtures.snapshot?.revision).toBe(0);
+  });
+
+  it("lets settings:write view settings as well", async () => {
+    assignRole("Administrator", ["settings:write"]);
+
+    const readResponse = await GET(new Request("http://127.0.0.1:3000/api/admin/settings"));
+
+    expect(readResponse.status).toBe(200);
+  });
+
   it("rejects untrusted origins and Owners without MFA", async () => {
     assignRole("Owner");
     const untrustedOrigin = await PATCH(

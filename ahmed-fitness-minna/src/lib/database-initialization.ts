@@ -260,6 +260,15 @@ export const DATABASE_INDEX_INVENTORY: Record<
       collection: "leads",
       keys: { phone: 1, interest: 1, createdAt: -1 },
     },
+    {
+      collection: "leads",
+      keys: { dedupeKey: 1 },
+      options: {
+        unique: true,
+        name: "leads_dedupe_unique",
+        partialFilterExpression: { dedupeKey: { $type: "string" } },
+      },
+    },
   ],
   "shared-rate-limits": [
     {

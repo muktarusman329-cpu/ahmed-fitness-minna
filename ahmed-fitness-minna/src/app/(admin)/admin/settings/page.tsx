@@ -6,10 +6,12 @@ import { WebsiteSettingsNav } from "@/components/admin/WebsiteSettingsNav";
 import { DashboardShell } from "@/components/auth/DashboardShell";
 import { getContent } from "@/server/content";
 import { getGymSettings } from "@/server/gym-settings";
+import { hasPermission } from "@/lib/authorization";
 import { requirePagePermission } from "@/server/authz";
 
 export default async function AdminSettingsPage() {
-  const actor = await requirePagePermission("settings:write");
+  const actor = await requirePagePermission("settings:read");
+  const canEdit = hasPermission(actor, "settings:write");
   const [content, snapshot] = await Promise.all([getContent(), getGymSettings()]);
 
   return (
@@ -35,6 +37,7 @@ export default async function AdminSettingsPage() {
               settings={snapshot.settings}
               revision={snapshot.revision}
               updatedAt={snapshot.updatedAt}
+              canEdit={canEdit}
             />
           </main>
         </div>

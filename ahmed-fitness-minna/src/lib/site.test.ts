@@ -17,10 +17,10 @@ describe("getSiteUrl", () => {
     expect(getSiteUrl()).toBe("http://localhost:3000");
   });
 
-  it("does not invent a production domain", () => {
+  it("fails clearly in production when no canonical URL is configured", () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
     vi.stubEnv("NODE_ENV", "production");
-    expect(getSiteUrl()).toBeNull();
+    expect(() => getSiteUrl()).toThrow(/NEXT_PUBLIC_SITE_URL is required in production/);
   });
 });
 
