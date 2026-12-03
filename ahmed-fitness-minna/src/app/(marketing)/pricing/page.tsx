@@ -6,6 +6,7 @@ import { PricingPicker } from "@/components/ui/PricingPicker";
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { createTheme, platePalette } from "@/config/theme";
+import type { Plan } from "@/config/schema";
 import { pageMetadata } from "@/lib/metadata";
 import { getContent } from "@/server/content";
 import { getPublishedMembershipPlans } from "@/server/membership-service";
@@ -23,10 +24,15 @@ export default async function PricingPage() {
   const [content, plans] = await Promise.all([getContent(), getPublishedMembershipPlans()]);
 
   // Transform plans to include features from benefits for the picker
-  const pickerPlans = plans.map((plan) => ({
-    ...plan,
-    features: plan.benefits,
+  const pickerPlans: Plan[] = plans.map((plan) => ({
     slug: plan._id.toHexString(),
+    name: plan.name,
+    priceNaira: plan.priceNaira,
+    billingPeriod: `${plan.duration} ${plan.durationUnit}${plan.duration === 1 ? "" : "s"}`,
+    features: plan.benefits,
+    highlighted: false,
+    plateCount: 2,
+    plateTone: "primary",
   }));
 
   const theme = createTheme(content.colors);
@@ -41,17 +47,19 @@ export default async function PricingPage() {
 
       <Section>
         {pickerPlans.length > 0 ? (
-          <PricingPicker
-            plans={pickerPlans}
-            colors={colors}
-            title="Choose your membership"
-            description="Compare membership options and find the right fit for your goals."
-            ctaText="Get started with"
-          />
-          <p className="section-footnote">
-            Prices are shown in Nigerian naira. Membership purchases are available in the
-            member workspace.
-          </p>
+          <>
+            <PricingPicker
+              plans={pickerPlans}
+              colors={colors}
+              title="Choose your membership"
+              description="Compare membership options and find the right fit for your goals."
+              ctaText="Get started with"
+            />
+            <p className="section-footnote">
+              Prices are shown in Nigerian naira. Membership purchases are available in the
+              member workspace.
+            </p>
+          </>
         ) : (
           <EmptyState
             title="Membership options not published"

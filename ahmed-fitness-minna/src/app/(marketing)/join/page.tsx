@@ -5,6 +5,7 @@ import { PricingPicker } from "@/components/ui/PricingPicker";
 import { Section } from "@/components/ui/Section";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { createTheme, platePalette } from "@/config/theme";
+import type { Plan } from "@/config/schema";
 import { pageMetadata } from "@/lib/metadata";
 import { getContent } from "@/server/content";
 import { getPublishedMembershipPlans } from "@/server/membership-service";
@@ -28,10 +29,15 @@ export default async function JoinPage({ searchParams }: JoinPageProps) {
   const requested = Array.isArray(params.plan) ? params.plan[0] : params.plan;
 
   // Transform plans to include features from benefits for the picker
-  const pickerPlans = publishedPlans.map((plan) => ({
-    ...plan,
-    features: plan.benefits,
+  const pickerPlans: Plan[] = publishedPlans.map((plan) => ({
     slug: plan._id.toHexString(),
+    name: plan.name,
+    priceNaira: plan.priceNaira,
+    billingPeriod: `${plan.duration} ${plan.durationUnit}${plan.duration === 1 ? "" : "s"}`,
+    features: plan.benefits,
+    highlighted: false,
+    plateCount: 2,
+    plateTone: "primary",
   }));
 
   const theme = createTheme(content.colors);

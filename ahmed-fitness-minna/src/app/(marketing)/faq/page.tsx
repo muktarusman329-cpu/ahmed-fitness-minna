@@ -28,8 +28,9 @@ export default async function FAQPage() {
         </div>
       </Section>
 
-      <Section id="faq-searchable" tone="surface">
+      <Section id="faq-searchable" tone="surface" labelledBy="faq-search-title">
         <SectionHeading
+          id="faq-search-title"
           title="Search our FAQ"
           intro="Type a question or browse by category below."
         />

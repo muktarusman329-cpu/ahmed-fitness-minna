@@ -1,15 +1,8 @@
 "use client";
 
-import { useState, useMemo, type ReactNode } from "react";
+import { useState, useMemo } from "react";
 import { ChevronDownIcon, SearchIcon, XIcon } from "@/components/ui/Icons";
 import type { GymConfig } from "@/config/schema";
-
-type FaqItem = {
-  id: string;
-  question: string;
-  answer: string;
-  category?: string;
-};
 
 type FaqSearchableProps = {
   faqs: GymConfig["faqs"];
@@ -54,7 +47,7 @@ export function FaqSearchable({
     () =>
       faqs.map((faq, index) => ({
         ...faq,
-        id: faq.id ?? generateId(faq.question, index),
+        id: generateId(faq.question, index),
         category: faq.category ?? "General",
       })),
     [faqs]

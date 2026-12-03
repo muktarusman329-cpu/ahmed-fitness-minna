@@ -166,7 +166,7 @@ export function PricingPicker({
 
               {/* Full Feature List */}
               <div className="pricing-picker__full-features">
-                <h4 className="pricing-picker__features-title">What's included</h4>
+                <h4 className="pricing-picker__features-title">What&apos;s included</h4>
                 <ul className="pricing-picker__features-list">
                   {allFeatures.map((feature) => {
                     const included = activeIncluded.includes(feature);
