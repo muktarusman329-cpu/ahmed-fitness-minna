@@ -225,6 +225,19 @@ export type AdminPaymentView = {
   createdAt: string;
 };
 
+export type MemberPaymentHistoryEntry = {
+  id: string;
+  reference: string;
+  status: PaymentTransactionRecord["status"];
+  amountNaira: number;
+  currency: "NGN";
+  provider: "paystack";
+  paidAt: string | null;
+  createdAt: string;
+  requiresReview: boolean;
+  lateSuccessDetectedAt: string | null;
+};
+
 function isAdmin(actor: AuthActor): boolean {
   return actor.role === "Owner" || actor.role === "Administrator";
 }
@@ -950,6 +963,32 @@ export async function getAdminPayments(
     page: parsed.page,
     pageSize: parsed.pageSize,
   };
+}
+
+export async function getMemberPaymentHistoryForAdmin(
+  actor: AuthActor,
+  memberUserId: string,
+  db?: Db,
+): Promise<MemberPaymentHistoryEntry[]> {
+  requirePermission(actor, "payments:read");
+  const database = db ?? (await getDb());
+  const payments = await paymentCollection(database)
+    .find({ gymId: GYM_ID, memberUserId })
+    .sort({ createdAt: -1 })
+    .limit(50)
+    .toArray();
+  return payments.map((payment) => ({
+    id: payment._id.toHexString(),
+    reference: payment.reference,
+    status: payment.status,
+    amountNaira: payment.amountKobo / 100,
+    currency: payment.currency,
+    provider: payment.provider,
+    paidAt: safeDate(payment.paidAt),
+    createdAt: payment.createdAt.toISOString(),
+    requiresReview: payment.requiresReview === true,
+    lateSuccessDetectedAt: safeDate(payment.lateSuccessDetectedAt),
+  }));
 }
 
 async function cancelSubscriptionThroughExpiry(

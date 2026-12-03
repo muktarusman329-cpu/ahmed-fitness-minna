@@ -4,7 +4,13 @@ import { ButtonLink } from "@/components/ui/ButtonLink";
 import PatternWaves from "@/components/home/PatternWaves";
 import type { SiteContent } from "@/server/content";
 
-export function Hero({ content }: { content: SiteContent }) {
+export function Hero({
+  content,
+  hasPublishedPlans,
+}: {
+  content: SiteContent;
+  hasPublishedPlans: boolean;
+}) {
   return (
     <section className="hero" aria-labelledby="hero-title">
       {content.hero.poster ? (
@@ -50,7 +56,7 @@ export function Hero({ content }: { content: SiteContent }) {
           {content.hero.subtext ? (
             <p className="hero__subtext">{content.hero.subtext}</p>
           ) : null}
-          {content.leadForm.enabled || content.plans.length > 0 ? (
+          {content.leadForm.enabled || hasPublishedPlans ? (
             <div className="hero__actions">
               {content.leadForm.enabled ? (
                 <ButtonLink href="/join" className="btn--primary btn--large">
@@ -58,7 +64,7 @@ export function Hero({ content }: { content: SiteContent }) {
                   <ArrowRightIcon size={18} aria-hidden="true" />
                 </ButtonLink>
               ) : null}
-              {content.plans.length > 0 ? (
+              {hasPublishedPlans ? (
               <ButtonLink href="/pricing" className="btn--secondary btn--large">
                   {content.hero.secondaryCta || "View plans"}
               </ButtonLink>

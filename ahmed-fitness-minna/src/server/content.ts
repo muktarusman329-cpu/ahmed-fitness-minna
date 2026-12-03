@@ -20,10 +20,6 @@ export const getContent = cache(async (): Promise<SiteContent> => {
   return { ...config, theme, siteUrl: getSiteUrl() };
 });
 
-export function getLeadInterests(config: GymConfig): string[] {
-  return [...config.plans.map((plan) => plan.slug), "general-enquiry"];
-}
-
 export function findProgram(config: GymConfig, slug: string) {
   return config.programs.find((program) => program.slug === slug);
 }

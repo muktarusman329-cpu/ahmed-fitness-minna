@@ -24,7 +24,10 @@ vi.mock("@/server/content", () => ({
     contact: { whatsappNumber: null },
     leadForm: { redirectToWhatsApp: false },
   })),
-  getLeadInterests: vi.fn(() => ["general-enquiry"]),
+}));
+
+vi.mock("@/server/membership-service", () => ({
+  getPublishedMembershipPlans: vi.fn(async () => []),
 }));
 
 import { resetRateLimits } from "@/lib/rateLimit";

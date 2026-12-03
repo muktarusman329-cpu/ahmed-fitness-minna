@@ -33,8 +33,12 @@ const content: SiteContent = {
 };
 
 describe("buildGymJsonLd", () => {
+  const publishedPlans = [
+    { name: "Test plan", priceNaira: 100, benefits: ["Test feature"] },
+  ];
+
   it("describes only business details explicitly provided in content", () => {
-    const json = buildGymJsonLd(content);
+    const json = buildGymJsonLd(content, publishedPlans);
 
     expect(json["@type"]).toBe("ExerciseGym");
     expect(json["@id"]).toBe("https://site.example.test/#gym");
@@ -55,8 +59,8 @@ describe("buildGymJsonLd", () => {
     });
   });
 
-  it("emits one NGN offer per configured plan", () => {
-    const json = buildGymJsonLd(content);
+  it("emits one NGN offer per published plan", () => {
+    const json = buildGymJsonLd(content, publishedPlans);
     const offers = json.makesOffer ?? [];
 
     expect(offers).toHaveLength(1);
@@ -78,7 +82,7 @@ describe("buildGymJsonLd", () => {
       hours: [],
       contact: { ...content.contact, phone: "", email: "", mapsUrl: "", address: "" },
       brand: { ...content.brand, logo: null },
-    });
+    }, []);
 
     expect(json["@id"]).toBeUndefined();
     expect(json.url).toBeUndefined();

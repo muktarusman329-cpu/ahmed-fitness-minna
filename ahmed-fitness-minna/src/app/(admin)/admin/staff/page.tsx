@@ -36,8 +36,9 @@ export default async function AdminStaffPage() {
         <p className="dashboard-empty__index">RECEPTION ROLE</p>
         <h2>Purpose-limited access</h2>
         <p>
-          Reception accounts receive only their role-based entrance access. Attendance
-          verification and membership eligibility are not implemented yet.
+          Reception accounts can sign members in with a membership pass or member number and
+          review recorded attendance. They cannot open member profiles, payment records or
+          business settings.
         </p>
       </section>
     </DashboardShell>

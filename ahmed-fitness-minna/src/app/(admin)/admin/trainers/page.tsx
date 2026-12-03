@@ -26,11 +26,6 @@ export default async function AdminTrainersPage() {
         canManageProfiles={hasPermission(actor, "trainers:write")}
         canManageAssignments={hasPermission(actor, "assignments:manage") && hasPermission(actor, "members:read")}
       />
-      <section className="people-card">
-        <p className="dashboard-empty__index">TRAINING WORKSPACE</p>
-        <h2>Training schedule and progress tools are not active yet.</h2>
-        <p>Trainer availability is stored on the profile. No sessions, workouts or progress records are fabricated.</p>
-      </section>
     </DashboardShell>
   );
 }

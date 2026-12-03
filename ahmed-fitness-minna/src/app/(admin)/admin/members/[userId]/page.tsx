@@ -7,6 +7,8 @@ import { hasPermission } from "@/lib/authorization";
 import { getContent } from "@/server/content";
 import { requirePageRole } from "@/server/authz";
 import { getMemberProfileForActor } from "@/server/member-management";
+import { getMemberPaymentHistoryForAdmin } from "@/server/membership-service";
+import { getMemberAttendanceHistoryForStaff } from "@/server/attendance-service";
 
 type RouteContext = { params: Promise<{ userId: string }> };
 
@@ -17,13 +19,38 @@ function formatDate(value: string): string {
     : new Intl.DateTimeFormat("en-NG", { dateStyle: "long" }).format(date);
 }
 
+function formatDateTime(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Unavailable"
+    : new Intl.DateTimeFormat("en-NG", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "Africa/Lagos",
+      }).format(date);
+}
+
+function formatNaira(amount: number): string {
+  return new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: "NGN",
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
 export default async function AdminMemberProfilePage({ params }: RouteContext) {
   const actor = await requirePageRole(["Owner", "Administrator"]);
   if (!hasPermission(actor, "members:read")) redirect("/admin");
   const { userId } = await params;
-  const [content, member] = await Promise.all([
+  const canReadPayments = hasPermission(actor, "payments:read");
+  const canVerifyAttendance = hasPermission(actor, "attendance:verify");
+  const [content, member, payments, attendance] = await Promise.all([
     getContent(),
     getMemberProfileForActor(actor, userId),
+    canReadPayments ? getMemberPaymentHistoryForAdmin(actor, userId) : Promise.resolve(null),
+    canVerifyAttendance
+      ? getMemberAttendanceHistoryForStaff(actor, userId)
+      : Promise.resolve(null),
   ]);
   if (!member) notFound();
 
@@ -109,18 +136,78 @@ export default async function AdminMemberProfilePage({ params }: RouteContext) {
       </section>
 
       <section className="people-empty-grid">
-        <article className="people-card">
+        <article className="people-card" aria-labelledby="member-payments-title">
           <p className="dashboard-empty__index">PAYMENTS</p>
-          <h2>Payment records are not available yet.</h2>
-          <p>This profile will show genuine payment records once that module exists.</p>
-        </article>
-        <article className="people-card">
-          <p className="dashboard-empty__index">ATTENDANCE</p>
-          <h2>Verified check-ins</h2>
-          {hasPermission(actor, "attendance:verify") ? (
-            <p><Link href="/admin/attendance">Review recorded attendance</Link></p>
+          <h2 id="member-payments-title">Payment history</h2>
+          {!canReadPayments || !payments ? (
+            <p>Payment records require payment read permission.</p>
+          ) : payments.length ? (
+            <div className="people-table-wrap">
+              <table className="people-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Amount</th>
+                    <th scope="col">Reference</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {payments.map((payment) => (
+                    <tr key={payment.id}>
+                      <td>{formatDateTime(payment.paidAt ?? payment.createdAt)}</td>
+                      <td>
+                        <span className={`people-status people-status--${payment.status}`}>
+                          {payment.status === "succeeded"
+                            ? "Succeeded"
+                            : payment.status === "failed"
+                              ? "Failed"
+                              : "Pending"}
+                        </span>
+                        {payment.requiresReview ? <span>Needs review</span> : null}
+                      </td>
+                      <td>{formatNaira(payment.amountNaira)}</td>
+                      <td>{payment.reference}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
-            <p>Attendance records are available only to staff with attendance verification permission.</p>
+            <p>No payment records have been recorded for this member.</p>
+          )}
+        </article>
+        <article className="people-card" aria-labelledby="member-attendance-title">
+          <p className="dashboard-empty__index">ATTENDANCE</p>
+          <h2 id="member-attendance-title">Verified check-ins</h2>
+          {!canVerifyAttendance || !attendance ? (
+            <>
+              <p>Attendance records require attendance verification permission.</p>
+              <p><Link href="/admin/attendance">Review recorded attendance</Link></p>
+            </>
+          ) : attendance.length ? (
+            <div className="people-table-wrap">
+              <table className="people-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Gym day</th>
+                    <th scope="col">Checked in</th>
+                    <th scope="col">Plan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {attendance.map((entry) => (
+                    <tr key={entry.id}>
+                      <td>{entry.checkInDate}</td>
+                      <td>{formatDateTime(entry.checkedInAt)}</td>
+                      <td>{entry.planName}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p>No attendance records have been recorded for this member.</p>
           )}
         </article>
       </section>

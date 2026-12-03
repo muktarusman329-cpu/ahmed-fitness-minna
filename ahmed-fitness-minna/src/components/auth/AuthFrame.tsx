@@ -11,9 +11,9 @@ export async function AuthFrame({ children }: { children: ReactNode }) {
         <Logo brand={content.brand} className="auth-brand-logo" priority />
         <div className="auth-brand-copy">
           <p className="auth-tagline">{content.brand.tagline}</p>
-          <h2 className="auth-brand-heading">Premium Membership. Personalized Training.</h2>
+          <h2 className="auth-brand-heading">{content.brand.name}</h2>
           <p className="auth-brand-description">
-            Join thousands transforming their fitness journey with AHMED FITNESS.
+            Sign in or create an account to manage your membership, payments and gym access.
           </p>
         </div>
         <Link className="auth-home-link" href="/">Back to the website</Link>

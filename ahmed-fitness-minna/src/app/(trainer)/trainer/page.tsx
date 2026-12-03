@@ -86,18 +86,6 @@ export default async function TrainerPage() {
           </div>
         )}
       </section>
-      <section className="people-empty-grid">
-        <article className="people-card">
-          <p className="dashboard-empty__index">SCHEDULE</p>
-          <h2>Training schedule is not active yet.</h2>
-          <p>Availability does not represent scheduled sessions.</p>
-        </article>
-        <article className="people-card">
-          <p className="dashboard-empty__index">WORKOUTS & PROGRESS</p>
-          <h2>Training record tools are not active yet.</h2>
-          <p>No workout plans, sessions or progress records are simulated.</p>
-        </article>
-      </section>
     </DashboardShell>
   );
 }

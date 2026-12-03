@@ -320,7 +320,7 @@ export function LoginForm() {
   );
 }
 
-export function RegisterForm() {
+export function RegisterForm({ redirectTo = "/dashboard" }: { redirectTo?: string }) {
   const router = useRouter();
   const submitting = useRef(false);
   const [name, setName] = useState("");
@@ -364,7 +364,7 @@ export function RegisterForm() {
         name: name.trim(),
         email: email.trim(),
         password,
-        callbackURL: `${window.location.origin}/dashboard`,
+        callbackURL: `${window.location.origin}${redirectTo}`,
       });
 
       if (result.error) {
@@ -373,8 +373,8 @@ export function RegisterForm() {
         return;
       }
       setMode("success");
-      setMessage("Your account is ready. Taking you to your member dashboard.");
-      router.replace("/dashboard");
+      setMessage("Your account is ready. Taking you to your account.");
+      router.replace(redirectTo);
     } catch {
       setMode("error");
       setMessage("We could not start registration right now. Check your connection and try again.");

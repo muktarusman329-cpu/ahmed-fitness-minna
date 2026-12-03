@@ -17,6 +17,7 @@ type PricingPickerProps = {
   description?: string;
   ctaText?: string;
   onPlanSelect?: (plan: Plan) => void;
+  planHref?: (plan: Plan) => string;
 };
 
 function getAllFeatures(plans: Plan[]): string[] {
@@ -39,6 +40,7 @@ export function PricingPicker({
   description = "Compare membership options and find the right fit for your goals.",
   ctaText = "Get started",
   onPlanSelect,
+  planHref,
 }: PricingPickerProps) {
   const initial = plans.find((plan) => plan.highlighted) ?? plans[0];
   const [selectedSlug, setSelectedSlug] = useState(initial?.slug ?? "");
@@ -188,7 +190,7 @@ export function PricingPicker({
 
               {/* CTA */}
               <ButtonLink
-                href={`/join?plan=${activePlan.slug}`}
+                href={planHref ? planHref(activePlan) : `/join?plan=${activePlan.slug}`}
                 variant={activePlan.highlighted ? "primary" : "secondary"}
                 className="pricing-picker__cta btn--full"
                 onClick={(e) => {

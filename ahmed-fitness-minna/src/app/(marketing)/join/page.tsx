@@ -1,13 +1,14 @@
+import { headers } from "next/headers";
 import { LeadForm } from "@/components/forms/LeadForm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { PricingPicker } from "@/components/ui/PricingPicker";
 import { Section } from "@/components/ui/Section";
-import { ButtonLink } from "@/components/ui/ButtonLink";
 import { createTheme, platePalette } from "@/config/theme";
-import type { Plan } from "@/config/schema";
 import { pageMetadata } from "@/lib/metadata";
+import { toEnquiryOptions, toPickerPlans } from "@/lib/plans";
 import { getContent } from "@/server/content";
+import { getAuthActor } from "@/server/authz";
 import { getPublishedMembershipPlans } from "@/server/membership-service";
 
 type JoinPageProps = {
@@ -24,21 +25,26 @@ export async function generateMetadata() {
 }
 
 export default async function JoinPage({ searchParams }: JoinPageProps) {
-  const [content, publishedPlans] = await Promise.all([getContent(), getPublishedMembershipPlans()]);
+  const [content, publishedPlans, actor] = await Promise.all([
+    getContent(),
+    getPublishedMembershipPlans(),
+    getAuthActor(await headers()),
+  ]);
   const params = await searchParams;
   const requested = Array.isArray(params.plan) ? params.plan[0] : params.plan;
+  const planIds = new Set(publishedPlans.map((plan) => plan._id.toHexString()));
+  const selectedPlanId = requested && planIds.has(requested) ? requested : undefined;
 
-  // Transform plans to include features from benefits for the picker
-  const pickerPlans: Plan[] = publishedPlans.map((plan) => ({
-    slug: plan._id.toHexString(),
-    name: plan.name,
-    priceNaira: plan.priceNaira,
-    billingPeriod: `${plan.duration} ${plan.durationUnit}${plan.duration === 1 ? "" : "s"}`,
-    features: plan.benefits,
-    highlighted: false,
-    plateCount: 2,
-    plateTone: "primary",
-  }));
+  const pickerPlans = toPickerPlans(publishedPlans);
+  const enquiryOptions = toEnquiryOptions(publishedPlans);
+  const defaultInterest =
+    selectedPlanId ?? enquiryOptions[0]?.slug ?? "general-enquiry";
+
+  const planHref = (plan: { slug: string }) => {
+    if (actor?.role === "Member") return "/membership";
+    if (actor) return "/dashboard";
+    return `/register?next=${encodeURIComponent("/membership")}&plan=${encodeURIComponent(plan.slug)}`;
+  };
 
   const theme = createTheme(content.colors);
   const colors = platePalette(theme);
@@ -54,11 +60,8 @@ export default async function JoinPage({ searchParams }: JoinPageProps) {
             colors={colors}
             title="Choose your membership"
             description="Compare membership options and find the right fit for your goals."
-            ctaText="Get started with"
-            onPlanSelect={(plan) => {
-              // Could redirect to join with plan pre-selected
-              // For now, the button in the picker handles navigation
-            }}
+            ctaText={actor ? "Choose" : "Join with"}
+            planHref={planHref}
           />
         ) : (
           <EmptyState
@@ -73,12 +76,12 @@ export default async function JoinPage({ searchParams }: JoinPageProps) {
           <div className="form-card">
             <h2>Send an enquiry</h2>
             <LeadForm
-              plans={content.plans.map((plan) => ({ slug: plan.slug, name: plan.name }))}
+              plans={enquiryOptions}
               consent={content.leadForm.consent ?? ""}
               successTitle={content.leadForm.successTitle ?? ""}
               successBody={content.leadForm.successBody ?? ""}
               alreadyBody={content.leadForm.alreadyBody ?? ""}
-              defaultInterest={requested ?? content.plans[0]?.slug ?? "general-enquiry"}
+              defaultInterest={defaultInterest}
             />
           </div>
         </Section>

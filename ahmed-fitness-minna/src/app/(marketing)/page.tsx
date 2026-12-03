@@ -39,7 +39,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <Hero content={content} />
+      <Hero content={content} hasPublishedPlans={publishedPlans.length > 0} />
 
       {content.about.title || content.about.intro || content.about.paragraphs.length > 0 || content.about.image ? (
         <Section id="about" labelledBy="about-title">
@@ -265,7 +265,16 @@ export default async function HomePage() {
       ) : null}
 
       <CtaBand content={content} />
-      <JsonLd data={buildGymJsonLd(content)} />
+      <JsonLd
+        data={buildGymJsonLd(
+          content,
+          publishedPlans.map((plan) => ({
+            name: plan.name,
+            priceNaira: plan.priceNaira,
+            benefits: plan.benefits,
+          })),
+        )}
+      />
     </>
   );
 }

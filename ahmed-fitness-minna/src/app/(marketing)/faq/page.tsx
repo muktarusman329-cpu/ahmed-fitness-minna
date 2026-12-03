@@ -9,7 +9,7 @@ export async function generateMetadata() {
   const content = await getContent();
   return pageMetadata({
     title: "FAQ",
-    description: "Find answers to common questions about AHMED FITNESS membership, classes, facilities, and more.",
+    description: `Questions and answers published by ${content.brand.name}.`,
     path: "/faq",
   });
 }
@@ -23,7 +23,7 @@ export default async function FAQPage() {
         <div className="page-header__inner">
           <h1>Questions, answered</h1>
           <p className="page-header__intro">
-            Everything you need to know about training at AHMED FITNESS.
+            Questions and answers published by {content.brand.name}.
           </p>
         </div>
       </Section>
@@ -43,7 +43,7 @@ export default async function FAQPage() {
         ) : (
           <EmptyState
             title="No questions yet"
-            body="Check back soon for frequently asked questions about AHMED FITNESS."
+            body={`No frequently asked questions have been confirmed for ${content.brand.name} yet.`}
           />
         )}
         {content.contact.phone || content.contact.email ? (

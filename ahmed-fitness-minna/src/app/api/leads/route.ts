@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { createLeadSchema, fieldErrors, getClientIp } from "@/lib/leads";
 import { getLeadsCollection } from "@/lib/mongodb";
+import { getLeadInterests } from "@/lib/plans";
 import { rateLimit } from "@/lib/rateLimit";
 import { getWhatsAppHref } from "@/lib/site";
-import { getContent, getLeadInterests } from "@/server/content";
+import { getContent } from "@/server/content";
+import { getPublishedMembershipPlans } from "@/server/membership-service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,8 +20,12 @@ function json(body: unknown, status = 200) {
 
 export async function POST(request: Request) {
   let content: Awaited<ReturnType<typeof getContent>>;
+  let publishedPlans: Awaited<ReturnType<typeof getPublishedMembershipPlans>>;
   try {
-    content = await getContent();
+    [content, publishedPlans] = await Promise.all([
+      getContent(),
+      getPublishedMembershipPlans(),
+    ]);
   } catch (error) {
     console.error(
       "Lead configuration load failed:",
@@ -59,7 +65,7 @@ export async function POST(request: Request) {
     return json({ ok: true });
   }
 
-  const parsed = createLeadSchema(getLeadInterests(content)).safeParse(raw);
+  const parsed = createLeadSchema(getLeadInterests(publishedPlans)).safeParse(raw);
   if (!parsed.success) {
     return json(
       {

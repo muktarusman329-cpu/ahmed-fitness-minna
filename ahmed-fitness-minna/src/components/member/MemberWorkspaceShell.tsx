@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CloseIcon, DumbbellIcon, MenuIcon } from "@/components/ui/Icons";
+import { CloseIcon, MenuIcon } from "@/components/ui/Icons";
 import { Logo } from "@/components/ui/Logo";
 import { authClient } from "@/lib/auth-client";
 import type { GymConfig } from "@/config/schema";
@@ -147,11 +147,6 @@ export function MemberWorkspaceShell({
               </Link>
             );
           })}
-          <div className="member-workspace__link is-disabled" aria-disabled="true">
-            <DumbbellIcon size={19} />
-            <span>My Training</span>
-            <small>Coming later</small>
-          </div>
         </nav>
 
         <div className="member-workspace__sidebar-footer">

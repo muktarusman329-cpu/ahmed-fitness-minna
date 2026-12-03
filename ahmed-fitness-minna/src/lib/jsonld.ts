@@ -3,6 +3,12 @@ import type { SiteContent } from "@/server/content";
 
 const dayLookup = new Map(dayNames.map((day) => [day.toLowerCase(), day]));
 
+export type JsonLdOfferPlan = {
+  name: string;
+  priceNaira: number;
+  benefits: string[];
+};
+
 /** Expands labels such as "Monday to Friday" into schema.org day names. */
 export function expandDayLabel(label: string): string[] {
   const normalized = label.trim().toLowerCase();
@@ -26,7 +32,7 @@ export function expandDayLabel(label: string): string[] {
   return days;
 }
 
-export function buildGymJsonLd(content: SiteContent) {
+export function buildGymJsonLd(content: SiteContent, plans: JsonLdOfferPlan[]) {
   const url = content.siteUrl;
   const absolute = (path: string) => (url ? new URL(path, url).toString() : undefined);
 
@@ -43,12 +49,12 @@ export function buildGymJsonLd(content: SiteContent) {
     ];
   });
 
-  const offers = content.plans.map((plan) => ({
+  const offers = plans.map((plan) => ({
     "@type": "Offer",
     name: plan.name,
     price: plan.priceNaira,
     priceCurrency: "NGN",
-    description: plan.features.join(". "),
+    description: plan.benefits.join(". "),
     url: absolute("/pricing"),
   }));
 

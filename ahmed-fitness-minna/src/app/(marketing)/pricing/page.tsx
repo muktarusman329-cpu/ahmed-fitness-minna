@@ -6,8 +6,8 @@ import { PricingPicker } from "@/components/ui/PricingPicker";
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { createTheme, platePalette } from "@/config/theme";
-import type { Plan } from "@/config/schema";
 import { pageMetadata } from "@/lib/metadata";
+import { toPickerPlans } from "@/lib/plans";
 import { getContent } from "@/server/content";
 import { getPublishedMembershipPlans } from "@/server/membership-service";
 
@@ -23,17 +23,8 @@ export async function generateMetadata() {
 export default async function PricingPage() {
   const [content, plans] = await Promise.all([getContent(), getPublishedMembershipPlans()]);
 
-  // Transform plans to include features from benefits for the picker
-  const pickerPlans: Plan[] = plans.map((plan) => ({
-    slug: plan._id.toHexString(),
-    name: plan.name,
-    priceNaira: plan.priceNaira,
-    billingPeriod: `${plan.duration} ${plan.durationUnit}${plan.duration === 1 ? "" : "s"}`,
-    features: plan.benefits,
-    highlighted: false,
-    plateCount: 2,
-    plateTone: "primary",
-  }));
+  // Published database plans are the only public plan source.
+  const pickerPlans = toPickerPlans(plans);
 
   const theme = createTheme(content.colors);
   const colors = platePalette(theme);

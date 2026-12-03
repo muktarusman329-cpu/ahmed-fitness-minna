@@ -89,6 +89,15 @@ export type AttendanceDirectory = {
   records: AttendanceDirectoryEntry[];
 };
 
+export type StaffMemberAttendanceEntry = {
+  id: string;
+  checkInDate: string;
+  checkedInAt: string;
+  planName: string;
+  checkedInBy: string;
+  source: AttendanceRecord["source"];
+};
+
 export type MemberPassView = {
   passCode: string | null;
   updatedAt: string | null;
@@ -382,6 +391,30 @@ export async function getMemberAttendanceHistory(
   return records.map((record) => ({
     checkInDate: record.checkInDate,
     checkedInAt: record.checkedInAt.toISOString(),
+  }));
+}
+
+export async function getMemberAttendanceHistoryForStaff(
+  actor: AuthActor,
+  memberUserId: string,
+  db?: Db,
+): Promise<StaffMemberAttendanceEntry[]> {
+  assertAttendanceStaff(actor);
+  const database = db ?? (await getDb());
+  await ensureDatabaseIndexGroup(database, "attendance");
+  const records = await database
+    .collection<AttendanceRecord>("attendanceRecords")
+    .find({ gymId: GYM_ID, memberUserId })
+    .sort({ checkedInAt: -1 })
+    .limit(50)
+    .toArray();
+  return records.map((record) => ({
+    id: record._id.toHexString(),
+    checkInDate: record.checkInDate,
+    checkedInAt: record.checkedInAt.toISOString(),
+    planName: record.planName,
+    checkedInBy: record.checkedInByName,
+    source: record.source,
   }));
 }
 

@@ -5,12 +5,14 @@ import {
   addMembershipDuration,
   calculateSubscriptionStart,
   checkMembershipAccess,
+  getMemberPaymentHistoryForAdmin,
   getPublishedMembershipPlans,
   matchesMembershipRestrictions,
   type SubscriptionRecord,
 } from "./membership-service";
 import { isValidPaystackSignature } from "./membership-payments";
 import { checkoutRequestSchema, membershipPlanInputSchema, paymentQuerySchema } from "@/config/membership-schema";
+import type { AuthActor } from "@/lib/authorization";
 import { GYM_ID } from "./identity";
 
 vi.mock("@/lib/database-initialization", () => ({
@@ -250,5 +252,84 @@ describe("Paystack webhook signatures", () => {
     const signature = createHmac("sha512", secret).update(body, "utf8").digest("hex");
     expect(isValidPaystackSignature(body, signature, secret)).toBe(true);
     expect(isValidPaystackSignature(`${body} `, signature, secret)).toBe(false);
+  });
+});
+
+describe("member payment history for administrators", () => {
+  const owner: AuthActor = {
+    userId: "owner-1",
+    name: "Owner One",
+    email: "owner@example.test",
+    role: "Owner",
+    permissions: [],
+    twoFactorEnabled: true,
+  };
+
+  const administratorWithoutPayments: AuthActor = {
+    ...owner,
+    role: "Administrator",
+    twoFactorEnabled: true,
+  };
+
+  function createPaymentsDb(records: Array<Record<string, unknown>>) {
+    const cursor = {
+      sort: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockReturnThis(),
+      toArray: vi.fn().mockResolvedValue(records),
+    };
+    const find = vi.fn(() => cursor);
+    const db = {
+      collection: vi.fn(() => ({ find })),
+    } as unknown as Db;
+    return { db, find, cursor };
+  }
+
+  it("reads only the requested member's payments with existing payment permission", async () => {
+    const { db, find, cursor } = createPaymentsDb([
+      {
+        _id: new ObjectId("507f1f77bcf86cd799439011"),
+        gymId: GYM_ID,
+        memberUserId: "member-1",
+        reference: "AF-100",
+        status: "succeeded",
+        amountKobo: 2500000,
+        currency: "NGN",
+        provider: "paystack",
+        paidAt: new Date("2026-12-01T10:00:00.000Z"),
+        createdAt: new Date("2026-12-01T09:59:00.000Z"),
+        requiresReview: true,
+        lateSuccessDetectedAt: new Date("2026-12-01T11:00:00.000Z"),
+      },
+    ]);
+
+    const result = await getMemberPaymentHistoryForAdmin(owner, "member-1", db);
+
+    expect(find).toHaveBeenCalledWith({ gymId: GYM_ID, memberUserId: "member-1" });
+    expect(cursor.limit).toHaveBeenCalledWith(50);
+    expect(result).toEqual([
+      {
+        id: "507f1f77bcf86cd799439011",
+        reference: "AF-100",
+        status: "succeeded",
+        amountNaira: 25000,
+        currency: "NGN",
+        provider: "paystack",
+        paidAt: "2026-12-01T10:00:00.000Z",
+        createdAt: "2026-12-01T09:59:00.000Z",
+        requiresReview: true,
+        lateSuccessDetectedAt: "2026-12-01T11:00:00.000Z",
+      },
+    ]);
+  });
+
+  it("rejects administrators without payments:read and non-administrator roles", async () => {
+    const { db } = createPaymentsDb([]);
+
+    await expect(
+      getMemberPaymentHistoryForAdmin(administratorWithoutPayments, "member-1", db),
+    ).rejects.toThrow("You do not have permission to manage memberships.");
+    await expect(
+      getMemberPaymentHistoryForAdmin({ ...owner, role: "Trainer" }, "member-1", db),
+    ).rejects.toThrow("You do not have permission to manage memberships.");
   });
 });

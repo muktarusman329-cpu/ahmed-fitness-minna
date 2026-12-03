@@ -7,8 +7,10 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
 import { formatClockTime } from "@/lib/format";
 import { pageMetadata } from "@/lib/metadata";
+import { toEnquiryOptions } from "@/lib/plans";
 import { getWhatsAppHref } from "@/lib/site";
 import { getContent } from "@/server/content";
+import { getPublishedMembershipPlans } from "@/server/membership-service";
 
 export async function generateMetadata() {
   const content = await getContent();
@@ -20,7 +22,11 @@ export async function generateMetadata() {
 }
 
 export default async function ContactPage() {
-  const content = await getContent();
+  const [content, publishedPlans] = await Promise.all([
+    getContent(),
+    getPublishedMembershipPlans(),
+  ]);
+  const enquiryOptions = toEnquiryOptions(publishedPlans);
   const whatsappHref = getWhatsAppHref(
     content.contact.whatsappNumber,
     `Hi ${content.brand.shortName}.`,
@@ -117,12 +123,12 @@ export default async function ContactPage() {
                 <h2>Send an enquiry</h2>
                 <LeadForm
                   compact
-                  plans={content.plans.map((plan) => ({ slug: plan.slug, name: plan.name }))}
+                  plans={enquiryOptions}
                   consent={content.leadForm.consent ?? ""}
                   successTitle={content.leadForm.successTitle ?? ""}
                   successBody={content.leadForm.successBody ?? ""}
                   alreadyBody={content.leadForm.alreadyBody ?? ""}
-                  defaultInterest={content.plans[0]?.slug ?? "general-enquiry"}
+                  defaultInterest={enquiryOptions[0]?.slug ?? "general-enquiry"}
                 />
               </div>
             ) : null}

@@ -17,9 +17,9 @@ test.describe("membership information", () => {
     await page.goto("/join?plan=unknown");
 
     await expect(
-      page.getByRole("heading", { name: "Membership information not published" }),
+      page.getByRole("heading", { name: "Membership options not published" }),
     ).toBeVisible();
-    await expect(page.getByText("Membership options and enquiry details have not been configured."))
+    await expect(page.getByText("Pricing and plan details have not been configured."))
       .toBeVisible();
   });
 });

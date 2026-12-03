@@ -51,18 +51,6 @@ export default async function AssignedMemberPage({ params }: RouteContext) {
           </div>
         ) : null}
       </section>
-      <section className="people-empty-grid">
-        <article className="people-card">
-          <p className="dashboard-empty__index">TRAINING PLAN</p>
-          <h2>Workout management is not active yet.</h2>
-          <p>No training plan or session is currently recorded.</p>
-        </article>
-        <article className="people-card">
-          <p className="dashboard-empty__index">PROGRESS</p>
-          <h2>Progress tracking is not active yet.</h2>
-          <p>No fitness measurements or progress data is displayed.</p>
-        </article>
-      </section>
     </DashboardShell>
   );
 }

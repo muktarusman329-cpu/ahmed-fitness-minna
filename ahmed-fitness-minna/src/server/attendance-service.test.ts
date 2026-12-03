@@ -9,6 +9,7 @@ import {
   getConfiguredAttendanceFacilityId,
   getAttendanceDateKey,
   getMemberAttendanceHistory,
+  getMemberAttendanceHistoryForStaff,
   getMemberMembershipPass,
   issueOrRotateMemberPass,
 } from "./attendance-service";
@@ -432,6 +433,66 @@ describe("membership QR passes and attendance", () => {
 
     await expect(
       checkInWithMembershipPass(trainer, { passCode: `AFM1.${"a".repeat(43)}` }, database.db),
+    ).rejects.toThrow("You do not have permission to verify attendance.");
+  });
+});
+
+describe("staff member attendance history", () => {
+  function createHistoryDb(records: Array<Record<string, unknown>>) {
+    const cursor = {
+      sort: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockReturnThis(),
+      toArray: vi.fn().mockResolvedValue(records),
+    };
+    const find = vi.fn(() => cursor);
+    const db = {
+      collection: vi.fn(() => ({ find })),
+    } as unknown as Db;
+    return { db, find, cursor };
+  }
+
+  it("returns the requested member's check-ins for attendance staff", async () => {
+    const { db, find, cursor } = createHistoryDb([
+      {
+        _id: new ObjectId("507f1f77bcf86cd799439012"),
+        gymId: GYM_ID,
+        memberUserId: "member-1",
+        checkInDate: "2026-12-02",
+        checkedInAt: new Date("2026-12-02T07:15:00.000Z"),
+        planName: "Monthly membership",
+        checkedInByName: "Reception One",
+        source: "qr",
+      },
+    ]);
+
+    const result = await getMemberAttendanceHistoryForStaff(receptionist, "member-1", db);
+
+    expect(find).toHaveBeenCalledWith({ gymId: GYM_ID, memberUserId: "member-1" });
+    expect(cursor.limit).toHaveBeenCalledWith(50);
+    expect(result).toEqual([
+      {
+        id: "507f1f77bcf86cd799439012",
+        checkInDate: "2026-12-02",
+        checkedInAt: "2026-12-02T07:15:00.000Z",
+        planName: "Monthly membership",
+        checkedInBy: "Reception One",
+        source: "qr",
+      },
+    ]);
+  });
+
+  it("rejects members and staff without attendance verification permission", async () => {
+    const { db } = createHistoryDb([]);
+
+    await expect(
+      getMemberAttendanceHistoryForStaff(memberActor, memberActor.userId, db),
+    ).rejects.toThrow("You do not have permission to verify attendance.");
+    await expect(
+      getMemberAttendanceHistoryForStaff(
+        { ...receptionist, role: "Administrator", permissions: [] },
+        "member-1",
+        db,
+      ),
     ).rejects.toThrow("You do not have permission to verify attendance.");
   });
 });
