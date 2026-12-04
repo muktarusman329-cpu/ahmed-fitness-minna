@@ -5,13 +5,14 @@ import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource/geist/500.css";
 import "@fontsource/geist/700.css";
 import "./globals.css";
+import "./midnight-neon.css";
 import { Analytics } from "@/components/Analytics";
 import { getContent } from "@/server/content";
 
 export const dynamic = "force-dynamic";
 
 export const viewport: Viewport = {
-  themeColor: "#1C1C1C",
+  themeColor: "#0F172A",
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,

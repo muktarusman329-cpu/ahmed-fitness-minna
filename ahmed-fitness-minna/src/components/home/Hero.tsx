@@ -37,7 +37,7 @@ export function Hero({
           contrast={1}
           speed={0.16}
           direction={20}
-          color="#FF6B3D"
+          color={content.theme.tokens.accent}
           backgroundColor="rgba(28, 28, 28, 0)"
           opacity={0.78}
           fade="edges"

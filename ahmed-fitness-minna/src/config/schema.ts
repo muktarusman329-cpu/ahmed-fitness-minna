@@ -46,7 +46,7 @@ const planSchema = z.object({
   plateTone: z.enum(plateTones).default("primary"),
 });
 
-const programSchema = z.object({
+export const programSchema = z.object({
   slug,
   title: z.string().trim().min(1),
   description: z.string().trim().min(1),
@@ -56,7 +56,7 @@ const programSchema = z.object({
   womenOnly: z.boolean().default(false),
 });
 
-const scheduleSchema = z.object({
+export const scheduleSchema = z.object({
   id: z.string().trim().min(1),
   programSlug: slug,
   day: z.enum(dayNames),
@@ -67,7 +67,7 @@ const scheduleSchema = z.object({
   notes: z.string().trim().default(""),
 });
 
-const trainerSchema = z.object({
+export const trainerSchema = z.object({
   slug,
   name: z.string().trim().min(1),
   role: z.string().trim().min(1),

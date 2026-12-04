@@ -1,7 +1,6 @@
 import { pageMetadata } from "@/lib/metadata";
 import { getContent } from "@/server/content";
 import { Section } from "@/components/ui/Section";
-import { SectionHeading } from "@/components/ui/SectionHeading";
 import { FaqSearchable } from "@/components/ui/FaqList";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -28,12 +27,7 @@ export default async function FAQPage() {
         </div>
       </Section>
 
-      <Section id="faq-searchable" tone="surface" labelledBy="faq-search-title">
-        <SectionHeading
-          id="faq-search-title"
-          title="Search our FAQ"
-          intro="Type a question or browse by category below."
-        />
+      <Section id="faq-searchable" tone="surface" labelledBy="faq-title">
         {content.faqs.length > 0 ? (
           <FaqSearchable
             faqs={content.faqs}

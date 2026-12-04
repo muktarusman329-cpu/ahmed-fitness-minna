@@ -4,6 +4,7 @@ import { applyGymSettings } from "@/config/gym-settings";
 import { gymConfigSchema, type GymConfig } from "@/config/schema";
 import { createTheme, type Theme } from "@/config/theme";
 import { getSiteUrl } from "@/lib/site";
+import { applyDemoSiteContent, getDemoSiteContent } from "@/server/demo-content";
 import { getGymSettings } from "@/server/gym-settings";
 
 export type SiteContent = GymConfig & {
@@ -14,8 +15,9 @@ export type SiteContent = GymConfig & {
 /** Combines confirmed defaults with persisted business settings for all routes. */
 export const getContent = cache(async (): Promise<SiteContent> => {
   const baseConfig = gymConfigSchema.parse(rawConfig);
-  const persisted = await getGymSettings();
-  const config = applyGymSettings(baseConfig, persisted.settings);
+  const [persisted, demo] = await Promise.all([getGymSettings(), getDemoSiteContent()]);
+  const applied = applyGymSettings(baseConfig, persisted.settings);
+  const config = demo ? applyDemoSiteContent(applied, demo) : applied;
   const theme = createTheme(config.colors);
   return { ...config, theme, siteUrl: getSiteUrl() };
 });

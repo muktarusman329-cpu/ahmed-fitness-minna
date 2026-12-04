@@ -11,6 +11,7 @@ import {
   BellIcon,
   CloseIcon,
   DumbbellIcon,
+  MailIcon,
   MenuIcon,
   ShieldCheckIcon,
   UsersIcon,
@@ -95,6 +96,7 @@ export function DashboardShell({
     isAdministrator && hasPermission(actor, "membership-plans:read");
   const canReadSubscriptions = isAdministrator && hasPermission(actor, "subscriptions:read");
   const canReadPayments = isAdministrator && hasPermission(actor, "payments:read");
+  const canReadLeads = isAdministrator && hasPermission(actor, "leads:read");
 
   useEffect(() => {
     setSidebarOpen(false);
@@ -226,6 +228,7 @@ export function DashboardShell({
   ];
   const gymItems: NavigationItem[] = [
     ...(canReadMembers ? [{ href: "/admin/members", label: "Members", icon: <UsersIcon size={19} /> }] : []),
+    ...(canReadLeads ? [{ href: "/admin/leads", label: "Enquiries", icon: <MailIcon size={19} /> }] : []),
     ...(canReadMembershipPlans ? [{ href: "/admin/membership-plans", label: "Membership plans", icon: <DumbbellIcon size={19} /> }] : []),
     ...(canReadSubscriptions ? [{ href: "/admin/subscriptions", label: "Subscriptions", icon: <DashboardGlyph name="subscriptions" /> }] : []),
     ...(canReadPayments ? [{ href: "/admin/payments", label: "Payments", icon: <DashboardGlyph name="payments" /> }] : []),

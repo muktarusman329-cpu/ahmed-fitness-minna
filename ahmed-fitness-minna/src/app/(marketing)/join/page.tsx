@@ -40,11 +40,16 @@ export default async function JoinPage({ searchParams }: JoinPageProps) {
   const defaultInterest =
     selectedPlanId ?? enquiryOptions[0]?.slug ?? "general-enquiry";
 
-  const planHref = (plan: { slug: string }) => {
-    if (actor?.role === "Member") return "/membership";
-    if (actor) return "/dashboard";
-    return `/register?next=${encodeURIComponent("/membership")}&plan=${encodeURIComponent(plan.slug)}`;
-  };
+  const planHrefs = Object.fromEntries(
+    pickerPlans.map((plan) => [
+      plan.slug,
+      actor?.role === "Member"
+        ? "/membership"
+        : actor
+          ? "/dashboard"
+          : `/register?next=${encodeURIComponent("/membership")}&plan=${encodeURIComponent(plan.slug)}`,
+    ]),
+  );
 
   const theme = createTheme(content.colors);
   const colors = platePalette(theme);
@@ -61,7 +66,7 @@ export default async function JoinPage({ searchParams }: JoinPageProps) {
             title="Choose your membership"
             description="Compare membership options and find the right fit for your goals."
             ctaText={actor ? "Choose" : "Join with"}
-            planHref={planHref}
+            planHrefs={planHrefs}
           />
         ) : (
           <EmptyState

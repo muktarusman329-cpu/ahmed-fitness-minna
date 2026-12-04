@@ -12,6 +12,8 @@
     "validate:config": "tsx scripts/validate-config.ts",
     "auth:bootstrap": "node --conditions=react-server --import tsx scripts/bootstrap-owner.ts",
     "db:init": "tsx scripts/db-init.ts",
+    "demo:db": "tsx scripts/demo-db.ts",
+    "demo:seed": "node --conditions=react-server --import tsx scripts/seed-demo.ts",
     "pretest": "npm run validate:config",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -7,6 +7,7 @@ export type DatabaseIndexGroup =
   | "membership"
   | "attendance"
   | "leads"
+  | "newsletter"
   | "shared-rate-limits";
 
 type DatabaseIndex = {
@@ -32,6 +33,7 @@ export const DATABASE_COLLECTIONS = [
   "memberCounters",
   "trainerProfiles",
   "leads",
+  "newsletterSubscribers",
   "membershipPlans",
   "subscriptions",
   "paymentTransactions",
@@ -268,6 +270,18 @@ export const DATABASE_INDEX_INVENTORY: Record<
         name: "leads_dedupe_unique",
         partialFilterExpression: { dedupeKey: { $type: "string" } },
       },
+    },
+  ],
+  newsletter: [
+    {
+      collection: "newsletterSubscribers",
+      keys: { gymId: 1, email: 1 },
+      options: { unique: true, name: "newsletterSubscribers_gym_email_unique" },
+    },
+    {
+      collection: "newsletterSubscribers",
+      keys: { gymId: 1, status: 1, createdAt: -1 },
+      options: { name: "newsletterSubscribers_gym_status_created" },
     },
   ],
   "shared-rate-limits": [

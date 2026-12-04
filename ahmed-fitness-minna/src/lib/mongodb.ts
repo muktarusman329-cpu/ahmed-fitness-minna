@@ -1,4 +1,4 @@
-import { MongoClient, type ClientSession, type Db } from "mongodb";
+import { MongoClient, type ClientSession, type Db, type ObjectId } from "mongodb";
 import { ensureDatabaseIndexGroup } from "@/lib/database-initialization";
 
 declare global {
@@ -82,6 +82,7 @@ export async function withDatabaseTransaction<T>(
 }
 
 export type LeadEntry = {
+  _id?: ObjectId;
   name: string;
   phone: string;
   email?: string;

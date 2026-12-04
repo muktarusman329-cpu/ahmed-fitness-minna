@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { NewsletterForm } from "@/components/forms/NewsletterForm";
 import { ClockIcon, MailIcon, MapPinIcon, MessageIcon, PhoneIcon } from "@/components/ui/Icons";
 import { Logo } from "@/components/ui/Logo";
 import { formatClockTime } from "@/lib/format";
@@ -131,6 +132,10 @@ export async function SiteFooter() {
               ) : null}
             </div>
           ) : null}
+        </div>
+
+        <div className="footer-newsletter">
+          <NewsletterForm />
         </div>
 
         <div className="footer-bottom">
