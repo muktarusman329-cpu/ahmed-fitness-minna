@@ -31,8 +31,6 @@ export async function SiteFooter() {
         <div className="footer-grid">
           <div className="footer-brand-column">
             <Logo brand={content.brand} className="footer-logo" />
-            <h2 className="footer-brand-heading">{content.brand.name}</h2>
-            <p className="footer-brand-text">{content.brand.tagline}</p>
 
             {content.socials.length > 0 ? (
               <ul className="social-list footer-social" aria-label="Social links">

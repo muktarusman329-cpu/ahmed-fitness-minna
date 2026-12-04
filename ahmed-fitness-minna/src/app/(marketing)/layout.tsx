@@ -14,7 +14,7 @@ export default async function MarketingLayout({ children }: { children: ReactNod
   );
 
   return (
-    <div className="marketing-shell">
+    <>
       <SkipLink />
       <SiteHeader
         brand={content.brand}
@@ -27,6 +27,6 @@ export default async function MarketingLayout({ children }: { children: ReactNod
         {children}
       </main>
       <SiteFooter />
-    </div>
+    </>
   );
 }

@@ -5,14 +5,15 @@ import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource/geist/500.css";
 import "@fontsource/geist/700.css";
 import "./globals.css";
-import "./midnight-neon.css";
+import "./marketing-extras.css";
 import { Analytics } from "@/components/Analytics";
+import { ToastProvider } from "@/components/ui/ToastProvider";
 import { getContent } from "@/server/content";
 
 export const dynamic = "force-dynamic";
 
 export const viewport: Viewport = {
-  themeColor: "#0F172A",
+  themeColor: "#1C1C1C",
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
@@ -43,7 +44,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en-NG" style={content.theme.cssVariables as CSSProperties}>
       <body>
-        {children}
+        <ToastProvider>{children}</ToastProvider>
         <Analytics />
       </body>
     </html>

@@ -17,8 +17,8 @@ export const demoGymConfig = {
     favicon: "/content/logo.png",
   },
   colors: {
-    primary: "#7C3AED",
-    accent: "#22D3EE",
+    primary: "#1C1C1C",
+    accent: "#FF6B3D",
   },
   contact: {
     phone: "080 0000 0000 (sample)",

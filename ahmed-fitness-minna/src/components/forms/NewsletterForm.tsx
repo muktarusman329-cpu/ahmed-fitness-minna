@@ -58,7 +58,7 @@ export function NewsletterForm() {
         <h2>Newsletter</h2>
         <p>Get occasional gym updates. No marketing email is sent from this demo.</p>
       </div>
-      <div className="newsletter-form__row">
+      <div className="newsletter-form__fields">
         <label className="sr-only" htmlFor={`${uid}-email`}>
           Email address
         </label>
@@ -72,31 +72,35 @@ export function NewsletterForm() {
           maxLength={254}
           required
         />
-        <button className="btn btn--primary" type="submit" disabled={status === "submitting"}>
+        <label className="newsletter-form__consent">
+          <input name="consent" type="checkbox" required />
+          <span>
+            I agree to receive updates from this gym. See the{" "}
+            <Link href="/privacy">privacy notice</Link>.
+          </span>
+        </label>
+        <button
+          className="btn btn--primary newsletter-form__submit"
+          type="submit"
+          disabled={status === "submitting"}
+        >
           {status === "submitting" ? "Saving…" : "Subscribe"}
         </button>
+        <div className="hp-field" aria-hidden="true">
+          <label htmlFor={`${uid}-website`}>Website</label>
+          <input id={`${uid}-website`} name="website" type="text" tabIndex={-1} autoComplete="off" />
+        </div>
+        {message ? (
+          <p
+            className={
+              status === "error" ? "newsletter-form__message is-error" : "newsletter-form__message"
+            }
+            role="status"
+          >
+            {message}
+          </p>
+        ) : null}
       </div>
-      <label className="newsletter-form__consent">
-        <input name="consent" type="checkbox" required />
-        <span>
-          I agree to receive updates from this gym. See the{" "}
-          <Link href="/privacy">privacy notice</Link>.
-        </span>
-      </label>
-      <div className="hp-field" aria-hidden="true">
-        <label htmlFor={`${uid}-website`}>Website</label>
-        <input id={`${uid}-website`} name="website" type="text" tabIndex={-1} autoComplete="off" />
-      </div>
-      {message ? (
-        <p
-          className={
-            status === "error" ? "newsletter-form__message is-error" : "newsletter-form__message"
-          }
-          role="status"
-        >
-          {message}
-        </p>
-      ) : null}
     </form>
   );
 }
