@@ -1,0 +1,69 @@
+{
+  "/trainer": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "count": 4,
+      "targets": [
+        ".role-page-heading > .role-kicker",
+        ".trainer-panel--members > .trainer-panel__heading > div > .role-kicker",
+        "section[aria-labelledby=\"trainer-availability-title\"] > .trainer-panel__heading > div > .role-kicker",
+        "section[aria-labelledby=\"trainer-profile-details-title\"] > .trainer-panel__heading > div > .role-kicker"
+      ]
+    }
+  ],
+  "/trainer/members": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "count": 2,
+      "targets": [
+        ".role-page-heading > .role-kicker",
+        "div > .role-kicker"
+      ]
+    }
+  ],
+  "/trainer/training/plans": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "count": 1,
+      "targets": [
+        ".role-kicker"
+      ]
+    }
+  ],
+  "/trainer/training/progress": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "count": 5,
+      "targets": [
+        ".role-kicker",
+        "div:nth-child(1) > dt",
+        "div:nth-child(1) > dd > span",
+        "div:nth-child(2) > dt"
+      ]
+    }
+  ],
+  "/trainer/training/schedule": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "count": 1,
+      "targets": [
+        ".role-kicker"
+      ]
+    }
+  ],
+  "/trainer/profile": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "count": 1,
+      "targets": [
+        ".role-kicker"
+      ]
+    }
+  ]
+}

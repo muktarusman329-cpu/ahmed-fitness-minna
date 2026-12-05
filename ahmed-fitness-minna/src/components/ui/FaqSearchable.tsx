@@ -139,39 +139,40 @@ export function FaqSearchable({
         )}
       </div>
 
-      <div className="faq-searchable__results" role="list" aria-label="FAQ results">
+      <ul className="faq-searchable__results" aria-label="FAQ results">
         {filteredFaqs.length === 0 ? (
-          <div className="faq-searchable__empty">
+          <li className="faq-searchable__empty">
             <InfoIcon size={48} aria-hidden="true" />
             <p>
               {searchQuery || selectedCategory !== "all"
                 ? "No matching questions found. Try adjusting your search or filter."
                 : "No questions available at this time."}
             </p>
-          </div>
+          </li>
         ) : (
           filteredFaqs.map((faq) => (
-            <details
-              key={faq.id}
-              className="faq-searchable__item"
-              open={openItems.has(faq.id)}
-              onToggle={() => toggleItem(faq.id)}
-            >
-              <summary className="faq-searchable__summary">
-                <span className="faq-searchable__question">{faq.question}</span>
-                <ChevronDownIcon
-                  size={20}
-                  aria-hidden="true"
-                  className={`faq-searchable__icon ${openItems.has(faq.id) ? "is-open" : ""}`}
-                />
-              </summary>
-              <div className="faq-searchable__answer">
-                <p>{faq.answer}</p>
-              </div>
-            </details>
+            <li className="faq-searchable__result" key={faq.id}>
+              <details
+                className="faq-searchable__item"
+                open={openItems.has(faq.id)}
+                onToggle={() => toggleItem(faq.id)}
+              >
+                <summary className="faq-searchable__summary">
+                  <span className="faq-searchable__question">{faq.question}</span>
+                  <ChevronDownIcon
+                    size={20}
+                    aria-hidden="true"
+                    className={`faq-searchable__icon ${openItems.has(faq.id) ? "is-open" : ""}`}
+                  />
+                </summary>
+                <div className="faq-searchable__answer">
+                  <p>{faq.answer}</p>
+                </div>
+              </details>
+            </li>
           ))
         )}
-      </div>
+      </ul>
 
       <p className="faq-searchable__count" aria-live="polite">
         Showing {filteredFaqs.length} of {faqsWithMeta.length} question{faqsWithMeta.length !== 1 ? "s" : ""}

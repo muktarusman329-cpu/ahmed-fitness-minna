@@ -11,8 +11,9 @@ describe("password policy", () => {
     expect(getPasswordStrength("ValidPassword1!")).toBe("Strong");
   });
 
-  it("keeps the existing 12-character server minimum while displaying the 8-character baseline", () => {
+  it("enforces the 12-character minimum the server applies", () => {
     const requirements = getPasswordRequirements("Valid1!");
+    expect(requirements[0].label).toBe("At least 12 characters");
     expect(requirements[0].isMet).toBe(false);
     expect(getPasswordValidationError("ValidPass1!")).toContain("12 characters");
   });
@@ -31,7 +32,7 @@ describe("password policy", () => {
   it("reports all four live strength states", () => {
     expect(getPasswordStrength("a")).toBe("Weak");
     expect(getPasswordStrength("abcde1")).toBe("Fair");
-    expect(getPasswordStrength("Abcdefgh1")).toBe("Good");
+    expect(getPasswordStrength("Abcdefghijk1")).toBe("Good");
     expect(getPasswordStrength("ValidPassword1!")).toBe("Strong");
   });
 });

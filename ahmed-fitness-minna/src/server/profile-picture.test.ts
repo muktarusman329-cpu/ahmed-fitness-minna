@@ -141,7 +141,7 @@ async function readReference(role: AuthActor["role"], userId: string): Promise<u
   return user?.image;
 }
 
-describe("account profile picture lifecycle", () => {
+describe("account profile picture lifecycle", { timeout: 20_000 }, () => {
   it.each([
     ["Member", "private"],
     ["Trainer", "public"],

@@ -36,7 +36,7 @@ export default async function GalleryPage() {
         )}
       </Section>
 
-      <CtaBand content={content} />
+      <CtaBand />
     </>
   );
 }

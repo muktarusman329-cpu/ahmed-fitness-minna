@@ -69,7 +69,7 @@ export default async function PricingPage() {
         </Section>
       ) : null}
 
-      <CtaBand content={content} />
+      <CtaBand />
     </>
   );
 }

@@ -355,7 +355,7 @@ export function DashboardShell({
               </Link>
             ) : null}
             <details className="admin-profile">
-            <summary aria-label={`Open ${actor.name}'s profile menu`}>
+            <summary>
               <UserAvatar
                 className="admin-profile__avatar"
                 name={actor.name}
@@ -366,6 +366,7 @@ export function DashboardShell({
                 <small>{actor.role}</small>
               </span>
               <DashboardGlyph name="chevron" />
+              <span className="sr-only">{`${actor.name}, ${actor.role}. Open profile menu`}</span>
             </summary>
             <div className="admin-profile__menu">
               <span>{actor.email}</span>

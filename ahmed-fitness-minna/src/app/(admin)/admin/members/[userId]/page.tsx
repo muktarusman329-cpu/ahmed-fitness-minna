@@ -150,7 +150,7 @@ export default async function AdminMemberProfilePage({ params }: RouteContext) {
           ) : payments === null ? (
             <p>Payment records require payment read permission.</p>
           ) : payments.length ? (
-            <div className="people-table-wrap">
+            <div className="people-table-wrap" role="region" aria-label="Payment history table" tabIndex={0}>
               <table className="people-table">
                 <thead>
                   <tr>
@@ -196,7 +196,7 @@ export default async function AdminMemberProfilePage({ params }: RouteContext) {
               <p><Link href="/admin/attendance">Review recorded attendance</Link></p>
             </>
           ) : attendance.length ? (
-            <div className="people-table-wrap">
+            <div className="people-table-wrap" role="region" aria-label="Attendance history table" tabIndex={0}>
               <table className="people-table">
                 <thead>
                   <tr>

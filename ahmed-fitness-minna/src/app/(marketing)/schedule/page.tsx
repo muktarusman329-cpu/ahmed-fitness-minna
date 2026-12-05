@@ -40,7 +40,7 @@ export default async function SchedulePage() {
         )}
       </Section>
 
-      <CtaBand content={content} />
+      <CtaBand />
     </>
   );
 }

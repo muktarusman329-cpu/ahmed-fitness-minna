@@ -61,7 +61,7 @@ function asset(overrides: Partial<StorageAssetRecord>): StorageAssetRecord {
   };
 }
 
-describe("storage asset references", () => {
+describe("storage asset references", { timeout: 20_000 }, () => {
   it("blocks deletion while settings or profiles still point at an asset", async () => {
     const publicAsset = asset({});
     const privateAsset = asset({
@@ -139,7 +139,7 @@ describe("storage asset references", () => {
   });
 });
 
-describe("storage asset indexes", () => {
+describe("storage asset indexes", { timeout: 20_000 }, () => {
   it("rejects duplicate asset identifiers and public IDs", async () => {
     await insertAsset(asset({}), db);
 

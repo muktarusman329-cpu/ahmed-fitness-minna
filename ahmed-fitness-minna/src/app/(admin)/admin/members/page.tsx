@@ -82,7 +82,7 @@ export default async function AdminMembersPage({
         </form>
 
         {result.members.length ? (
-          <div className="people-table-wrap">
+          <div className="people-table-wrap" role="region" aria-label="Members table" tabIndex={0}>
             <table className="people-table">
               <thead>
                 <tr>

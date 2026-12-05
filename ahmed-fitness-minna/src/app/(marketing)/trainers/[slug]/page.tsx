@@ -115,7 +115,7 @@ export default async function TrainerPage({ params }: TrainerPageProps) {
         )}
       </Section>
 
-      <CtaBand content={content} />
+      <CtaBand />
     </>
   );
 }

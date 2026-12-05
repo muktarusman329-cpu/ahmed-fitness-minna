@@ -26,7 +26,7 @@ export function NewsletterForm() {
           email: String(data.get("email") ?? ""),
           consent: data.get("consent") === "on",
           website: String(data.get("website") ?? ""),
-          source: "footer",
+          source: "cta",
         }),
       });
       const body = (await response.json().catch(() => null)) as
@@ -53,8 +53,8 @@ export function NewsletterForm() {
   return (
     <form className="newsletter-form" onSubmit={handleSubmit} noValidate>
       <div className="newsletter-form__intro">
-        <h2>Newsletter</h2>
-        <p>Get occasional gym updates. We will email you a confirmation link first.</p>
+        <h2>Stay in the loop.</h2>
+        <p>Get occasional updates, gym news and announcements.</p>
       </div>
       <div className="newsletter-form__fields">
         <label className="sr-only" htmlFor={`${uid}-email`}>

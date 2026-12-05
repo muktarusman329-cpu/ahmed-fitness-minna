@@ -1,0 +1,103 @@
+{
+  "/admin": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "count": 10,
+      "targets": [
+        ".dash-shortcut[href$=\"members\"] > .dash-shortcut__copy > small",
+        ".dash-shortcut[href$=\"membership-plans\"] > .dash-shortcut__copy > small",
+        ".dash-shortcut[href$=\"payments\"] > .dash-shortcut__copy > small",
+        ".dash-shortcut[href$=\"attendance\"] > .dash-shortcut__copy > small"
+      ]
+    },
+    {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "count": 1,
+      "targets": [
+        "summary"
+      ]
+    }
+  ],
+  "/admin/members": [
+    {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "count": 1,
+      "targets": [
+        "summary"
+      ]
+    }
+  ],
+  "/admin/payments": [
+    {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "count": 1,
+      "targets": [
+        "summary"
+      ]
+    }
+  ],
+  "/admin/settings": [
+    {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "count": 1,
+      "targets": [
+        "summary"
+      ]
+    }
+  ],
+  "/admin/staff": [
+    {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "count": 1,
+      "targets": [
+        "summary"
+      ]
+    }
+  ],
+  "/admin/leads": [
+    {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "count": 1,
+      "targets": [
+        "summary"
+      ]
+    }
+  ],
+  "/admin/attendance": [
+    {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "count": 1,
+      "targets": [
+        "summary"
+      ]
+    }
+  ],
+  "/admin/subscriptions": [
+    {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "count": 1,
+      "targets": [
+        "summary"
+      ]
+    }
+  ],
+  "/admin/trainers": [
+    {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "count": 1,
+      "targets": [
+        ".admin-profile > summary"
+      ]
+    }
+  ]
+}

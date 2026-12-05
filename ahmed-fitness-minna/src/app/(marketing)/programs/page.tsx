@@ -42,7 +42,7 @@ export default async function ProgramsPage() {
         )}
       </Section>
 
-      <CtaBand content={content} />
+      <CtaBand />
     </>
   );
 }

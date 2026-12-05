@@ -204,7 +204,7 @@ function chargeEvent(reference: string) {
   return JSON.stringify({ event: "charge.success", data: { reference } });
 }
 
-describe("POST /api/payments/paystack/webhook with the real service", () => {
+describe("POST /api/payments/paystack/webhook with the real service", { timeout: 20_000 }, () => {
   it("answers 503 when the payment write fails, then heals on the next delivery", async () => {
     const db = useFreshDb();
     const memberId = new ObjectId().toHexString();

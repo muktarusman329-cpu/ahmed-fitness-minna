@@ -42,7 +42,7 @@ export default async function TrainersPage() {
         )}
       </Section>
 
-      <CtaBand content={content} />
+      <CtaBand />
     </>
   );
 }

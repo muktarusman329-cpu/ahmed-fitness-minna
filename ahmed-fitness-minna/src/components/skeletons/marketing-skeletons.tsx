@@ -38,11 +38,14 @@ function SectionHeadingSkeleton({ width = 340 }: { width?: number }) {
 function CtaBandSkeleton() {
   return (
     <section className="cta-band">
-      <div className="cta-band__copy">
-        <SkLine className="sk-line--xl" style={{ width: 300 }} />
-      </div>
-      <div className="cta-band__actions">
-        <SkButton width={180} />
+      <div className="container cta-band__inner">
+        <div className="cta-band__copy">
+          <SkStack gap={16}>
+            <SkLine className="sk-line--xl" style={{ width: "min(420px, 70%)" }} />
+            <SkLine style={{ width: "min(300px, 55%)" }} />
+            <SkButton width={200} />
+          </SkStack>
+        </div>
       </div>
     </section>
   );
@@ -439,7 +442,7 @@ export function JoinSkeleton() {
           <PriceCardsSkeleton />
         </div>
       </section>
-      <section className="section join-layout">
+      <section className="section join-enquiry">
         <div className="container">
           <div className="form-card">
             <SkLine className="sk-line--lg" style={{ width: 200 }} />

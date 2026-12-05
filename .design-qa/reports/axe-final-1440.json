@@ -1,0 +1,22 @@
+{
+  "member/account": [],
+  "member/account/training": [],
+  "member/membership": [],
+  "member/account/profile": [],
+  "member/account/security": [],
+  "trainer/trainer": [],
+  "trainer/trainer/members": [],
+  "trainer/trainer/training/plans": [],
+  "trainer/trainer/training/progress": [],
+  "trainer/trainer/training/schedule": [],
+  "trainer/trainer/profile": [],
+  "public /": [],
+  "public /membership": [],
+  "public /schedule": [],
+  "public /join": [],
+  "public /faq": [],
+  "public /about": [],
+  "public /trainers": [],
+  "public /login": [],
+  "public /register": []
+}

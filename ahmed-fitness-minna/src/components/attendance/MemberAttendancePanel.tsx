@@ -249,7 +249,7 @@ export function MemberAttendancePanel({ initialHistory }: Props) {
           </span>
         </div>
         {initialHistory.length ? (
-          <div className="people-table-wrap">
+          <div className="people-table-wrap" role="region" aria-label="Attendance history table" tabIndex={0}>
             <table className="people-table member-attendance-table">
               <thead>
                 <tr><th scope="col">Gym day</th><th scope="col">Checked in</th></tr>

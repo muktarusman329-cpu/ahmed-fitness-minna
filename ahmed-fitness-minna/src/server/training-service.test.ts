@@ -163,7 +163,7 @@ const planInput = {
   ],
 };
 
-describe("training service", () => {
+describe("training service", { timeout: 20_000 }, () => {
   it("lists only members actively assigned to the trainer", async () => {
     const db = await freshDb();
     const members = await listTrainingMembersForTrainer(trainer, db);

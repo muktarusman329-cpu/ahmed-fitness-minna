@@ -132,7 +132,7 @@ export default async function ProgramPage({ params }: ProgramPageProps) {
         )}
       </Section>
 
-      <CtaBand content={content} />
+      <CtaBand />
     </>
   );
 }

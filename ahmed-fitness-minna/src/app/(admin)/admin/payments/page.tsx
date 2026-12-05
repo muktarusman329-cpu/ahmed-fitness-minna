@@ -80,7 +80,7 @@ export default async function AdminPaymentsPage({
           <span className="people-count">{result.total.toLocaleString("en-NG")} records</span>
         </div>
         {result.payments.length ? (
-          <div className="people-table-wrap">
+          <div className="people-table-wrap" role="region" aria-label="Payment records table" tabIndex={0}>
             <table className="people-table">
               <thead><tr><th scope="col">Member</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Amount</th><th scope="col">Provider reference</th><th scope="col">Subscription</th></tr></thead>
               <tbody>

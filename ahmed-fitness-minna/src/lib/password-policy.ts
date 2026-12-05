@@ -1,5 +1,4 @@
-export const PASSWORD_MINIMUM_LENGTH = 8;
-export const AUTH_PASSWORD_MINIMUM_LENGTH = 12;
+export const PASSWORD_MINIMUM_LENGTH = 12;
 export const PASSWORD_MAXIMUM_LENGTH = 128;
 
 export const PASSWORD_REQUIREMENTS = [
@@ -45,9 +44,6 @@ export function getPasswordValidationError(password: string): string | null {
   if (password.length < PASSWORD_MINIMUM_LENGTH) {
     return `Use at least ${PASSWORD_MINIMUM_LENGTH} characters.`;
   }
-  if (password.length < AUTH_PASSWORD_MINIMUM_LENGTH) {
-    return `Use at least ${AUTH_PASSWORD_MINIMUM_LENGTH} characters to meet the current account security policy.`;
-  }
   if (password.length > PASSWORD_MAXIMUM_LENGTH) {
     return `Use no more than ${PASSWORD_MAXIMUM_LENGTH} characters.`;
   }
@@ -60,7 +56,7 @@ export function getPasswordValidationError(password: string): string | null {
 export function getPasswordStrength(password: string): PasswordStrength | null {
   if (!password) return null;
   const score = getPasswordRequirements(password).filter(({ isMet }) => isMet).length;
-  if (score === PASSWORD_REQUIREMENTS.length && password.length >= AUTH_PASSWORD_MINIMUM_LENGTH) {
+  if (score === PASSWORD_REQUIREMENTS.length && password.length >= PASSWORD_MINIMUM_LENGTH) {
     return "Strong";
   }
   if (score >= 4) return "Good";

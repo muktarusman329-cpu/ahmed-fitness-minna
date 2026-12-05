@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { authClient } from "@/lib/auth-client";
 import {
   getPasswordRequirements,
@@ -23,9 +23,16 @@ function Feedback({ mode, message }: { mode: FormMode; message: string }) {
   );
 }
 
+function useHydrated() {
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  return hydrated;
+}
+
 function SubmitButton({ busy, children }: { busy: boolean; children: ReactNode }) {
+  const hydrated = useHydrated();
   return (
-    <button className="auth-submit" type="submit" disabled={busy} aria-busy={busy}>
+    <button className="auth-submit" type="submit" disabled={busy || !hydrated} aria-busy={busy}>
       {busy ? "Please wait…" : children}
     </button>
   );
@@ -259,7 +266,7 @@ export function LoginForm() {
   }
 
   return requiresTwoFactor ? (
-    <form className="auth-form" noValidate aria-busy={mode === "busy"} onSubmit={verifySecondFactor}>
+    <form className="auth-form" method="post" noValidate aria-busy={mode === "busy"} onSubmit={verifySecondFactor}>
       <label className="auth-label" htmlFor="two-factor-code">
         {useBackupCode ? "Backup code" : "Authenticator code"}
       </label>
@@ -286,7 +293,7 @@ export function LoginForm() {
       </button>
     </form>
   ) : (
-    <form className="auth-form" noValidate aria-busy={mode === "busy"} onSubmit={signIn}>
+    <form className="auth-form" method="post" noValidate aria-busy={mode === "busy"} onSubmit={signIn}>
       <EmailField
         id="login-email"
         value={email}
@@ -395,7 +402,7 @@ export function RegisterForm({ redirectTo = "/dashboard" }: { redirectTo?: strin
       : "";
 
   return (
-    <form className="auth-form" noValidate aria-busy={mode === "busy"} onSubmit={submit}>
+    <form className="auth-form" method="post" noValidate aria-busy={mode === "busy"} onSubmit={submit}>
       <div className="auth-field">
         <label className="auth-label" htmlFor="register-name">Full name</label>
         <input
@@ -500,7 +507,7 @@ export function ForgotPasswordForm({
   }
 
   return (
-    <form className="auth-form" noValidate aria-busy={mode === "busy"} onSubmit={submit}>
+    <form className="auth-form" method="post" noValidate aria-busy={mode === "busy"} onSubmit={submit}>
       {!emailDeliveryConfigured ? (
         <p className="auth-feedback auth-feedback--error" role="note">
           Password reset links cannot be delivered until an email provider is configured.
@@ -578,7 +585,7 @@ export function ResetPasswordForm({ token, invalidToken }: { token?: string; inv
       : "";
 
   return (
-    <form className="auth-form" noValidate aria-busy={mode === "busy"} onSubmit={submit}>
+    <form className="auth-form" method="post" noValidate aria-busy={mode === "busy"} onSubmit={submit}>
       {token && !invalidToken ? (
         <>
           <PasswordField
@@ -632,7 +639,7 @@ export function VerificationForm() {
   }
 
   return (
-    <form className="auth-form" onSubmit={submit}>
+    <form className="auth-form" method="post" onSubmit={submit}>
       <label className="auth-label" htmlFor="verification-email">Email address</label>
       <input className="auth-input" id="verification-email" name="email" type="email" autoComplete="email" required />
       <Feedback mode={mode} message={message} />
@@ -688,7 +695,7 @@ export function MfaSetupForm({ appName }: { appName: string }) {
         <QRCodeSVG value={setup.uri} size={208} level="M" includeMargin />
       </div>
       <p className="auth-hint">Scan this code in an authenticator app, then enter the current six-digit code.</p>
-      <form className="auth-form" onSubmit={confirmSetup}>
+      <form className="auth-form" method="post" onSubmit={confirmSetup}>
         <label className="auth-label" htmlFor="setup-totp-code">Authenticator code</label>
         <input className="auth-input" id="setup-totp-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required />
         <Feedback mode={mode} message={message} />
@@ -704,7 +711,7 @@ export function MfaSetupForm({ appName }: { appName: string }) {
       ) : null}
     </div>
   ) : (
-    <form className="auth-form" onSubmit={beginSetup}>
+    <form className="auth-form" method="post" onSubmit={beginSetup}>
       <p className="auth-hint">An authenticator app is required for owner and administrator access.</p>
       <label className="auth-label" htmlFor="mfa-password">Confirm your password</label>
       <input className="auth-input" id="mfa-password" name="password" type="password" autoComplete="current-password" required />

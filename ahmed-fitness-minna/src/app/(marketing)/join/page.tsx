@@ -77,7 +77,7 @@ export default async function JoinPage({ searchParams }: JoinPageProps) {
       </Section>
 
       {content.leadForm.enabled ? (
-        <Section id="enquiry" className="join-layout">
+        <Section id="enquiry" className="join-enquiry">
           <div className="form-card">
             <h2>Send an enquiry</h2>
             <LeadForm

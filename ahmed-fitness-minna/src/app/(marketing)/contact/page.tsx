@@ -140,7 +140,7 @@ export default async function ContactPage() {
           />
         )}
       </Section>
-      <CtaBand content={content} />
+      <CtaBand />
     </>
   );
 }

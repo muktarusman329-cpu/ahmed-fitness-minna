@@ -83,7 +83,7 @@ export function AdminSubscriptionsTable({ subscriptions }: Props) {
       </div>
       {message ? <p className={failed ? "settings-feedback settings-feedback--error" : "settings-feedback"} role="status">{message}</p> : null}
       {subscriptions.length ? (
-        <div className="people-table-wrap">
+        <div className="people-table-wrap" role="region" aria-label="Membership periods table" tabIndex={0}>
           <table className="people-table">
             <thead>
               <tr>

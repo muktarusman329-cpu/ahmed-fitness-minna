@@ -59,8 +59,18 @@ export function SiteHeader({ brand, navigation, whatsappHref, showJoin }: SiteHe
   const isActive = (href: string) =>
     pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
 
+  const isHome = pathname === "/";
+
   return (
-    <header className={scrolled ? "site-header is-scrolled" : "site-header"}>
+    <header
+      className={[
+        "site-header",
+        isHome ? "site-header--home" : "",
+        scrolled ? "is-scrolled" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
       <div className="container site-header__inner">
         <Logo brand={brand} priority />
 
@@ -85,6 +95,7 @@ export function SiteHeader({ brand, navigation, whatsappHref, showJoin }: SiteHe
             <a
               className="header-whatsapp"
               href={whatsappHref}
+              aria-label="WhatsApp — chat with us"
               target="_blank"
               rel="noopener noreferrer"
             >

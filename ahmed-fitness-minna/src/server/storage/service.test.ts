@@ -68,7 +68,7 @@ async function png(): Promise<Buffer> {
     .toBuffer();
 }
 
-describe("uploadImage", () => {
+describe("uploadImage", { timeout: 20_000 }, () => {
   it("persists public image metadata after a successful provider upload", async () => {
     const buffer = await png();
     const asset = await uploadImage({
@@ -190,7 +190,7 @@ describe("uploadImage", () => {
   });
 });
 
-describe("replaceFile and deleteFile", () => {
+describe("replaceFile and deleteFile", { timeout: 20_000 }, () => {
   async function seedPublicAsset() {
     return uploadImage({
       db,

@@ -1,4 +1,4 @@
-/* Demo notice and footer newsletter. Brand tokens only, no new fonts. */
+/* Demo notice and CTA newsletter. Brand tokens only, no new fonts. */
 
 .demo-banner {
   display: flex;
@@ -28,26 +28,8 @@
   padding: clamp(40px, 6vw, 56px) 0 24px;
 }
 
-.site-footer .footer-divider {
-  margin: 0 0 28px;
-}
-
 .site-footer .footer-grid {
-  gap: clamp(20px, 3vw, 40px);
-}
-
-.site-footer .footer-logo {
-  margin-bottom: 0;
-}
-
-.site-footer .footer-social {
-  margin-top: 16px;
-}
-
-.site-footer .footer-newsletter {
-  margin-top: 32px;
-  padding-top: 24px;
-  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  row-gap: clamp(28px, 4vw, 40px);
 }
 
 .site-footer .footer-bottom {
@@ -55,32 +37,32 @@
   padding-top: 16px;
 }
 
-/* Newsletter */
+/* Newsletter (inside the final CTA band) */
 
 .newsletter-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
-  align-items: start;
-  gap: 10px clamp(24px, 4vw, 56px);
-  max-width: 980px;
+  gap: 12px;
 }
 
 .newsletter-form__intro h2 {
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   color: var(--color-white);
-  font-size: var(--step-h4);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .newsletter-form__intro p {
-  max-width: 38ch;
-  color: var(--color-white);
-  font-size: var(--step-small);
+  max-width: 46ch;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 0.92rem;
   line-height: 1.5;
 }
 
 .newsletter-form__fields {
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 
 .newsletter-form__fields .auth-input {
@@ -91,16 +73,16 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  color: var(--color-white);
-  font-size: 0.85rem;
-  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 0.82rem;
+  line-height: 1.45;
   cursor: pointer;
 }
 
 .newsletter-form__consent input {
   flex-shrink: 0;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   margin: 2px 0 0;
   accent-color: var(--color-accent);
   cursor: pointer;
@@ -119,6 +101,7 @@
 
 .newsletter-form__submit {
   width: 100%;
+  min-height: 48px;
 }
 
 .newsletter-form__message {
@@ -130,20 +113,4 @@
 
 .newsletter-form__message.is-error {
   color: var(--color-accent);
-}
-
-@media (max-width: 720px) {
-  .newsletter-form {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-
-  .newsletter-form__intro p {
-    max-width: none;
-  }
-
-  .site-footer .footer-newsletter {
-    margin-top: 28px;
-    padding-top: 20px;
-  }
 }

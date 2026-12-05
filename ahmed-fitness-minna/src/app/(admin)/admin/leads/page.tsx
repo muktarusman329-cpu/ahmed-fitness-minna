@@ -51,7 +51,7 @@ export default async function AdminLeadsPage() {
             <p>Refresh the page to try again.</p>
           </div>
         ) : enquiries.length ? (
-          <div className="people-table-wrap">
+          <div className="people-table-wrap" role="region" aria-label="Enquiries table" tabIndex={0}>
             <table className="people-table">
               <thead>
                 <tr>
@@ -117,7 +117,7 @@ export default async function AdminLeadsPage() {
             <p>Refresh the page to try again.</p>
           </div>
         ) : subscribers.length ? (
-          <div className="people-table-wrap">
+          <div className="people-table-wrap" role="region" aria-label="Newsletter subscribers table" tabIndex={0}>
             <table className="people-table">
               <thead>
                 <tr>

@@ -69,7 +69,7 @@ export default async function AboutPage() {
           </figure>
         ) : null}
       </Section>
-      <CtaBand content={content} />
+      <CtaBand />
     </>
   );
 }

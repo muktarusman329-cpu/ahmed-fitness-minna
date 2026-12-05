@@ -1,0 +1,338 @@
+/* ============================================================
+   Homepage — cinematic hero
+   Full-bleed dark stage, isolated athlete on the right, editorial
+   type on the left. All values come from the brand tokens.
+   ============================================================ */
+
+/* The home page opens on a dark stage, so the sticky bar reads as
+   part of the hero until scrolling lifts it with a shadow. */
+.site-header.site-header--home {
+  border-bottom-color: rgb(255 255 255 / 8%);
+  background: var(--color-dark);
+}
+
+.site-header.site-header--home.is-scrolled {
+  border-bottom-color: rgb(255 255 255 / 14%);
+  background: rgb(28 28 28 / 94%);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 24%);
+}
+
+.hero.hero--stage {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: clamp(660px, calc(100svh - 82px), 980px);
+  padding-block: clamp(64px, 7vw, 112px) clamp(56px, 6vw, 96px);
+  overflow: clip;
+  background-color: var(--color-dark);
+  background-image:
+    radial-gradient(ellipse 54% 60% at 71% 34%, rgb(255 107 61 / 13%), transparent 70%),
+    radial-gradient(ellipse 72% 58% at 80% 92%, rgb(255 107 61 / 6%), transparent 70%),
+    linear-gradient(180deg, rgb(255 255 255 / 3.5%) 0%, transparent 46%);
+  color: var(--color-white);
+}
+
+/* Warm atmosphere behind the athlete — no patterns, just light. */
+.hero.hero--stage::before {
+  position: absolute;
+  z-index: 0;
+  top: 4%;
+  right: 7%;
+  width: min(56vw, 860px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(255 107 61 / 15%),
+    rgb(255 107 61 / 5%) 44%,
+    transparent 68%
+  );
+  content: "";
+  pointer-events: none;
+}
+
+.hero.hero--stage .hero__inner {
+  position: relative;
+  z-index: 3;
+}
+
+.hero.hero--stage .hero__copy {
+  max-width: min(46rem, 56%);
+  padding: 0;
+}
+
+/* Priority 2: the headline. */
+.hero.hero--stage .hero__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-bottom: clamp(20px, 2.4vw, 32px);
+  color: rgb(255 255 255 / 78%);
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.hero.hero--stage .hero__label::before {
+  width: 32px;
+  height: 2px;
+  background: var(--color-accent);
+  content: "";
+}
+
+.hero.hero--stage h1 {
+  max-width: none;
+  margin: 0;
+  color: var(--color-white);
+  font-family: var(--font-display);
+  font-size: clamp(4.25rem, 1.1rem + 6.4vw, 7.5rem);
+  font-weight: 800;
+  line-height: 0.88;
+  letter-spacing: -0.05em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.hero.hero--stage .hero__dot {
+  color: var(--color-accent);
+}
+
+.hero.hero--stage .hero__subtext {
+  max-width: 36ch;
+  margin-top: clamp(20px, 2.4vw, 30px);
+  color: rgb(255 255 255 / 72%);
+  font-size: clamp(1.0625rem, 0.95rem + 0.45vw, 1.25rem);
+  line-height: 1.62;
+}
+
+.hero.hero--stage .hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+  margin-top: clamp(28px, 3.2vw, 44px);
+}
+
+.hero.hero--stage .hero__actions .btn {
+  min-height: 58px;
+  padding-inline: clamp(24px, 2.4vw, 34px);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.hero.hero--stage .hero__secondary {
+  border-color: rgb(255 255 255 / 42%);
+  background: rgb(255 255 255 / 2%);
+  color: var(--color-white);
+}
+
+.hero.hero--stage .hero__secondary:hover {
+  border-color: var(--color-white);
+  background: var(--color-white);
+  color: var(--color-dark);
+}
+
+.hero.hero--stage :where(a, button):focus-visible {
+  outline-color: var(--color-white);
+}
+
+/* The athlete is a cut-out, never a card: large, bottom-anchored,
+   feather-blended into the stage floor and graded to the lighting. */
+.hero.hero--stage .hero__athlete {
+  position: absolute;
+  z-index: 1;
+  right: clamp(0px, 3.2vw, 72px);
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  height: 96%;
+  pointer-events: none;
+}
+
+.hero.hero--stage .hero__athlete-img {
+  width: auto;
+  max-width: none;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  filter:
+    drop-shadow(0 34px 46px rgb(0 0 0 / 52%))
+    drop-shadow(-14px 0 34px rgb(255 107 61 / 10%))
+    contrast(1.03)
+    saturate(0.97);
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    #000 0%,
+    #000 82%,
+    rgb(0 0 0 / 75%) 92%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    #000 0%,
+    #000 82%,
+    rgb(0 0 0 / 75%) 92%,
+    transparent 100%
+  );
+}
+
+/* Directional shade: keeps the copy legible and seats the athlete
+   in the scene instead of pasting him on top. */
+.hero.hero--stage .hero__shade {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      var(--color-dark) 0%,
+      rgb(28 28 28 / 94%) 30%,
+      rgb(28 28 28 / 55%) 46%,
+      rgb(28 28 28 / 0%) 66%
+    ),
+    linear-gradient(0deg, rgb(28 28 28 / 90%) 0%, rgb(28 28 28 / 0%) 26%);
+  pointer-events: none;
+}
+
+.hero.hero--stage .hero__copy > * {
+  animation: hero-copy-in 760ms var(--motion-ease-standard) both;
+}
+
+.hero.hero--stage .hero__copy > :nth-child(2) {
+  animation-delay: 80ms;
+}
+
+.hero.hero--stage .hero__copy > :nth-child(3) {
+  animation-delay: 160ms;
+}
+
+.hero.hero--stage .hero__copy > :nth-child(4) {
+  animation-delay: 240ms;
+}
+
+.hero.hero--stage .hero__athlete {
+  animation: hero-athlete-in 900ms var(--motion-ease-standard) both;
+}
+
+@keyframes hero-copy-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes hero-athlete-in {
+  from {
+    opacity: 0;
+    transform: translate3d(24px, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero.hero--stage .hero__copy > *,
+  .hero.hero--stage .hero__athlete {
+    animation: none;
+  }
+}
+
+/* Tablet and small laptop: keep the overlay composition, pull the
+   athlete toward the bleed and give the headline more room. */
+@media (min-width: 901px) and (max-width: 1360px) {
+  .hero.hero--stage .hero__copy {
+    max-width: 54%;
+  }
+
+  .hero.hero--stage h1 {
+    font-size: clamp(3.75rem, 7.2vw, 5.5rem);
+  }
+
+  .hero.hero--stage .hero__athlete {
+    right: -2vw;
+    height: 92%;
+  }
+}
+
+/* Mobile and portrait tablet: type first, then the athlete rises
+   from the bottom edge. Nothing overlaps the face or the CTAs. */
+@media (max-width: 900px) {
+  .hero.hero--stage {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    min-height: calc(100svh - 82px);
+    padding-block: clamp(36px, 7vw, 64px) 0;
+  }
+
+  .hero.hero--stage::before {
+    top: 38%;
+    right: -28%;
+    width: 96vw;
+    opacity: 0.7;
+  }
+
+  .hero.hero--stage .hero__copy {
+    max-width: 100%;
+  }
+
+  .hero.hero--stage h1 {
+    font-size: clamp(3.25rem, 9vw, 5.25rem);
+    line-height: 0.9;
+  }
+
+  .hero.hero--stage .hero__subtext {
+    max-width: 34ch;
+  }
+
+  .hero.hero--stage .hero__athlete {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    align-self: flex-end;
+    flex: 0 0 auto;
+    height: min(54svh, 600px);
+    margin-top: clamp(8px, 2.4vw, 24px);
+    margin-right: clamp(-56px, -5vw, 0px);
+  }
+
+  .hero.hero--stage .hero__shade {
+    background: linear-gradient(
+      0deg,
+      var(--color-dark) 0%,
+      rgb(28 28 28 / 78%) 10%,
+      rgb(28 28 28 / 0%) 32%
+    );
+  }
+}
+
+@media (max-width: 620px) {
+  .hero.hero--stage {
+    padding-top: 32px;
+  }
+
+  .hero.hero--stage .hero__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hero.hero--stage .hero__actions .btn {
+    width: 100%;
+    flex: 0 0 auto;
+  }
+
+  .hero.hero--stage .hero__athlete {
+    height: min(54svh, 480px);
+    margin-right: -24px;
+  }
+}

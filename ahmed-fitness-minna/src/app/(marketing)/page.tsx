@@ -50,7 +50,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <Hero content={content} hasPublishedPlans={publishedPlans.length > 0} />
+      <Hero content={content} />
 
       {hasAboutContent ? (
         <Section id="about" labelledBy={content.about.title ? "about-title" : undefined}>
@@ -271,7 +271,7 @@ export default async function HomePage() {
         </Section>
       ) : null}
 
-      <CtaBand content={content} />
+      <CtaBand />
       <JsonLd
         data={buildGymJsonLd(
           content,

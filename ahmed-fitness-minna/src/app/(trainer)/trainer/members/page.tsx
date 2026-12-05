@@ -65,7 +65,7 @@ export default async function TrainerMembersPage() {
                 <Link
                   className="trainer-member-card__link"
                   href={`/trainer/members/${encodeURIComponent(member.userId)}`}
-                  aria-label={`View ${member.fullName}'s assigned profile`}
+                  aria-label={`View profile for ${member.fullName}`}
                 >
                   View profile <span aria-hidden="true">→</span>
                 </Link>
