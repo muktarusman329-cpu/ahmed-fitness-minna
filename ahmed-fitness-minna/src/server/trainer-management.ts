@@ -41,9 +41,11 @@ type TrainerAggregateRow = {
 type TrainerMemberAggregateRow = {
   userId: string;
   assignedAt: Date;
-  authUser: Pick<AuthUserRecord, "name" | "email">;
-  profile?: { memberNumber: string; fullName: string } | null;
+  memberNumber: string;
+  fullName: string;
 };
+
+type TrainerMemberCandidateRow = Omit<TrainerMemberAggregateRow, "assignedAt">;
 
 export type TrainerDirectoryEntry = {
   userId: string;
@@ -64,6 +66,7 @@ export type TrainerWorkspaceView = {
     qualifications?: string[];
     specialties?: string[];
     availability?: AvailabilitySlotView[];
+    profilePhotoPath?: string;
   };
   assignedMembers: Array<{
     userId: string;
@@ -461,11 +464,12 @@ export async function getTrainerWorkspace(
       qualifications: profile.qualifications,
       specialties: profile.specialties,
       availability: profile.availability,
+      profilePhotoPath: profile.profilePhotoPath,
     },
     assignedMembers: assignedMembers.map((member) => ({
       userId: member.userId,
-      memberNumber: member.profile?.memberNumber ?? "",
-      fullName: member.profile?.fullName ?? member.authUser.name,
+      memberNumber: member.memberNumber,
+      fullName: member.fullName,
       assignedAt: member.assignedAt.toISOString(),
     })),
   };
@@ -680,6 +684,10 @@ export async function getTrainerAssignments(
   const assignedIds = assignments.map((entry) => entry.userId);
   const escapedSearch = escapeRegex(search.trim());
   const expression = escapedSearch ? new RegExp(escapedSearch, "i") : null;
+  // Email is private member data. Searching by email is only allowed for actors
+  // who can already read private member fields; everyone else can still search
+  // by name and member number.
+  const canSearchByEmail = hasPermission(actor, "members:private:read");
   const candidatePipeline: Document[] = [
     { $match: { gymId: GYM_ID, role: "Member", suspendedAt: { $exists: false } } },
     ...memberJoinStagesForCandidates(),
@@ -689,7 +697,7 @@ export async function getTrainerAssignments(
       $match: {
         $or: [
           { "authUser.name": expression },
-          { "authUser.email": expression },
+          ...(canSearchByEmail ? [{ "authUser.email": expression }] : []),
           { "profile.memberNumber": expression },
         ],
       },
@@ -710,20 +718,20 @@ export async function getTrainerAssignments(
   );
   const candidates = await database
     .collection<RoleAssignment>("roleAssignments")
-    .aggregate<TrainerMemberAggregateRow>(candidatePipeline)
+    .aggregate<TrainerMemberCandidateRow>(candidatePipeline)
     .toArray();
 
   return {
     assignments: assignments.map((entry) => ({
       userId: entry.userId,
-      memberNumber: entry.profile?.memberNumber ?? "",
-      fullName: entry.profile?.fullName ?? entry.authUser.name,
+      memberNumber: entry.memberNumber,
+      fullName: entry.fullName,
       assignedAt: entry.assignedAt.toISOString(),
     })),
     candidates: candidates.map((entry) => ({
       userId: entry.userId,
-      memberNumber: entry.profile?.memberNumber ?? "",
-      fullName: entry.profile?.fullName ?? entry.authUser.name,
+      memberNumber: entry.memberNumber,
+      fullName: entry.fullName,
     })),
   };
 }

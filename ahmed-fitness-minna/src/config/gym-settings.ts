@@ -5,30 +5,18 @@ import {
   imageAssetSchema,
   type GymConfig,
 } from "@/config/schema";
+import { isPublicImageReference } from "@/config/storage";
 
-const localAssetPath = z
+const publicImagePath = z
   .string()
   .trim()
-  .regex(/^\/(?!\/)/, "Use a local public path beginning with /.")
-  .refine((path) => {
-    let decodedPath: string;
-    try {
-      decodedPath = decodeURIComponent(path);
-    } catch {
-      return false;
-    }
+  .max(1000)
+  .refine(
+    isPublicImageReference,
+    "Use a local public path or an approved Cloudinary image URL.",
+  );
 
-    return (
-      decodedPath.startsWith("/") &&
-      !decodedPath.startsWith("//") &&
-      !decodedPath.includes("\\") &&
-      !decodedPath.includes("?") &&
-      !decodedPath.includes("#") &&
-      !decodedPath.split("/").includes("..")
-    );
-  }, "Use a local public path without traversal, query strings or fragments.");
-
-const localImageAssetSchema = imageAssetSchema.extend({ src: localAssetPath });
+const localImageAssetSchema = imageAssetSchema.extend({ src: publicImagePath });
 const optionalLocalImageSchema = localImageAssetSchema.nullable();
 const webUrl = z
   .string()
@@ -58,7 +46,7 @@ export const gymSettingsSchema = z
       shortName: z.string().trim().min(1).max(50),
       tagline: z.string().trim().min(1).max(160),
       logo: optionalLocalImageSchema,
-      favicon: localAssetPath,
+      favicon: publicImagePath,
     }),
     colors: z.object({
       primary: z.string().regex(/^#[0-9a-fA-F]{6}$/),

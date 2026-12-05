@@ -13,6 +13,7 @@ export function MemberStatusControl({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState(false);
   const suspended = status === "suspended";
 
   async function updateStatus() {
@@ -20,6 +21,7 @@ export function MemberStatusControl({
     if (!window.confirm(`${suspended ? "Reactivate" : "Suspend"} this member account?`)) return;
     setBusy(true);
     setMessage("");
+    setFailed(false);
     try {
       const response = await fetch(`/api/admin/members/${encodeURIComponent(userId)}/status`, {
         method: "PATCH",
@@ -40,6 +42,7 @@ export function MemberStatusControl({
       setMessage(nextStatus === "active" ? "Member reactivated." : "Member suspended.");
       router.refresh();
     } catch (error) {
+      setFailed(true);
       setMessage(error instanceof Error ? error.message : "Member status update failed.");
     } finally {
       setBusy(false);
@@ -56,7 +59,11 @@ export function MemberStatusControl({
       >
         {busy ? "Updating…" : suspended ? "Reactivate member" : "Suspend member"}
       </button>
-      {message ? <p className="people-hint" role="status">{message}</p> : null}
+      {message ? (
+        <p className={failed ? "people-hint settings-feedback--error" : "people-hint"} role={failed ? "alert" : "status"}>
+          {message}
+        </p>
+      ) : null}
     </div>
   );
 }

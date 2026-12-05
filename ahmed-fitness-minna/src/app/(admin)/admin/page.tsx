@@ -1,11 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { DashboardShell } from "@/components/auth/DashboardShell";
 import { AnalyticsChart } from "@/components/admin/AnalyticsChart";
 import { getContent } from "@/server/content";
 import { requirePageRole } from "@/server/authz";
 import { getAdminDashboardSnapshot, getMostActiveMembers } from "@/server/admin-dashboard";
+import { settleData } from "@/server/resilience";
 import { hasPermission } from "@/lib/authorization";
 
 function getGreeting(at: Date): string {
@@ -43,11 +43,13 @@ type DashboardMetric = {
 export default async function AdminPage() {
   const actor = await requirePageRole(["Owner", "Administrator"]);
   const now = new Date();
-  const [content, overview, topMembers] = await Promise.all([
+  const [content, overview, topMembersResult] = await Promise.all([
     getContent(),
     getAdminDashboardSnapshot(actor, now),
-    getMostActiveMembers(actor, now),
+    settleData(getMostActiveMembers(actor, now), "most active members"),
   ]);
+  const topMembers = topMembersResult.ok ? topMembersResult.value : null;
+  const topMembersFailed = !topMembersResult.ok;
   const canReadMembers = hasPermission(actor, "members:read");
 
   const primaryCandidates: Array<DashboardMetric | null> = [
@@ -147,15 +149,14 @@ export default async function AdminPage() {
   const firstName = actor.name.trim().split(/\s+/)[0] || actor.name;
 
   return (
-    <DashboardShell
-      brand={content.brand}
-      actor={actor}
-      title="Dashboard"
-      description="Your gym at a glance. Key activity, operations and records in one place."
-      dateLabel={dateLabel}
-      hidePageHeading
-    >
+    <>
       <div className="admin-dashboard admin-dashboard--premium">
+        {overview.unavailable.length > 0 ? (
+          <p className="dash-notice" role="status">
+            Some dashboard figures could not be loaded right now
+            ({overview.unavailable.join(", ")}). Refresh the page to try again.
+          </p>
+        ) : null}
         <section className="dash-hero" aria-labelledby="admin-welcome-title">
           <div className="dash-hero__body">
             <p className="dash-eyebrow">BUSINESS OVERVIEW</p>
@@ -253,7 +254,9 @@ export default async function AdminPage() {
 
         <section
           className={`dash-operations${
-            overview.recentActivity === null || topMembers === null ? " is-aside-only" : ""
+            overview.recentActivity === null || (topMembers === null && !topMembersFailed)
+              ? " is-aside-only"
+              : ""
           }`}
           aria-label="Operations and activity"
         >
@@ -337,10 +340,24 @@ export default async function AdminPage() {
                 )}
               </article>
             </aside>
+          ) : topMembersFailed ? (
+            <aside className="dash-aside">
+              <article className="admin-card dash-top-members">
+                <div className="admin-card__heading">
+                  <div>
+                    <p className="admin-card__kicker">ENGAGEMENT</p>
+                    <h2>Most active members</h2>
+                  </div>
+                </div>
+                <p className="dash-empty">
+                  Member engagement could not be loaded right now. Refresh the page to try again.
+                </p>
+              </article>
+            </aside>
           ) : null}
         </section>
       </div>
-    </DashboardShell>
+    </>
   );
 }
 

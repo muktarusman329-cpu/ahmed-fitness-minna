@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isMemberPhotoReference, isPublicImageReference } from "@/config/storage";
 import { AUTH_PERMISSIONS } from "@/lib/auth-permissions";
 import type { AuthRole } from "@/server/identity";
 
@@ -10,23 +11,6 @@ function isValidBirthDate(value: string): boolean {
     parsed.toISOString().slice(0, 10) === value &&
     value <= new Date().toISOString().slice(0, 10)
   );
-}
-
-function isLocalAssetPath(value: string): boolean {
-  if (!value) return true;
-  try {
-    const decoded = decodeURIComponent(value);
-    return (
-      decoded.startsWith("/") &&
-      !decoded.startsWith("//") &&
-      !decoded.includes("\\") &&
-      !decoded.includes("?") &&
-      !decoded.includes("#") &&
-      !decoded.split("/").includes("..")
-    );
-  } catch {
-    return false;
-  }
 }
 
 const optionalContactText = z.string().trim().max(120);
@@ -46,8 +30,8 @@ const emergencyContactSchema = z
 const profilePhotoPath = z
   .string()
   .trim()
-  .max(300)
-  .refine(isLocalAssetPath, "Use a local public image path.");
+  .max(1000)
+  .refine(isMemberPhotoReference, "Use an approved member image path.");
 
 export const memberProfileInputSchema = z
   .object({
@@ -97,8 +81,8 @@ export const trainerProfileInputSchema = z
     profilePhotoPath: z
       .string()
       .trim()
-      .max(300)
-      .refine(isLocalAssetPath, "Use a local public image path.")
+      .max(1000)
+      .refine(isPublicImageReference, "Use a local public or Cloudinary image path.")
       .default(""),
     active: z.boolean().default(true),
   })

@@ -1,12 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MemberWorkspaceShell } from "@/components/member/MemberWorkspaceShell";
-import { getContent } from "@/server/content";
+import { MemberPageHeading } from "@/components/workspace/PageHeading";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { requirePageRole } from "@/server/authz";
 import { getMemberProfileForActor } from "@/server/member-management";
 import { getMemberMembershipData } from "@/server/membership-service";
-import { getMemberAttendanceHistory } from "@/server/attendance-service";
+import {
+  getMemberAttendanceHistory,
+  getMemberMembershipPass,
+} from "@/server/attendance-service";
 import { isEmailVerificationEnabled } from "@/lib/auth-config";
+import { settleData } from "@/server/resilience";
 
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat("en-NG", {
@@ -26,15 +30,20 @@ function formatNaira(amount: number): string {
 export default async function AccountPage() {
   const actor = await requirePageRole("Member");
   const now = new Date();
-  const [content, member, membership, attendanceHistory] = await Promise.all([
-    getContent(),
+  const [member, membershipResult, attendanceResult, passResult] = await Promise.all([
     getMemberProfileForActor(actor, actor.userId),
-    getMemberMembershipData(actor),
-    getMemberAttendanceHistory(actor),
+    settleData(getMemberMembershipData(actor), "member membership"),
+    settleData(getMemberAttendanceHistory(actor), "member attendance"),
+    settleData(getMemberMembershipPass(actor), "member pass"),
   ]);
   if (!member) notFound();
 
-  const currentSubscription = membership.subscriptions.find((subscription) => {
+  const membership = membershipResult.ok ? membershipResult.value : null;
+  const attendanceHistory = attendanceResult.ok ? attendanceResult.value : null;
+  const membershipPass = passResult.ok ? passResult.value : null;
+  const hasPartialFailure = !membership || !attendanceHistory || !membershipPass;
+
+  const currentSubscription = membership?.subscriptions.find((subscription) => {
     if (subscription.status !== "active" && subscription.status !== "cancelled") return false;
     return Boolean(
       subscription.startsAt &&
@@ -49,8 +58,9 @@ export default async function AccountPage() {
         Math.ceil((new Date(currentSubscription.expiresAt).getTime() - now.getTime()) / 86_400_000),
       )
     : null;
-  const latestPayment = membership.payments[0] ?? null;
-  const latestCheckIn = attendanceHistory[0] ?? null;
+  const pendingCheckout = membership?.pendingCheckout ?? null;
+  const latestPayment = membership?.payments[0] ?? null;
+  const latestCheckIn = attendanceHistory?.[0] ?? null;
   const greetingHour = Number(
     new Intl.DateTimeFormat("en-NG", {
       timeZone: "Africa/Lagos",
@@ -64,15 +74,20 @@ export default async function AccountPage() {
       ? "Good afternoon"
       : "Good evening";
   const firstName = member.fullName.trim().split(/\s+/)[0] || "Member";
+  const passActive = membershipPass
+    ? Boolean(
+        membershipPass.passCode &&
+        membershipPass.expiresAt &&
+        new Date(membershipPass.expiresAt).getTime() > now.getTime(),
+      )
+    : null;
 
   return (
-    <MemberWorkspaceShell
-      brand={content.brand}
-      actor={actor}
-      memberNumber={member.memberNumber ?? "Pending"}
-      title="Your overview"
-      description="Your membership, recent activity and next steps at a glance."
-    >
+    <>
+      <MemberPageHeading
+        title="Your overview"
+        description="Your membership, recent activity and next steps at a glance."
+      />
       <div className="member-overview">
         <section className="member-overview__welcome" aria-labelledby="member-welcome-title">
           <div>
@@ -81,15 +96,27 @@ export default async function AccountPage() {
             <p>Your membership journey starts here.</p>
           </div>
           <div className="member-overview__member">
-            <span className="member-overview__avatar" aria-hidden="true">
-              {member.fullName.trim().charAt(0).toUpperCase()}
-            </span>
+            <UserAvatar
+              className="member-overview__avatar"
+              name={member.fullName}
+              image={actor.image}
+            />
             <span>
               <strong>{member.fullName}</strong>
               <small>Member #{member.memberNumber ?? "Assigning"}</small>
             </span>
           </div>
         </section>
+
+        {hasPartialFailure ? (
+          <section className="member-overview__notice" role="status">
+            <span aria-hidden="true">i</span>
+            <p>
+              Some sections could not be loaded right now. Refresh the page to try again, or
+              contact the gym if this keeps happening.
+            </p>
+          </section>
+        ) : null}
 
         {member.accountStatus === "suspended" ? (
           <section className="member-overview__notice is-warning" role="status">
@@ -108,11 +135,11 @@ export default async function AccountPage() {
           </section>
         ) : null}
 
-        {membership.pendingCheckout ? (
+        {pendingCheckout ? (
           <section className="member-overview__notice" role="status">
             <span aria-hidden="true">i</span>
             <p>
-              <strong>Payment in progress:</strong> {membership.pendingCheckout.planName}.
+              <strong>Payment in progress:</strong> {pendingCheckout.planName}.
               Membership access activates only after payment is confirmed.{" "}
               <Link href="/membership">Review membership</Link>
             </p>
@@ -126,19 +153,23 @@ export default async function AccountPage() {
                 <OverviewIcon name="membership" />
               </span>
               <span className={`member-overview-card__status${currentSubscription ? " is-active" : " is-inactive"}`}>
-                {currentSubscription
-                  ? currentSubscription.status === "cancelled" ? "Access active" : "Active"
-                  : membership.pendingCheckout ? "Pending" : "Not active"}
+                {membership === null
+                  ? "Unavailable"
+                  : currentSubscription
+                    ? currentSubscription.status === "cancelled" ? "Access active" : "Active"
+                    : pendingCheckout ? "Pending" : "Not active"}
               </span>
             </div>
             <p className="member-overview-card__label">Current membership</p>
-            <h2>{currentSubscription?.planName ?? "No active plan"}</h2>
+            <h2>{membership === null ? "Membership unavailable" : currentSubscription?.planName ?? "No active plan"}</h2>
             <p className="member-overview-card__detail">
-              {currentSubscription
-                ? "Your verified membership is active."
-                : membership.pendingCheckout
-                  ? "Your payment is awaiting confirmation."
-                  : "Explore plans available from your gym."}
+              {membership === null
+                ? "We couldn't load your membership details. Refresh the page to try again."
+                : currentSubscription
+                  ? "Your verified membership is active."
+                  : pendingCheckout
+                    ? "Your payment is awaiting confirmation."
+                    : "Explore plans available from your gym."}
             </p>
             <Link href="/membership" className="member-overview-card__link">
               Membership details <span aria-hidden="true">→</span>
@@ -152,15 +183,23 @@ export default async function AccountPage() {
               </span>
             </div>
             <p className="member-overview-card__label">Expiry & renewal</p>
-            <h2>{currentSubscription?.expiresAt ? formatDate(currentSubscription.expiresAt) : "No expiry date"}</h2>
+            <h2>
+              {membership === null
+                ? "Unavailable"
+                : currentSubscription?.expiresAt
+                  ? formatDate(currentSubscription.expiresAt)
+                  : "No expiry date"}
+            </h2>
             <p className="member-overview-card__detail">
-              {daysUntilExpiry !== null
-                ? daysUntilExpiry === 0
-                  ? "Expires today"
-                  : `${daysUntilExpiry} day${daysUntilExpiry === 1 ? "" : "s"} remaining`
-                : currentSubscription
-                  ? "Your membership is active."
-                  : "Choose a plan to get started."}
+              {membership === null
+                ? "Expiry details could not be loaded. Refresh the page to try again."
+                : daysUntilExpiry !== null
+                  ? daysUntilExpiry === 0
+                    ? "Expires today"
+                    : `${daysUntilExpiry} day${daysUntilExpiry === 1 ? "" : "s"} remaining`
+                  : currentSubscription
+                    ? "Your membership is active."
+                    : "Choose a plan to get started."}
             </p>
             <Link href="/membership" className="member-overview-card__link">
               View plans <span aria-hidden="true">→</span>
@@ -174,11 +213,13 @@ export default async function AccountPage() {
               </span>
             </div>
             <p className="member-overview-card__label">Recent attendance</p>
-            <h2>{attendanceHistory.length.toLocaleString("en-NG")}</h2>
+            <h2>{attendanceHistory ? attendanceHistory.length.toLocaleString("en-NG") : "—"}</h2>
             <p className="member-overview-card__detail">
-              {latestCheckIn
-                ? `${attendanceHistory.length === 50 ? "Latest 50 visits · " : ""}Last visit ${formatDate(latestCheckIn.checkedInAt)}`
-                : "Your successful check-ins will appear here."}
+              {attendanceHistory === null
+                ? "Attendance could not be loaded right now. Refresh the page to try again."
+                : latestCheckIn
+                  ? `${attendanceHistory.length === 50 ? "Latest 50 visits · " : ""}Last visit ${formatDate(latestCheckIn.checkedInAt)}`
+                  : "Your successful check-ins will appear here."}
             </p>
             <Link href="/account/access" className="member-overview-card__link">
               Access & attendance <span aria-hidden="true">→</span>
@@ -192,16 +233,52 @@ export default async function AccountPage() {
               </span>
             </div>
             <p className="member-overview-card__label">Latest payment</p>
-            <h2>{latestPayment ? formatNaira(latestPayment.amountNaira) : "No payments yet"}</h2>
+            <h2>
+              {membership === null
+                ? "Unavailable"
+                : latestPayment
+                  ? formatNaira(latestPayment.amountNaira)
+                  : "No payments yet"}
+            </h2>
             <p className="member-overview-card__detail">
-              {latestPayment
-                ? `${latestPayment.status === "succeeded" ? "Paid" : latestPayment.status} · ${formatDate(latestPayment.paidAt ?? latestPayment.createdAt)}`
-                : "Verified payments will appear here."}
+              {membership === null
+                ? "Payment history could not be loaded. Refresh the page to try again."
+                : latestPayment
+                  ? `${latestPayment.status === "succeeded" ? "Paid" : latestPayment.status} · ${formatDate(latestPayment.paidAt ?? latestPayment.createdAt)}`
+                  : "Verified payments will appear here."}
             </p>
             <Link href="/membership#payment-history-title" className="member-overview-card__link">
               Payment history <span aria-hidden="true">→</span>
             </Link>
           </article>
+        </section>
+
+        <section className="member-access-strip" aria-labelledby="member-pass-status-title">
+          <span className="member-access-strip__icon" aria-hidden="true"><OverviewIcon name="access" /></span>
+          <div className="member-access-strip__copy">
+            <p className="member-kicker">GYM ACCESS PASS</p>
+            <h2 id="member-pass-status-title">
+              {passActive === null
+                ? "Pass status unavailable"
+                : passActive
+                  ? "Your pass is ready"
+                  : "No active pass yet"}
+            </h2>
+            <p>
+              {passActive === null
+                ? "We couldn't check your access pass right now. Refresh the page to try again."
+                : passActive && membershipPass?.expiresAt
+                  ? `Valid until ${formatDate(membershipPass.expiresAt)}. Eligibility is verified live at the entrance.`
+                  : "Create a secure QR pass when you are ready to check in at reception."}
+            </p>
+          </div>
+          <span className={`member-access-strip__status${passActive ? " is-active" : ""}`}>
+            {passActive === null ? "Unavailable" : passActive ? "Active" : "Not created"}
+          </span>
+          <Link className="member-access-strip__link" href="/account/access">
+            {passActive === null ? "View access" : passActive ? "Manage pass" : "Create pass"}{" "}
+            <span aria-hidden="true">→</span>
+          </Link>
         </section>
 
         <section className="member-overview__actions" aria-labelledby="member-actions-title">
@@ -219,7 +296,7 @@ export default async function AccountPage() {
           </div>
         </section>
       </div>
-    </MemberWorkspaceShell>
+    </>
   );
 }
 

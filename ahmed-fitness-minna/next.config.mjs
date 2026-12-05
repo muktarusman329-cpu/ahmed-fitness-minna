@@ -17,6 +17,9 @@ const nextConfig = {
     formats: ["image/webp"],
     deviceSizes: [360, 390, 480, 640, 768, 1024, 1280, 1440, 1920],
     imageSizes: [64, 96, 128, 256, 384],
+    remotePatterns: [
+      { protocol: "https", hostname: "res.cloudinary.com", pathname: "/**" },
+    ],
   },
   async headers() {
     return [
@@ -47,7 +50,7 @@ const nextConfig = {
               }${analyticsOrigin ? ` ${analyticsOrigin}` : ""}`,
               "worker-src 'self' blob:",
               "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob:",
+              "img-src 'self' data: blob: https://res.cloudinary.com",
               "font-src 'self'",
               `connect-src 'self'${analyticsOrigin ? ` ${analyticsOrigin}` : ""}`,
               "frame-ancestors 'none'",
@@ -61,6 +64,19 @@ const nextConfig = {
         source: "/api/:path*",
         headers: [{ key: "Cache-Control", value: "no-store" }],
       },
+      // Token-bearing pages must never leak their query string in a Referer.
+      ...[
+        "/login",
+        "/register",
+        "/reset-password",
+        "/forgot-password",
+        "/verify-email",
+        "/newsletter/confirm",
+        "/newsletter/unsubscribe",
+      ].map((source) => ({
+        source,
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      })),
     ];
   },
 };

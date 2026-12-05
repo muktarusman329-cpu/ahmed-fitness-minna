@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { SmartImage } from "@/components/media/SmartImage";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -73,7 +73,7 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
               onClick={() => setOpenIndex(index)}
               aria-label={`Open image: ${item.image.alt}`}
             >
-              <Image
+              <SmartImage
                 src={item.image.src}
                 alt=""
                 width={item.image.width}
@@ -110,7 +110,7 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
               </button>
             </div>
             <div className="lightbox__stage">
-              <Image
+              <SmartImage
                 src={current.image.src}
                 alt={current.image.alt}
                 fill

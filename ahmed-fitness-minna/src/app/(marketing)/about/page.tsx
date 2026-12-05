@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { SmartImage } from "@/components/media/SmartImage";
 import { CtaBand } from "@/components/ui/CtaBand";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -37,7 +37,7 @@ export default async function AboutPage() {
           <div className="about-layout">
             {content.about.image ? (
               <div className="about-media" style={imageFrameStyle(content.about.image)}>
-                <Image
+                <SmartImage
                   src={content.about.image.src}
                   alt={content.about.image.alt}
                   fill
@@ -60,7 +60,7 @@ export default async function AboutPage() {
         )}
         {content.about.secondaryImage ? (
           <figure className="about-secondary" style={imageFrameStyle(content.about.secondaryImage)}>
-            <Image
+            <SmartImage
               src={content.about.secondaryImage.src}
               alt={content.about.secondaryImage.alt}
               fill

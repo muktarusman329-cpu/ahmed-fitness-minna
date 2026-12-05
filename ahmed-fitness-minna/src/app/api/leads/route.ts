@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import {
   createLeadSchema,
   fieldErrors,
-  getClientIp,
   getLeadDedupeKey,
 } from "@/lib/leads";
 import {
@@ -15,6 +14,7 @@ import { getLeadInterests } from "@/lib/plans";
 import { getWhatsAppHref } from "@/lib/site";
 import { getContent } from "@/server/content";
 import { getPublishedMembershipPlans } from "@/server/membership-service";
+import { getPublicVisitorKey } from "@/server/public-rate-limit";
 import { checkSharedRateLimit } from "@/server/shared-rate-limit";
 
 export const runtime = "nodejs";
@@ -22,6 +22,9 @@ export const dynamic = "force-dynamic";
 
 const RATE_LIMIT = 5;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
+// Backstop for traffic whose client IP cannot be attributed. It is intentionally
+// high enough that ordinary visitors are not affected by one noisy sender.
+const GLOBAL_RATE_LIMIT = 300;
 const DUPLICATE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 function json(body: unknown, status = 200) {
@@ -45,14 +48,36 @@ export async function POST(request: Request) {
     );
   }
 
-  const ip = getClientIp(request.headers);
+  const visitor = getPublicVisitorKey(request.headers);
   try {
-    const limit = await checkSharedRateLimit("leads", ip, RATE_LIMIT, RATE_WINDOW_MS);
+    const limit = await checkSharedRateLimit(
+      "leads",
+      visitor.subject,
+      RATE_LIMIT,
+      RATE_WINDOW_MS,
+    );
     if (!limit.allowed) {
       return NextResponse.json(
         { ok: false, message: "Too many requests. Please try again in a few minutes." },
         { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
       );
+    }
+    if (!visitor.attributed) {
+      const globalLimit = await checkSharedRateLimit(
+        "leads-global",
+        "global",
+        GLOBAL_RATE_LIMIT,
+        RATE_WINDOW_MS,
+      );
+      if (!globalLimit.allowed) {
+        return NextResponse.json(
+          { ok: false, message: "Too many requests. Please try again in a few minutes." },
+          {
+            status: 429,
+            headers: { "Retry-After": String(globalLimit.retryAfterSeconds) },
+          },
+        );
+      }
     }
   } catch (error) {
     console.error(

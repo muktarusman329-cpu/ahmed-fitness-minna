@@ -5,13 +5,15 @@ import { usePathname } from "next/navigation";
 import { CloseIcon, MenuIcon, MessageIcon } from "@/components/ui/Icons";
 import { Logo } from "@/components/ui/Logo";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { Magnetic } from "@/components/motion/Magnetic";
 import type { GymConfig } from "@/config/schema";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function SiteHeader({ brand, navigation, whatsappHref, showJoin }: SiteHeaderProps) {
   const pathname = usePathname();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const previousOverflow = useRef("");
+  const [scrolled, setScrolled] = useState(false);
 
   const openMenu = () => {
     const dialog = dialogRef.current;
@@ -37,11 +39,28 @@ export function SiteHeader({ brand, navigation, whatsappHref, showJoin }: SiteHe
     dialogRef.current?.close();
   }, [pathname]);
 
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      setScrolled(window.scrollY > 12);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+
   const isActive = (href: string) =>
     pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
 
   return (
-    <header className="site-header">
+    <header className={scrolled ? "site-header is-scrolled" : "site-header"}>
       <div className="container site-header__inner">
         <Logo brand={brand} priority />
 
@@ -74,9 +93,11 @@ export function SiteHeader({ brand, navigation, whatsappHref, showJoin }: SiteHe
             </a>
           ) : null}
           {showJoin ? (
-            <ButtonLink href="/join" className="btn--compact">
-              Join
-            </ButtonLink>
+            <Magnetic>
+              <ButtonLink href="/join" className="btn--compact">
+                Join
+              </ButtonLink>
+            </Magnetic>
           ) : null}
           <button
             type="button"

@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
+import { Analytics } from "@/components/Analytics";
 import { DemoContentBanner } from "@/components/layout/DemoContentBanner";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SkipLink } from "@/components/layout/SkipLink";
+import { BackToTop } from "@/components/motion/BackToTop";
+import { SiteEffects } from "@/components/motion/SiteEffects";
 import { getWhatsAppHref } from "@/lib/site";
 import { getContent } from "@/server/content";
 
@@ -27,6 +30,9 @@ export default async function MarketingLayout({ children }: { children: ReactNod
         {children}
       </main>
       <SiteFooter />
+      <BackToTop />
+      <SiteEffects />
+      <Analytics />
     </>
   );
 }

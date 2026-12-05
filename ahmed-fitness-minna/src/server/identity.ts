@@ -100,7 +100,46 @@ export type AuditAction =
   | "account.access.restored"
   | "gym.settings.update.attempted"
   | "gym.settings.update.succeeded"
-  | "gym.settings.update.failed";
+  | "gym.settings.update.failed"
+  | "auth.login.succeeded"
+  | "auth.login.failed"
+  | "auth.login.rate_limited"
+  | "auth.signup.succeeded"
+  | "auth.signup.failed"
+  | "auth.signup.rate_limited"
+  | "auth.password-reset.requested"
+  | "auth.password-reset.completed"
+  | "auth.password-reset.failed"
+  | "auth.mfa.enrolled"
+  | "auth.mfa.verified"
+  | "auth.mfa.disabled"
+  | "auth.mfa.failed"
+  | "auth.password.changed"
+  | "auth.password.change.failed"
+  | "auth.request.rate_limited"
+  | "leads.export.succeeded"
+  | "leads.export.failed"
+  | "storage.image.upload.attempted"
+  | "storage.image.upload.succeeded"
+  | "storage.image.upload.failed"
+  | "account.avatar.update.attempted"
+  | "account.avatar.update.succeeded"
+  | "account.avatar.update.failed"
+  | "account.avatar.remove.attempted"
+  | "account.avatar.remove.succeeded"
+  | "account.avatar.remove.failed"
+  | "storage.document.upload.attempted"
+  | "storage.document.upload.succeeded"
+  | "storage.document.upload.failed"
+  | "storage.asset.view.attempted"
+  | "storage.asset.view.succeeded"
+  | "storage.asset.view.failed"
+  | "storage.asset.download.attempted"
+  | "storage.asset.download.succeeded"
+  | "storage.asset.download.failed"
+  | "storage.asset.delete.attempted"
+  | "storage.asset.delete.succeeded"
+  | "storage.asset.delete.failed";
 
 export type AuditEntry = {
   _id?: ObjectId;
@@ -112,6 +151,11 @@ export type AuditEntry = {
   requestedRole?: AuthRole;
   requestedPermissions?: AuthPermission[];
   changedSections?: string[];
+  /** Structured, secret-free context for authentication/security events. */
+  outcome?: "success" | "failure" | "blocked";
+  ipAddress?: string;
+  requestId?: string;
+  identifierHash?: string;
 };
 
 type OwnerBootstrapRecord = {

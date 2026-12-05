@@ -13,6 +13,7 @@ import {
 import { z } from "zod";
 import { featureIconNames, type ImageAsset } from "@/config/schema";
 import { gymSettingsSchema, type GymSettings } from "@/config/gym-settings";
+import { isDisplayableImageSource, type ImagePurpose } from "@/config/storage";
 import {
   getWebsiteSettingsPage,
   type WebsiteSettingsCategory,
@@ -122,6 +123,29 @@ function ratioLabel(width: number, height: number): string {
   return `${width / divisor} : ${height / divisor}`;
 }
 
+async function uploadImageAsset(
+  file: File,
+  purpose: ImagePurpose,
+  field: string,
+): Promise<{ src: string; width: number | null; height: number | null }> {
+  const body = new FormData();
+  body.set("file", file);
+  body.set("purpose", purpose);
+  body.set("field", field);
+  const response = await fetch("/api/storage/images", { method: "POST", body });
+  const data = (await response.json().catch(() => null)) as
+    | { ok?: boolean; message?: string; asset?: { src?: string; width?: number; height?: number } }
+    | null;
+  if (!response.ok || !data?.ok || !data.asset?.src) {
+    throw new Error(data?.message || "The image could not be uploaded.");
+  }
+  return {
+    src: data.asset.src,
+    width: typeof data.asset.width === "number" ? data.asset.width : null,
+    height: typeof data.asset.height === "number" ? data.asset.height : null,
+  };
+}
+
 function ImageAssetEditor({
   label,
   description,
@@ -129,6 +153,7 @@ function ImageAssetEditor({
   onChange,
   kind = "wide",
   optional = true,
+  uploadPurpose,
 }: {
   label: string;
   description?: string;
@@ -136,14 +161,36 @@ function ImageAssetEditor({
   onChange: (asset: ImageAsset | null) => void;
   kind?: ImageKind;
   optional?: boolean;
+  uploadPurpose: ImagePurpose;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
   const src = value?.src.trim() ?? "";
-  const canPreview = Boolean(src.startsWith("/")) && src !== failedSrc;
+  const canPreview = isDisplayableImageSource(src) && src !== failedSrc;
   const previewRatio = kind === "favicon" ? "1 / 1" : kind === "logo" ? "16 / 6" : kind === "social" ? "1.91 / 1" : "16 / 9";
 
   function update(patch: Partial<ImageAsset>) {
     if (value) onChange({ ...value, ...patch });
+  }
+
+  async function handleUpload(file: File | undefined) {
+    if (!file) return;
+    setUploading(true);
+    setUploadError("");
+    try {
+      const result = await uploadImageAsset(file, uploadPurpose, label);
+      onChange({
+        src: result.src,
+        alt: value?.alt ?? "",
+        width: result.width ?? value?.width ?? 0,
+        height: result.height ?? value?.height ?? 0,
+      });
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : "The image could not be uploaded.");
+    } finally {
+      setUploading(false);
+    }
   }
 
   if (!value) {
@@ -156,16 +203,31 @@ function ImageAssetEditor({
           </div>
           <span className="cms-image__state">Not assigned</span>
         </div>
+        <label className={`cms-image__assign${uploading ? " is-busy" : ""}`}>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            hidden
+            disabled={uploading}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              void handleUpload(file);
+            }}
+          />
+          <span className="cms-image__assign-mark" aria-hidden="true">+</span>
+          <span>
+            <strong>{uploading ? "Uploading..." : "Upload image"}</strong>
+            <small>JPEG, PNG or WebP up to 8 MB. Alt text can be added after upload.</small>
+          </span>
+        </label>
+        {uploadError ? <p className="cms-field__hint" role="alert">{uploadError}</p> : null}
         <button
-          className="cms-image__assign"
+          className="cms-link-button"
           type="button"
           onClick={() => onChange({ src: "", alt: "", width: 0, height: 0 })}
         >
-          <span className="cms-image__assign-mark" aria-hidden="true">+</span>
-          <span>
-            <strong>Add approved image</strong>
-            <small>Assign a local public asset path, alt text and display dimensions.</small>
-          </span>
+          Or enter an approved path manually
         </button>
       </section>
     );
@@ -195,11 +257,12 @@ function ImageAssetEditor({
             alt={value.alt || `${label} preview`}
             fill
             sizes="(max-width: 900px) 90vw, 460px"
+            unoptimized={src.startsWith("/api/")}
             onError={() => setFailedSrc(src)}
           />
         ) : (
           <span className="cms-image__placeholder">
-            {src ? "Preview unavailable for this path" : "Add a local image path to preview it"}
+            {src ? "Preview unavailable for this path" : "Add or upload an image to preview it"}
           </span>
         )}
         <span className="cms-image__size-badge">
@@ -208,8 +271,25 @@ function ImageAssetEditor({
             : "Dimensions required"}
         </span>
       </div>
+      <div className="cms-image__head-actions">
+        <label className={`cms-link-button${uploading ? " is-busy" : ""}`}>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            hidden
+            disabled={uploading}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              void handleUpload(file);
+            }}
+          />
+          {uploading ? "Uploading..." : "Upload replacement"}
+        </label>
+      </div>
+      {uploadError ? <p className="cms-field__hint" role="alert">{uploadError}</p> : null}
       <div className="cms-grid cms-grid--asset">
-        <Field label="Approved local path" hint="Change this path to replace the current asset.">
+        <Field label="Image source" hint="Upload above, or paste a local public path or approved Cloudinary URL.">
           <input
             className="cms-input"
             type="text"
@@ -264,7 +344,23 @@ function FaviconEditor({
   onChange: (value: string) => void;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const canPreview = value.startsWith("/") && value !== failedSrc;
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+  const canPreview = isDisplayableImageSource(value) && value !== failedSrc;
+
+  async function handleUpload(file: File | undefined) {
+    if (!file) return;
+    setUploading(true);
+    setUploadError("");
+    try {
+      const result = await uploadImageAsset(file, "branding-favicon", "Favicon");
+      onChange(result.src);
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : "The favicon could not be uploaded.");
+    } finally {
+      setUploading(false);
+    }
+  }
 
   return (
     <section className="cms-image cms-image--favicon is-assigned">
@@ -278,22 +374,49 @@ function FaviconEditor({
       <div className="cms-image__favicon-row">
         <div className="cms-image__favicon-preview">
           {canPreview ? (
-            <Image src={value} alt="" fill sizes="64px" onError={() => setFailedSrc(value)} />
+            <Image
+              src={value}
+              alt=""
+              fill
+              sizes="64px"
+              unoptimized={value.startsWith("/api/")}
+              onError={() => setFailedSrc(value)}
+            />
           ) : (
             <span aria-hidden="true">AF</span>
           )}
         </div>
-        <Field label="Favicon path" hint="Use an approved local asset such as /content/favicon.png.">
-          <input
-            className="cms-input"
-            type="text"
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            required
-            autoComplete="off"
-            spellCheck={false}
-          />
-        </Field>
+        <div>
+          <Field
+            label="Favicon path"
+            hint="Upload a PNG/JPEG/WebP, or use a local path such as /content/favicon.png."
+          >
+            <input
+              className="cms-input"
+              type="text"
+              value={value}
+              onChange={(event) => onChange(event.target.value)}
+              required
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </Field>
+          <label className={`cms-link-button${uploading ? " is-busy" : ""}`}>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              disabled={uploading}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                void handleUpload(file);
+              }}
+            />
+            {uploading ? "Uploading..." : "Upload favicon"}
+          </label>
+          {uploadError ? <p className="cms-field__hint" role="alert">{uploadError}</p> : null}
+        </div>
       </div>
     </section>
   );
@@ -783,6 +906,7 @@ export function GymSettingsForm({
               value={settings.hero.poster}
               onChange={(poster) => updateHero("poster", poster)}
               kind="wide"
+              uploadPurpose="website-hero"
             />
           </SettingsCard>
         </>
@@ -919,6 +1043,7 @@ export function GymSettingsForm({
                 </div>
                 <ImageAssetEditor
                   label={`Gallery image ${index + 1}`}
+                  uploadPurpose="website-gallery"
                   value={item.image}
                   onChange={(image) => {
                     if (image) updateGalleryImage(index, image);
@@ -1161,6 +1286,7 @@ export function GymSettingsForm({
                   value={settings.brand.logo}
                   onChange={(logo) => updateBrand("logo", logo)}
                   kind="logo"
+                  uploadPurpose="branding-logo"
                 />
                 <FaviconEditor
                   value={settings.brand.favicon}
@@ -1213,6 +1339,7 @@ export function GymSettingsForm({
                   value={settings.contact.backgroundImage ?? null}
                   onChange={updateContactBackgroundImage}
                   kind="wide"
+                  uploadPurpose="website-hero"
                 />
                 <ImageAssetEditor
                   label="About primary image"
@@ -1220,6 +1347,7 @@ export function GymSettingsForm({
                   value={settings.about.image}
                   onChange={(image) => updateAbout("image", image)}
                   kind="wide"
+                  uploadPurpose="website-about"
                 />
                 <ImageAssetEditor
                   label="About secondary image"
@@ -1227,6 +1355,7 @@ export function GymSettingsForm({
                   value={settings.about.secondaryImage ?? null}
                   onChange={updateAboutSecondaryImage}
                   kind="wide"
+                  uploadPurpose="website-about"
                 />
               </div>
             </SettingsCard>
@@ -1551,10 +1680,11 @@ export function GymSettingsForm({
                   value={settings.seo.ogImage}
                   onChange={(ogImage) => updateSeo("ogImage", ogImage)}
                   kind="social"
+                  uploadPurpose="website-hero"
                 />
                 <div className="cms-social-preview">
                   <div className="cms-social-preview__media">
-                    {settings.seo.ogImage?.src.startsWith("/") ? (
+                    {settings.seo.ogImage && isDisplayableImageSource(settings.seo.ogImage.src) ? (
                       <Image
                         src={settings.seo.ogImage.src}
                         alt=""

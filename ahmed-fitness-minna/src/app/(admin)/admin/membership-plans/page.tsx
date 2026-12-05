@@ -1,9 +1,8 @@
 import { redirect } from "next/navigation";
-import { DashboardShell } from "@/components/auth/DashboardShell";
 import { MembershipPlansPanel } from "@/components/membership/MembershipPlansPanel";
+import { AdminPageHeading } from "@/components/workspace/PageHeading";
 import { membershipPlanQuerySchema } from "@/config/membership-schema";
 import { hasPermission } from "@/lib/authorization";
-import { getContent } from "@/server/content";
 import { requirePageRole } from "@/server/authz";
 import { getMembershipPlanDirectory } from "@/server/membership-service";
 
@@ -31,17 +30,14 @@ export default async function AdminMembershipPlansPage({
     page: first(params.page),
   });
   if (!query.success) redirect("/admin/membership-plans");
-  const [content, result] = await Promise.all([
-    getContent(),
-    getMembershipPlanDirectory(actor, query.data),
-  ]);
+  const result = await getMembershipPlanDirectory(actor, query.data);
   return (
-    <DashboardShell
-      brand={content.brand}
-      actor={actor}
-      title="Membership plans"
-      description="Create plans with owner-confirmed pricing and publish them when ready."
-    >
+    <>
+      <AdminPageHeading
+        role={actor.role}
+        title="Membership plans"
+        description="Create plans with owner-confirmed pricing and publish them when ready."
+      />
       <form className="people-search membership-filter" action="/admin/membership-plans" method="get">
         <label className="people-field">
           <span>Search plans</span>
@@ -75,6 +71,6 @@ export default async function AdminMembershipPlansPage({
           ) : <span aria-disabled="true">Next</span>}
         </nav>
       ) : null}
-    </DashboardShell>
+    </>
   );
 }

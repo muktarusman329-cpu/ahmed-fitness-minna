@@ -18,6 +18,41 @@ describe("people management input schemas", () => {
     ).toBe(false);
   });
 
+  it("accepts Cloudinary member photos and private view paths", () => {
+    expect(
+      memberProfilePatchSchema.safeParse({
+        profilePhotoPath:
+          "https://res.cloudinary.com/ahmed-fitness/image/upload/ahmed-fitness/members/abc123.webp",
+      }).success,
+    ).toBe(true);
+    expect(
+      memberProfilePatchSchema.safeParse({
+        profilePhotoPath: "/api/storage/assets/0123456789abcdef/view",
+      }).success,
+    ).toBe(true);
+    expect(
+      memberProfilePatchSchema.safeParse({
+        profilePhotoPath: "https://res.cloudinary.com/ahmed-fitness/image/upload/a.jpg?x=1",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("keeps trainer photos public-only", () => {
+    expect(
+      trainerProfileInputSchema.safeParse({
+        title: "Strength Coach",
+        profilePhotoPath:
+          "https://res.cloudinary.com/ahmed-fitness/image/upload/ahmed-fitness/trainers/abc.webp",
+      }).success,
+    ).toBe(true);
+    expect(
+      trainerProfileInputSchema.safeParse({
+        title: "Strength Coach",
+        profilePhotoPath: "/api/storage/assets/0123456789abcdef/view",
+      }).success,
+    ).toBe(false);
+  });
+
   it("validates trainer availability slots and profile fields", () => {
     const valid = trainerProfileInputSchema.safeParse({
       title: "Strength Coach",

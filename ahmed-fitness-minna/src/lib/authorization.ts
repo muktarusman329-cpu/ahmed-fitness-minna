@@ -7,6 +7,7 @@ export type AuthActor = {
   role: AuthRole;
   permissions: AuthPermission[];
   twoFactorEnabled: boolean;
+  image?: string | null;
 };
 
 export const STAFF_PROVISIONING_ROLES = ["Administrator", "Trainer", "Reception"] as const;

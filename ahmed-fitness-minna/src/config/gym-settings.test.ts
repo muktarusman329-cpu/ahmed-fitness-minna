@@ -14,7 +14,19 @@ describe("persistent gym settings", () => {
     expect(settings.gallery).toEqual([]);
   });
 
-  it("accepts only local paths for assigned images", () => {
+  it("accepts local paths and approved Cloudinary URLs for assigned images", () => {
+    const cloudinaryPath = gymSettingsSchema.safeParse({
+      ...settings,
+      hero: {
+        ...settings.hero,
+        poster: {
+          src: "https://res.cloudinary.com/ahmed-fitness/image/upload/ahmed-fitness/website/hero/abc.webp",
+          alt: "Approved image",
+          width: 1200,
+          height: 800,
+        },
+      },
+    });
     const externalPath = gymSettingsSchema.safeParse({
       ...settings,
       hero: {
@@ -40,6 +52,7 @@ describe("persistent gym settings", () => {
       },
     });
 
+    expect(cloudinaryPath.success).toBe(true);
     expect(externalPath.success).toBe(false);
     expect(traversalPath.success).toBe(false);
   });

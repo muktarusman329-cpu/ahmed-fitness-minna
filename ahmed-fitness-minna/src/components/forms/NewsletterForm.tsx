@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useId, useState, type FormEvent } from "react";
 
-type Status = "idle" | "submitting" | "success" | "duplicate" | "error";
+type Status = "idle" | "submitting" | "success" | "error";
 
 export function NewsletterForm() {
   const uid = useId();
@@ -30,15 +30,13 @@ export function NewsletterForm() {
         }),
       });
       const body = (await response.json().catch(() => null)) as
-        | { ok?: boolean; duplicate?: boolean; message?: string }
+        | { ok?: boolean; message?: string }
         | null;
 
       if (response.ok && body?.ok) {
-        setStatus(body.duplicate ? "duplicate" : "success");
+        setStatus("success");
         setMessage(
-          body.duplicate
-            ? "This email is already on the list."
-            : "You are subscribed. No marketing email is sent from this demo.",
+          body.message ?? "Check your inbox to confirm your subscription.",
         );
         form.reset();
         return;
@@ -56,7 +54,7 @@ export function NewsletterForm() {
     <form className="newsletter-form" onSubmit={handleSubmit} noValidate>
       <div className="newsletter-form__intro">
         <h2>Newsletter</h2>
-        <p>Get occasional gym updates. No marketing email is sent from this demo.</p>
+        <p>Get occasional gym updates. We will email you a confirmation link first.</p>
       </div>
       <div className="newsletter-form__fields">
         <label className="sr-only" htmlFor={`${uid}-email`}>

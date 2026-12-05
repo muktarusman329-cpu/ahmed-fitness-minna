@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { SmartImage } from "@/components/media/SmartImage";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeftIcon, ClockIcon } from "@/components/ui/Icons";
@@ -67,7 +67,7 @@ export default async function ProgramPage({ params }: ProgramPageProps) {
       <Section>
         <div className="detail-layout">
           <div className="detail-media">
-            <Image
+            <SmartImage
               src={program.image.src}
               alt={program.image.alt}
               width={program.image.width}
@@ -121,7 +121,15 @@ export default async function ProgramPage({ params }: ProgramPageProps) {
               Check the <Link href="/schedule">full timetable</Link> for filters and notes.
             </p>
           </div>
-        ) : null}
+        ) : (
+          <div className="detail-sessions">
+            <h2>Weekly sessions</h2>
+            <p className="detail-bio">
+              No sessions are scheduled for this program this week. Check the{" "}
+              <Link href="/schedule">full timetable</Link> for the latest times.
+            </p>
+          </div>
+        )}
       </Section>
 
       <CtaBand content={content} />

@@ -6,6 +6,7 @@ node_modules
 *.tsbuildinfo
 next-env.d.ts
 .playwright-artifacts
+.pw-session
 playwright-report
 test-results
 .shots

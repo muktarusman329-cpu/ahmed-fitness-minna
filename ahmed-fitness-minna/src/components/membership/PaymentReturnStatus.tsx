@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 type Props = { reference: string | null };
+type PaymentStatus = "idle" | "checking" | "pending" | "succeeded" | "failed";
 
 function responseMessage(value: unknown): string | null {
   if (
@@ -19,7 +21,7 @@ function responseMessage(value: unknown): string | null {
 
 export function PaymentReturnStatus({ reference }: Props) {
   const router = useRouter();
-  const [status, setStatus] = useState<"idle" | "checking" | "pending" | "succeeded" | "failed">("idle");
+  const [status, setStatus] = useState<PaymentStatus>("idle");
   const [message, setMessage] = useState("");
   const autoCheckStarted = useRef(false);
 
@@ -69,38 +71,49 @@ export function PaymentReturnStatus({ reference }: Props) {
     void verify();
   }, [verify]);
 
+  const checking = status === "checking" || status === "idle";
+  const title =
+    checking
+      ? "Confirming your payment"
+      : status === "succeeded"
+        ? "Payment confirmed"
+        : status === "pending"
+          ? "Payment pending"
+          : "Payment not confirmed";
+
   return (
-    <section className="people-card membership-return" aria-labelledby="membership-return-title">
-      <p className="dashboard-empty__index">PAYMENT CONFIRMATION</p>
-      <h2 id="membership-return-title">
-        {status === "checking" || status === "idle"
-          ? "Confirming your payment"
-          : status === "succeeded"
-            ? "Payment confirmed"
-            : status === "pending"
-              ? "Payment pending"
-              : "Payment not confirmed"}
-      </h2>
-      <p>
-        {status === "idle" || status === "checking"
-          ? "This page checks the transaction directly with the payment provider. A redirect alone never activates a membership."
-          : message}
-      </p>
-      {status === "idle" ? (
-        <button className="settings-save" type="button" onClick={() => void verify()}>
-          Verify payment
-        </button>
-      ) : null}
-      {status === "pending" || status === "failed" ? (
-        <button className="settings-secondary" type="button" onClick={() => void verify()}>
-          Check payment again
-        </button>
-      ) : null}
-      {status === "checking" ? <p role="status">Checking secure payment status…</p> : null}
-      {status !== "checking" ? (
-        <a className="admin-overview__action" href="/membership">Return to membership</a>
-      ) : null}
-      {reference ? <p className="membership-plan-meta">Reference: {reference}</p> : null}
-    </section>
+    <div className={`member-payment-return is-${status}`}>
+      <section className="member-payment-return__card" aria-labelledby="membership-return-title" aria-busy={checking}>
+        <span className="member-payment-return__icon" aria-hidden="true">
+          {checking ? <span className="member-payment-return__spinner" /> : status === "succeeded" ? "✓" : status === "pending" ? "…" : "!"}
+        </span>
+        <p className="member-kicker">PAYMENT CONFIRMATION</p>
+        <h2 id="membership-return-title">{title}</h2>
+        <p className="member-payment-return__copy">
+          {checking
+            ? "This page checks the transaction directly with the payment provider. A redirect alone never activates a membership."
+            : message}
+        </p>
+        <div className="member-payment-return__actions">
+          {status === "idle" ? (
+            <button className="member-portal-button member-portal-button--primary" type="button" onClick={() => void verify()}>
+              Verify payment
+            </button>
+          ) : null}
+          {status === "pending" || status === "failed" ? (
+            <button className="member-portal-button member-portal-button--primary" type="button" onClick={() => void verify()}>
+              Check payment again
+            </button>
+          ) : null}
+          {status !== "checking" ? (
+            <Link className="member-portal-button member-portal-button--secondary" href="/membership">
+              Return to membership
+            </Link>
+          ) : null}
+        </div>
+        {status === "checking" ? <p className="member-payment-return__status" role="status">Checking secure payment status…</p> : null}
+        {reference ? <p className="member-payment-return__reference">Reference: {reference}</p> : null}
+      </section>
+    </div>
   );
 }

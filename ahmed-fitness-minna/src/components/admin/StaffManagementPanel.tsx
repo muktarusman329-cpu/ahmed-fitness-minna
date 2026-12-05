@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import type { AuthPermission } from "@/lib/auth-permissions";
 import type { StaffDirectoryEntry } from "@/server/staff-management";
 
@@ -48,6 +49,7 @@ function StaffPermissionEditor({
   );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState(false);
 
   function toggle(permission: AuthPermission) {
     setSelected((current) =>
@@ -60,6 +62,7 @@ function StaffPermissionEditor({
   async function savePermissions() {
     setBusy(true);
     setMessage("");
+    setFailed(false);
     try {
       const response = await fetch(`/api/admin/staff/${encodeURIComponent(staff.userId)}`, {
         method: "PATCH",
@@ -80,6 +83,7 @@ function StaffPermissionEditor({
       setMessage("Permissions saved.");
       router.refresh();
     } catch (error) {
+      setFailed(true);
       setMessage(error instanceof Error ? error.message : "Staff permissions could not be saved.");
     } finally {
       setBusy(false);
@@ -109,7 +113,11 @@ function StaffPermissionEditor({
       <button className="settings-secondary" type="button" onClick={savePermissions}>
         {busy ? "Saving…" : "Save permissions"}
       </button>
-      {message ? <p className="people-hint" role="status">{message}</p> : null}
+      {message ? (
+        <p className={failed ? "people-hint settings-feedback--error" : "people-hint"} role={failed ? "alert" : "status"}>
+          {message}
+        </p>
+      ) : null}
     </fieldset>
   );
 }
@@ -184,9 +192,16 @@ export function StaffManagementPanel({
             {staff.map((entry) => (
               <article className="people-staff-card" key={entry.userId}>
                 <div className="people-staff-card__heading">
-                  <div>
-                    <h3>{entry.name}</h3>
-                    <p>{entry.email}</p>
+                  <div className="people-staff-card__identity">
+                    <UserAvatar
+                      className="people-staff-card__avatar"
+                      name={entry.name}
+                      image={entry.image}
+                    />
+                    <div>
+                      <h3>{entry.name}</h3>
+                      <p>{entry.email}</p>
+                    </div>
                   </div>
                   <div className="people-staff-card__meta">
                     <span>{entry.role}</span>

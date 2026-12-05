@@ -1,8 +1,10 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { GYM_ID } from "@/server/identity";
 
 export const NEWSLETTER_MAX_BODY_BYTES = 8 * 1024;
+export const NEWSLETTER_CONFIRM_TOKEN_TTL_MS = 48 * 60 * 60 * 1000;
+export const NEWSLETTER_CONFIRM_TOKEN_PATTERN = /^[0-9a-f]{64}$/i;
 
 export const newsletterSignupSchema = z.object({
   email: z
@@ -44,4 +46,22 @@ export function newsletterUnsubscribePath(email: string): string {
   const token = createNewsletterUnsubscribeToken(email);
   const params = new URLSearchParams({ email: normalizeNewsletterEmail(email), token });
   return `/newsletter/unsubscribe?${params.toString()}`;
+}
+
+export function createNewsletterConfirmationToken(): string {
+  return randomBytes(32).toString("hex");
+}
+
+/**
+ * Only the HMAC of a confirmation token is stored. The raw token exists in the
+ * email and the visitor's URL, never in the database.
+ */
+export function hashNewsletterConfirmationToken(token: string): string {
+  return createHmac("sha256", newsletterSecret())
+    .update(`${GYM_ID}\0newsletter-confirm\0${token.trim().toLowerCase()}`)
+    .digest("hex");
+}
+
+export function newsletterConfirmationPath(token: string): string {
+  return `/newsletter/confirm?${new URLSearchParams({ token }).toString()}`;
 }

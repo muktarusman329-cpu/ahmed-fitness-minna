@@ -11,13 +11,14 @@ export function escapeCsvCell(value: unknown): string {
   return `"${guarded.replace(/"/g, '""')}"`;
 }
 
+// Only the fields needed to contact and route a lead leave the system. The
+// free-text message is intentionally excluded from exports.
 export const LEAD_CSV_HEADERS = [
   "created_at",
   "name",
   "phone",
   "email",
   "interest",
-  "message",
 ] as const;
 
 export function leadsToCsv(leads: LeadEntry[]): string {
@@ -28,7 +29,6 @@ export function leadsToCsv(leads: LeadEntry[]): string {
       lead.phone,
       lead.email ?? "",
       lead.interest,
-      lead.message ?? "",
     ]
       .map(escapeCsvCell)
       .join(","),

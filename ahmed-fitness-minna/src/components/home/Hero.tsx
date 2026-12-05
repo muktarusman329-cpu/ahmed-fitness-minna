@@ -1,6 +1,7 @@
-import Image from "next/image";
 import { ArrowRightIcon } from "@/components/ui/Icons";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { Magnetic } from "@/components/motion/Magnetic";
+import { SmartImage } from "@/components/media/SmartImage";
 import PatternWaves from "@/components/home/PatternWaves";
 import type { SiteContent } from "@/server/content";
 
@@ -16,7 +17,7 @@ export function Hero({
       {content.hero.poster ? (
         <div className="hero-visual">
           <div className="scene-panel scene-panel--hero">
-            <Image
+            <SmartImage
               className="scene-poster"
               src={content.hero.poster.src}
               alt={content.hero.poster.alt}
@@ -59,10 +60,12 @@ export function Hero({
           {content.leadForm.enabled || hasPublishedPlans ? (
             <div className="hero__actions">
               {content.leadForm.enabled ? (
-                <ButtonLink href="/join" className="btn--primary btn--large">
-                  {content.hero.primaryCta || "Send an enquiry"}
-                  <ArrowRightIcon size={18} aria-hidden="true" />
-                </ButtonLink>
+                <Magnetic>
+                  <ButtonLink href="/join" className="btn--primary btn--large">
+                    {content.hero.primaryCta || "Send an enquiry"}
+                    <ArrowRightIcon size={18} aria-hidden="true" />
+                  </ButtonLink>
+                </Magnetic>
               ) : null}
               {hasPublishedPlans ? (
               <ButtonLink href="/pricing" className="btn--secondary btn--large">

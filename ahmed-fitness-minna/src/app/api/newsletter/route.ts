@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
-import { fieldErrors, getClientIp } from "@/lib/leads";
+import { fieldErrors } from "@/lib/leads";
 import { NEWSLETTER_MAX_BODY_BYTES } from "@/lib/newsletter";
 import {
   declaredLengthExceeds,
   readJsonBodyWithLimit,
 } from "@/lib/request-body";
 import { subscribeToNewsletter } from "@/server/newsletter";
+import { getPublicVisitorKey } from "@/server/public-rate-limit";
 import { checkSharedRateLimit } from "@/server/shared-rate-limit";
 
 export const runtime = "nodejs";
@@ -14,6 +15,7 @@ export const dynamic = "force-dynamic";
 
 const RATE_LIMIT = 3;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
+const GLOBAL_RATE_LIMIT = 200;
 
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status });
@@ -24,11 +26,11 @@ export async function POST(request: Request) {
     return json({ ok: false, message: "That request is too large." }, 413);
   }
 
-  const ip = getClientIp(request.headers);
+  const visitor = getPublicVisitorKey(request.headers);
   try {
     const limit = await checkSharedRateLimit(
       "newsletter",
-      ip,
+      visitor.subject,
       RATE_LIMIT,
       RATE_WINDOW_MS,
     );
@@ -37,6 +39,23 @@ export async function POST(request: Request) {
         { ok: false, message: "Too many attempts. Please try again later." },
         { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
       );
+    }
+    if (!visitor.attributed) {
+      const globalLimit = await checkSharedRateLimit(
+        "newsletter-global",
+        "global",
+        GLOBAL_RATE_LIMIT,
+        RATE_WINDOW_MS,
+      );
+      if (!globalLimit.allowed) {
+        return NextResponse.json(
+          { ok: false, message: "Too many attempts. Please try again later." },
+          {
+            status: 429,
+            headers: { "Retry-After": String(globalLimit.retryAfterSeconds) },
+          },
+        );
+      }
     }
   } catch {
     return json(
@@ -69,14 +88,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await subscribeToNewsletter(raw, "website");
+    await subscribeToNewsletter(raw, "website");
+    // Deliberately identical for new, pending, and already-active addresses.
     return json({
       ok: true,
-      duplicate: result.status === "duplicate",
-      message:
-        result.status === "duplicate"
-          ? "This email is already subscribed."
-          : "Subscription saved.",
+      message: "Check your inbox to confirm your subscription.",
     });
   } catch (error) {
     if (error instanceof ZodError) {

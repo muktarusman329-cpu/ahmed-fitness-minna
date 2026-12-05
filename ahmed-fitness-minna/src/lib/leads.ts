@@ -1,5 +1,6 @@
-import { isIP } from "node:net";
 import { z } from "zod";
+
+export { getClientIp, getTrustedProxyHops } from "@/lib/proxy-config";
 
 export const PHONE_ERROR =
   "Enter a phone number with 10 to 15 digits, for example 0801 234 5678.";
@@ -86,47 +87,6 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
     }
   }
   return errors;
-}
-
-const MAX_TRUSTED_PROXY_HOPS = 10;
-
-/**
- * Number of reverse proxies trusted to append the client address to
- * X-Forwarded-For. Defaults to zero: no host/proxy configuration is documented
- * for this deployment, so client-supplied headers are ignored until an operator
- * confirms the topology.
- */
-export function getTrustedProxyHops(raw = process.env.TRUSTED_PROXY_HOPS): number {
-  const hops = Number(raw);
-  return Number.isSafeInteger(hops) && hops > 0 && hops <= MAX_TRUSTED_PROXY_HOPS ? hops : 0;
-}
-
-/**
- * Returns the address observed by the outermost trusted proxy, or
- * "unattributed" when forwarded headers cannot be trusted. The client address
- * sits `hops` entries from the right of the chain because each trusted proxy
- * appends the peer it saw.
- */
-export function getClientIp(
-  headers: Headers,
-  trustedProxyHops = getTrustedProxyHops(),
-): string {
-  if (trustedProxyHops < 1) return "unattributed";
-
-  const forwarded = headers.get("x-forwarded-for");
-  if (forwarded) {
-    const chain = forwarded
-      .split(",")
-      .map((entry) => entry.trim())
-      .filter(Boolean);
-    const candidate = chain[Math.max(0, chain.length - trustedProxyHops)];
-    if (candidate && isIP(candidate) !== 0) return candidate;
-  }
-
-  const realIp = headers.get("x-real-ip")?.trim();
-  if (realIp && isIP(realIp) !== 0) return realIp;
-
-  return "unattributed";
 }
 
 export function getLeadDedupeKey(phone: string, interest: string): string {

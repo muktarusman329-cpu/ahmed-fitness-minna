@@ -104,7 +104,7 @@ describe("POST /api/leads", () => {
 
     expect(limiter.checkSharedRateLimit).toHaveBeenCalledWith(
       "leads",
-      "203.0.113.42",
+      "ip:203.0.113.42",
       5,
       10 * 60 * 1000,
     );
@@ -115,12 +115,66 @@ describe("POST /api/leads", () => {
 
     await POST(leadRequest(validLead, "203.0.113.42"));
 
-    expect(limiter.checkSharedRateLimit).toHaveBeenCalledWith(
+    expect(limiter.checkSharedRateLimit).toHaveBeenNthCalledWith(
+      1,
       "leads",
-      "unattributed",
+      expect.stringMatching(/^visitor:[0-9a-f]{32}$/),
       5,
       10 * 60 * 1000,
     );
+    expect(limiter.checkSharedRateLimit).toHaveBeenNthCalledWith(
+      2,
+      "leads-global",
+      "global",
+      300,
+      10 * 60 * 1000,
+    );
+    expect(limiter.checkSharedRateLimit.mock.calls[0][1]).not.toBe(
+      limiter.checkSharedRateLimit.mock.calls[1][1],
+    );
+  });
+
+  it("isolates unattributed visitors instead of sharing one bucket", async () => {
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "");
+
+    const first = new Request("http://localhost/api/leads", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "user-agent": "Visitor One Browser",
+      },
+      body: JSON.stringify(validLead),
+    });
+    const second = new Request("http://localhost/api/leads", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "user-agent": "Visitor Two Browser",
+      },
+      body: JSON.stringify(validLead),
+    });
+
+    await POST(first);
+    await POST(second);
+
+    const firstSubject = limiter.checkSharedRateLimit.mock.calls[0][1];
+    const secondSubject = limiter.checkSharedRateLimit.mock.calls[2][1];
+    expect(firstSubject).toMatch(/^visitor:/);
+    expect(secondSubject).toMatch(/^visitor:/);
+    expect(firstSubject).not.toBe(secondSubject);
+  });
+
+  it("blocks unattributed traffic when the capped global bucket is exhausted", async () => {
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "");
+    limiter.checkSharedRateLimit
+      .mockResolvedValueOnce({ allowed: true, retryAfterSeconds: 0 })
+      .mockResolvedValueOnce({ allowed: false, retryAfterSeconds: 30 });
+
+    const response = await POST(leadRequest(validLead, "203.0.113.42"));
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("30");
+    expect(db.insertOne).not.toHaveBeenCalled();
   });
 
   it("checks for duplicates within the last 24 hours", async () => {

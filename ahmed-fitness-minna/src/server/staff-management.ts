@@ -18,8 +18,12 @@ type StaffRow = {
   authUser: {
     name: string;
     email: string;
+    image?: string | null;
     emailVerified?: boolean;
     createdAt?: Date;
+  };
+  trainerProfile?: {
+    profilePhotoPath?: string;
   };
 };
 
@@ -33,6 +37,7 @@ export type StaffDirectoryEntry = {
   email: string;
   role: StaffRow["role"];
   permissions: AuthPermission[];
+  image: string | null;
   accountStatus: "suspended" | "active" | "unverified";
   assignedAt: string | null;
 };
@@ -102,12 +107,33 @@ export async function getStaffDirectory(actor: AuthActor, db?: Db): Promise<Staf
         let: { linkedUserId: "$userId" },
         pipeline: [
           { $match: { $expr: { $eq: [{ $toString: "$_id" }, "$$linkedUserId"] } } },
-          { $project: { _id: 0, name: 1, email: 1, emailVerified: 1, createdAt: 1 } },
+          { $project: { _id: 0, name: 1, email: 1, image: 1, emailVerified: 1, createdAt: 1 } },
         ],
         as: "authUser",
       },
     },
     { $unwind: "$authUser" },
+    {
+      $lookup: {
+        from: "trainerProfiles",
+        let: { linkedUserId: "$userId" },
+        pipeline: [
+          {
+            $match: {
+              $expr: {
+                $and: [
+                  { $eq: ["$gymId", GYM_ID] },
+                  { $eq: ["$userId", "$$linkedUserId"] },
+                ],
+              },
+            },
+          },
+          { $project: { _id: 0, profilePhotoPath: 1 } },
+        ],
+        as: "trainerProfile",
+      },
+    },
+    { $unwind: { path: "$trainerProfile", preserveNullAndEmptyArrays: true } },
     { $sort: { assignedAt: -1, userId: 1 } },
     { $limit: 200 },
     {
@@ -119,6 +145,7 @@ export async function getStaffDirectory(actor: AuthActor, db?: Db): Promise<Staf
         suspendedAt: 1,
         assignedAt: 1,
         authUser: 1,
+        trainerProfile: 1,
       },
     },
   ];
@@ -132,6 +159,10 @@ export async function getStaffDirectory(actor: AuthActor, db?: Db): Promise<Staf
     email: row.authUser.email,
     role: row.role,
     permissions: row.permissions ?? [],
+    image:
+      (row.role === "Trainer" ? row.trainerProfile?.profilePhotoPath : null) ||
+      row.authUser.image ||
+      null,
     accountStatus: row.suspendedAt ? "suspended" : row.authUser.emailVerified ? "active" : "unverified",
     assignedAt: row.assignedAt?.toISOString() ?? null,
   }));

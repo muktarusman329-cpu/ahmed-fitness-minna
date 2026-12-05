@@ -1,0 +1,325 @@
+npm notice run ahmed-fitness@1.0.0 predev
+npm notice run npm run validate:config
+npm notice run ahmed-fitness@1.0.0 validate:config
+npm notice run tsx scripts/validate-config.ts
+Config valid: AHMED FITNESS
+Content: 0 programs, 0 plans, 0 schedule entries, 0 trainers.
+Theme contrast checks:
+  PASS White text on the primary button: 17.04:1 (needs 4.5:1)
+  PASS White text on the primary hover colour: 17.58:1 (needs 4.5:1)
+  PASS Lavender links on navy: 5.74:1 (needs 4.5:1)
+  PASS Lilac body text on navy: 14.57:1 (needs 4.5:1)
+  PASS Navy text on the accent colour: 6.31:1 (needs 4.5:1)
+  PASS Accent on navy: 6.31:1 (needs 3:1)
+npm notice run ahmed-fitness@1.0.0 dev
+npm notice run next dev
+   ▲ Next.js 15.5.29
+   - Local:        http://localhost:3000
+   - Network:      http://192.168.255.1:3000
+   - Environments: .env.local, .env
+
+ ✓ Starting...
+ ○ Compiling /instrumentation ...
+ ✓ Compiled /instrumentation in 1854ms (25 modules)
+ ✓ Ready in 8.8s
+ ○ Compiling / ...
+ ✓ Compiled / in 22.2s (1902 modules)
+ ⨯ [MongoPoolClearedError: Connection pool for ac-xu2ljuy-shard-00-02.npayzc3.mongodb.net:27017 was cleared because another operation failed with: "write ECONNABORTED"] {
+  errorLabelSet: [Set],
+  beforeHandshake: false,
+  address: 'ac-xu2ljuy-shard-00-02.npayzc3.mongodb.net:27017',
+  digest: '940204298',
+  [cause]: [MongoNetworkError: write ECONNABORTED] {
+    errorLabelSet: Set(2) { 'HandshakeError', 'ResetPool' },
+    beforeHandshake: false,
+    connectionGeneration: 0,
+    [cause]: [Error: write ECONNABORTED] {
+      errno: -4079,
+      code: 'ECONNABORTED',
+      syscall: 'write'
+    }
+  }
+}
+ GET / 200 in 54645ms
+ ○ Compiling /_not-found ...
+ ✓ Compiled /_not-found in 4.7s (1772 modules)
+ GET / 404 in 7709ms
+ GET / 200 in 3333ms
+ GET / 200 in 2096ms
+ GET / 200 in 1614ms
+ GET / 200 in 2758ms
+ GET / 200 in 1678ms
+ ✓ Compiled in 6.8s (1785 modules)
+ ○ Compiling /_not-found ...
+ ✓ Compiled /_not-found in 1112ms (1424 modules)
+ GET / 404 in 2707ms
+ GET / 200 in 3197ms
+ GET / 200 in 1213ms
+ GET / 200 in 719ms
+ GET / 200 in 845ms
+ GET / 200 in 8740ms
+ GET / 200 in 2001ms
+ GET / 200 in 681ms
+ ○ Compiling /programs ...
+ ✓ Compiled /programs in 1710ms (1779 modules)
+ GET /programs 200 in 3021ms
+ ○ Compiling /schedule ...
+ ✓ Compiled /schedule in 2.9s (1794 modules)
+ GET /schedule 200 in 3988ms
+ ○ Compiling /pricing ...
+ ✓ Compiled /pricing in 12.3s (2949 modules)
+ GET /pricing 200 in 14153ms
+ ○ Compiling /trainers ...
+ ✓ Compiled /trainers in 1190ms (2955 modules)
+ GET /trainers 200 in 2066ms
+ ○ Compiling /gallery ...
+ ✓ Compiled /gallery in 1284ms (2964 modules)
+ GET /gallery 200 in 2344ms
+ ○ Compiling /about ...
+ ✓ Compiled /about in 1252ms (2970 modules)
+ GET /about 200 in 2043ms
+ ○ Compiling /contact ...
+ ✓ Compiled /contact in 1252ms (2979 modules)
+ GET /contact 200 in 2490ms
+ ○ Compiling /join ...
+ ✓ Compiled /join in 2.2s (2985 modules)
+ GET /join 200 in 3559ms
+ ○ Compiling /privacy ...
+ ✓ Compiled /privacy in 1805ms (2989 modules)
+ GET /privacy 200 in 2620ms
+ ○ Compiling /terms ...
+ ✓ Compiled /terms in 1836ms (2992 modules)
+ GET /terms 200 in 2630ms
+ ○ Compiling /login ...
+ ✓ Compiled /login in 3s (3185 modules)
+ GET /login 200 in 3640ms
+ ○ Compiling /register ...
+ ✓ Compiled /register in 1868ms (3179 modules)
+ GET /register 200 in 2568ms
+ ○ Compiling /forgot-password ...
+ ✓ Compiled /forgot-password in 4.7s (3185 modules)
+ GET /forgot-password 200 in 5450ms
+ ○ Compiling /reset-password ...
+ ✓ Compiled /reset-password in 2.2s (3191 modules)
+ GET /reset-password 200 in 2799ms
+ ○ Compiling /verify-email ...
+ ✓ Compiled /verify-email in 1649ms (3175 modules)
+ GET /verify-email 200 in 2225ms
+ ○ Compiling /_not-found ...
+ ✓ Compiled /_not-found in 3.4s (2142 modules)
+ GET /this-page-does-not-exist 404 in 4496ms
+ ✓ Compiled in 20.1s (2568 modules)
+ ✓ Compiled in 9.4s (2568 modules)
+ ✓ Compiled in 2.3s (2568 modules)
+ ✓ Compiled in 3.1s (2568 modules)
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\server\next-font-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\server\\next-font-manifest.json',
+  page: '/'
+}
+ ○ Compiling /_error ...
+ ✓ Compiled /_error in 11.5s (2911 modules)
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\server\next-font-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\server\\next-font-manifest.json',
+  page: '/'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json'
+}
+ GET / 500 in 20071ms
+ GET / 500 in 580ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json',
+  page: '/'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json',
+  page: '/'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json'
+}
+ GET / 500 in 2602ms
+ GET / 500 in 487ms
+ ○ Compiling /programs ...
+ ✓ Compiled /programs in 1939ms (1736 modules)
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json',
+  page: '/programs'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json',
+  page: '/programs'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json'
+}
+ GET /programs 500 in 4606ms
+ GET /programs 500 in 509ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json',
+  page: '/programs'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json',
+  page: '/programs'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json'
+}
+ GET /programs 500 in 2848ms
+ GET /programs 500 in 600ms
+ ○ Compiling /schedule ...
+ ✓ Compiled /schedule in 1964ms (1746 modules)
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json',
+  page: '/schedule'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json',
+  page: '/schedule'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json'
+}
+ GET /schedule 500 in 4966ms
+ GET /schedule 500 in 570ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json',
+  page: '/schedule'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json',
+  page: '/schedule'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\mukta\\ahmed-fitness-minna\\ahmed-fitness-minna\\.next\\routes-manifest.json'
+}
+ GET /schedule 500 in 3306ms
+ GET /schedule 500 in 1300ms
+ ○ Compiling /pricing ...

@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
-import { DashboardShell } from "@/components/auth/DashboardShell";
 import { paymentQuerySchema } from "@/config/membership-schema";
+import { AdminPageHeading } from "@/components/workspace/PageHeading";
 import { hasPermission } from "@/lib/authorization";
-import { getContent } from "@/server/content";
 import { requirePageRole } from "@/server/authz";
 import { getAdminPayments } from "@/server/membership-service";
 
@@ -48,17 +47,14 @@ export default async function AdminPaymentsPage({
     page: first(params.page),
   });
   if (!query.success) redirect("/admin/payments");
-  const [content, result] = await Promise.all([
-    getContent(),
-    getAdminPayments(actor, query.data),
-  ]);
+  const result = await getAdminPayments(actor, query.data);
   return (
-    <DashboardShell
-      brand={content.brand}
-      actor={actor}
-      title="Payment history"
-      description="Server-verified Paystack transactions and their recorded references."
-    >
+    <>
+      <AdminPageHeading
+        role={actor.role}
+        title="Payment history"
+        description="Server-verified Paystack transactions and their recorded references."
+      />
       <form className="people-search membership-filter membership-filter--payments" action="/admin/payments" method="get">
         <label className="people-field">
           <span>Search member or reference</span>
@@ -112,6 +108,6 @@ export default async function AdminPaymentsPage({
           {query.data.page * result.pageSize < result.total ? <a href={`/admin/payments?q=${encodeURIComponent(query.data.q)}&status=${query.data.status}&from=${query.data.from ?? ""}&to=${query.data.to ?? ""}&page=${query.data.page + 1}`}>Next</a> : <span aria-disabled="true">Next</span>}
         </nav>
       ) : null}
-    </DashboardShell>
+    </>
   );
 }

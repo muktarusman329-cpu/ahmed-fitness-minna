@@ -1,4 +1,5 @@
 import { FeatureIcon } from "@/components/ui/FeatureIcon";
+import { Reveal } from "@/components/motion/Reveal";
 import type { Feature } from "@/config/schema";
 
 export function FeatureGrid({ features }: { features: Feature[] }) {
@@ -7,7 +8,12 @@ export function FeatureGrid({ features }: { features: Feature[] }) {
   return (
     <ul className="feature-grid">
       {features.map((feature, index) => (
-        <li key={feature.title} className="feature-card">
+        <Reveal
+          as="li"
+          key={feature.title}
+          className="feature-card"
+          delay={Math.min(index * 60, 240)}
+        >
           <span className="feature-card__index" aria-hidden="true">
             {String(index + 1).padStart(2, "0")}
           </span>
@@ -16,7 +22,7 @@ export function FeatureGrid({ features }: { features: Feature[] }) {
           </span>
           <h3>{feature.title}</h3>
           <p>{feature.description}</p>
-        </li>
+        </Reveal>
       ))}
     </ul>
   );

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { authClient } from "@/lib/auth-client";
 import { hasPermission } from "@/lib/authorization";
 import { Logo } from "@/components/ui/Logo";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { GlobalSearch, type SearchDestination } from "@/components/admin/GlobalSearch";
 import {
   BellIcon,
@@ -22,11 +23,8 @@ import type { AuthActor } from "@/server/authz";
 type DashboardShellProps = {
   brand: GymConfig["brand"];
   actor: AuthActor;
-  title: string;
-  description: string;
   children: ReactNode;
   dateLabel?: string;
-  hidePageHeading?: boolean;
 };
 
 type NavigationItem = {
@@ -65,11 +63,8 @@ function NavigationLink({
 export function DashboardShell({
   brand,
   actor,
-  title,
-  description,
   children,
   dateLabel,
-  hidePageHeading = false,
 }: DashboardShellProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -196,33 +191,6 @@ export function DashboardShell({
     window.sessionStorage.removeItem(HOVER_SUPPRESSION_STORAGE_KEY);
   }
 
-  if (!isAdministrator) {
-    return (
-      <main className="dashboard-page">
-        <header className="dashboard-header">
-          <Logo brand={brand} className="dashboard-logo" />
-          <nav className="dashboard-nav" aria-label="Account navigation">
-            <Link href="/dashboard">Workspace</Link>
-            {actor.role === "Member" ? <Link href="/account">Account</Link> : null}
-            {actor.role === "Member" ? <Link href="/membership">Membership</Link> : null}
-            {canOpenEntrance ? <Link href="/reception">Entrance</Link> : null}
-            <button className="dashboard-signout" type="button" onClick={signOut}>Sign out</button>
-          </nav>
-        </header>
-        <section className="dashboard-content">
-          <p className="auth-eyebrow">{actor.role} workspace</p>
-          <h1 className="dashboard-title">{title}</h1>
-          <p className="dashboard-description">{description}</p>
-          <div className="dashboard-user">
-            <span>{actor.name}</span>
-            <span>{actor.email}</span>
-          </div>
-          {children}
-        </section>
-      </main>
-    );
-  }
-
   const overviewItems: NavigationItem[] = [
     { href: "/admin", label: "Dashboard", icon: <ShieldCheckIcon size={19} /> },
   ];
@@ -324,6 +292,16 @@ export function DashboardShell({
         <div className="admin-sidebar__footer">
           <Link
             className="admin-sidebar__workspace"
+            href="/admin/profile"
+            aria-label="My profile"
+            title="My profile"
+            onClick={closeSidebarAfterSelection}
+          >
+            <DashboardGlyph name="profile" />
+            <span className="admin-sidebar__label">My profile</span>
+          </Link>
+          <Link
+            className="admin-sidebar__workspace"
             href="/dashboard"
             aria-label="My workspace"
             title="My workspace"
@@ -378,9 +356,11 @@ export function DashboardShell({
             ) : null}
             <details className="admin-profile">
             <summary aria-label={`Open ${actor.name}'s profile menu`}>
-              <span className="admin-profile__avatar" aria-hidden="true">
-                {actor.name.trim().charAt(0).toUpperCase()}
-              </span>
+              <UserAvatar
+                className="admin-profile__avatar"
+                name={actor.name}
+                image={actor.image}
+              />
               <span className="admin-profile__identity">
                 <strong>{actor.name}</strong>
                 <small>{actor.role}</small>
@@ -389,6 +369,7 @@ export function DashboardShell({
             </summary>
             <div className="admin-profile__menu">
               <span>{actor.email}</span>
+              <Link href="/admin/profile">My profile</Link>
               <Link href="/admin/security">Security settings</Link>
               <button type="button" onClick={signOut}>Sign out</button>
             </div>
@@ -396,18 +377,26 @@ export function DashboardShell({
           </div>
         </header>
 
-        <section className="admin-content">
-          {hidePageHeading ? null : (
-            <div className="admin-page-heading">
-              <p className="auth-eyebrow">{actor.role} workspace</p>
-              <h1 className="dashboard-title">{title}</h1>
-              <p className="dashboard-description">{description}</p>
-            </div>
-          )}
-          {children}
-        </section>
+        <section className="admin-content">{children}</section>
       </div>
     </main>
+  );
+}
+
+const FULL_BLEED_ADMIN_ROUTE = "/admin/security";
+
+export function AdminWorkspaceShell({
+  brand,
+  actor,
+  dateLabel,
+  children,
+}: DashboardShellProps) {
+  const pathname = usePathname();
+  if (pathname === FULL_BLEED_ADMIN_ROUTE) return <>{children}</>;
+  return (
+    <DashboardShell brand={brand} actor={actor} dateLabel={dateLabel}>
+      {children}
+    </DashboardShell>
   );
 }
 
@@ -421,6 +410,7 @@ function DashboardGlyph({ name }: { name: string }) {
     settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z" /></>,
     entrance: <><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16" /><path d="M9 21v-6h6v6M9 9h.01M15 9h.01" /></>,
     workspace: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M8 4v16M3 9h5M3 14h5" /></>,
+    profile: <><circle cx="12" cy="8" r="4" /><path d="M5 21a7 7 0 0 1 14 0" /></>,
     collapse: <><path d="M4 5h16M4 19h16M8 5v14M14 9l-3 3 3 3" /></>,
     chevron: <path d="m7 10 5 5 5-5" />,
   };

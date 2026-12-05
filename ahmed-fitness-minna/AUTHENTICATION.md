@@ -7,7 +7,9 @@ events. Phase 2 adds separate member and trainer business profiles, staff
 permission management, trainer assignments, and permission-scoped workspaces.
 Phase 3 adds membership plans, subscriptions, server-verified Paystack payments,
 and reusable entrance eligibility checks. Phase 4 adds revocable member QR passes,
-live entrance verification, and persisted attendance records.
+live entrance verification, and persisted attendance records. The training
+feature adds trainer workout plans, scheduled training appointments, progress
+records, and the member "My Training" view.
 
 ## Configuration
 
@@ -30,6 +32,14 @@ Copy `.env.example` to `.env.local` and set:
   verification, password recovery, and account invitations. Port 465 uses
   implicit TLS; other configured ports use the SMTP transport's normal
   STARTTLS negotiation.
+- `TRUSTED_PROXY_HOPS` and, when it is greater than zero, `TRUSTED_PROXY_CIDRS`
+  describe the reverse proxies in front of the application. Production startup
+  fails if they are missing or inconsistent. Set the hop count and CIDR list
+  only after confirming them against the real deployment topology; a wrong
+  value makes client-IP attribution incorrect. `AUTH_IP_ADDRESS_HEADERS`
+  optionally overrides the default forwarded-header inspection order.
+  Requests with no attributable client IP share capped global limits for
+  public endpoints and do not consume per-IP login limits.
 - `GYM_ID` only if a non-default stable gym identifier is needed. Changing it
   after account provisioning will make the existing role assignments
   inaccessible to this deployment.
@@ -70,8 +80,9 @@ The initializer creates the Better Auth `user`, `session`, `account`,
 application `gyms`, `gymSettings`, `roleAssignments`, `trainerAssignments`,
 `auditLogs`, `ownerBootstrap`, `memberProfiles`, `memberCounters`,
 `trainerProfiles`, `leads`, `membershipPlans`, `subscriptions`,
-`paymentTransactions`, `membershipPasses`, `attendanceRecords`, and
-`sharedRateLimits` collections. The pre-existing `waitlist` collection is not
+`paymentTransactions`, `membershipPasses`, `attendanceRecords`, `workoutPlans`,
+`trainingAppointments`, `progressRecords`, and `sharedRateLimits` collections.
+The pre-existing `waitlist` collection is not
 referenced by the current application and is preserved without modification.
 
 The initializer and application share these index definitions:
@@ -116,6 +127,14 @@ The initializer and application share these index definitions:
   successful check-ins, with gym/day/time and gym/member/history lookup indexes.
   The local day uses `Africa/Lagos`; records include the verifying staff account
   and whether the member used QR or manual lookup.
+- `workoutPlans`: gym/trainer/update-time and gym/member/status/update-time
+  indexes. Plans belong to one trainer and one member; member reads require
+  `status: "active"`.
+- `trainingAppointments`: gym/trainer/start-time and gym/member/start-time
+  indexes. Scheduled sessions are created, completed, or cancelled by the
+  assigned trainer.
+- `progressRecords`: gym/trainer/recorded-time and gym/member/recorded-time
+  indexes. Records store measurements entered by the assigned trainer.
 - `sharedRateLimits`: TTL index on `expiresAt`; subject identifiers are HMACed
   and not stored in clear text.
 
@@ -288,7 +307,12 @@ availability is therefore required for public page rendering; the static
   retention, and retain protected backups or point-in-time recovery.
 - Configure and monitor SMTP delivery, MongoDB backups, shared rate-limit
   behavior, and audit-log retention in the deployment environment.
-- Trainer schedules, workouts, and progress history remain unconfigured.
+- Trainer schedules, workout plans, and progress history are available only
+  through the trainer's active member assignments. Trainers create and update
+  plans, schedule sessions, and record progress for assigned members; members
+  see only their own programme at `/account/training`. Removing an assignment
+  immediately hides the trainer's records for that member, but it does not
+  delete records already created because members retain their own history.
   Membership plans, prices, and benefits remain empty until the owner supplies
   real business records. Subscription, payment, and access eligibility history
   is stored only after real server processing. Camera scanning requires a

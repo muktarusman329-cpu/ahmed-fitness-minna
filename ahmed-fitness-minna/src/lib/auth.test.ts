@@ -12,6 +12,13 @@ const state = vi.hoisted(() => ({
             url: string;
           }) => Promise<void>;
         };
+        rateLimit?: { customRules?: Record<string, { window: number; max: number }> };
+        verification?: { storeIdentifier?: string };
+        advanced?: {
+          ipAddress?:
+            | { trustedProxies?: string[]; ipAddressHeaders?: string[] }
+            | { disableIpTracking?: boolean };
+        };
       }
     | undefined,
 }));
@@ -66,6 +73,20 @@ async function configuredOptions() {
   return state.options;
 }
 
+function stubProductionEnvironment() {
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("BETTER_AUTH_SECRET", "test-only-secret-with-at-least-thirty-two-characters");
+  vi.stubEnv("BETTER_AUTH_URL", "https://build.example.invalid");
+  vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://build.example.invalid");
+  vi.stubEnv("TRUSTED_PROXY_HOPS", "0");
+  vi.stubEnv("TRUSTED_PROXY_CIDRS", "");
+  vi.stubEnv("SMTP_HOST", "smtp.example.invalid");
+  vi.stubEnv("SMTP_PORT", "587");
+  vi.stubEnv("SMTP_USER", "mailer");
+  vi.stubEnv("SMTP_PASSWORD", "test-only-smtp-password");
+  vi.stubEnv("SMTP_FROM", "gym@example.invalid");
+}
+
 describe("Better Auth email verification configuration", () => {
   it("does not require verification outside production unless enabled", async () => {
     vi.stubEnv("NODE_ENV", "development");
@@ -78,11 +99,8 @@ describe("Better Auth email verification configuration", () => {
   });
 
   it("requires verification in production even when the flag is disabled", async () => {
-    vi.stubEnv("NODE_ENV", "production");
+    stubProductionEnvironment();
     vi.stubEnv("AUTH_EMAIL_VERIFICATION_ENABLED", "false");
-    vi.stubEnv("BETTER_AUTH_SECRET", "test-only-secret-with-at-least-thirty-two-characters");
-    vi.stubEnv("BETTER_AUTH_URL", "https://build.example.invalid");
-    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://build.example.invalid");
 
     const options = await configuredOptions();
 
@@ -131,14 +149,52 @@ describe("Better Auth MFA plugin configuration", () => {
   });
 
   it("always registers the TOTP plugin in production", async () => {
-    vi.stubEnv("NODE_ENV", "production");
+    stubProductionEnvironment();
     vi.stubEnv("AUTH_MFA_ENFORCEMENT_ENABLED", "false");
-    vi.stubEnv("BETTER_AUTH_SECRET", "test-only-secret-with-at-least-thirty-two-characters");
-    vi.stubEnv("BETTER_AUTH_URL", "https://build.example.invalid");
-    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://build.example.invalid");
 
     const { plugins } = await configuredOptions();
 
     expect(plugins).toContainEqual({ pluginId: "twoFactor" });
+  });
+});
+
+describe("Better Auth client IP configuration", () => {
+  it("disables IP tracking when no trusted proxy is declared", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("TRUSTED_PROXY_CIDRS", "");
+
+    const { advanced } = await configuredOptions();
+
+    expect(advanced?.ipAddress).toEqual({ disableIpTracking: true });
+  });
+
+  it("trusts only explicitly configured proxies", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("TRUSTED_PROXY_CIDRS", "10.0.0.0/8, 2001:db8::/32");
+    vi.stubEnv("AUTH_IP_ADDRESS_HEADERS", "x-forwarded-for");
+
+    const { advanced } = await configuredOptions();
+
+    expect(advanced?.ipAddress).toEqual({
+      trustedProxies: ["10.0.0.0/8", "2001:db8::/32"],
+      ipAddressHeaders: ["x-forwarded-for"],
+    });
+  });
+
+  it("keeps library rate limiting in place as a coarse backstop", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+
+    const { rateLimit } = await configuredOptions();
+
+    expect(rateLimit?.customRules?.["/sign-in/email"]).toEqual({ window: 60, max: 30 });
+    expect(rateLimit?.customRules?.["/sign-up/email"]).toEqual({ window: 60, max: 30 });
+  });
+
+  it("stores reset and verification identifiers hashed at rest", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+
+    const { verification } = await configuredOptions();
+
+    expect(verification?.storeIdentifier).toBe("hashed");
   });
 });

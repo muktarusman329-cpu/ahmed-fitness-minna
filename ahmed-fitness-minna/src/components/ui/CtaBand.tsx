@@ -1,4 +1,5 @@
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { Magnetic } from "@/components/motion/Magnetic";
 import type { SiteContent } from "@/server/content";
 
 export function CtaBand({ content }: { content: SiteContent }) {
@@ -15,9 +16,11 @@ export function CtaBand({ content }: { content: SiteContent }) {
         </h2>
       </div>
       <div className="cta-band__actions">
-        <ButtonLink href="/contact" className="btn--primary btn--full">
-          Contact details
-        </ButtonLink>
+        <Magnetic className="magnetic--block">
+          <ButtonLink href="/contact" className="btn--primary btn--full">
+            Contact details
+          </ButtonLink>
+        </Magnetic>
       </div>
     </section>
   );

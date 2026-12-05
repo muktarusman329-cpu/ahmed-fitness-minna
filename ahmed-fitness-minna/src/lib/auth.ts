@@ -12,6 +12,7 @@ import { getPasswordValidationError } from "@/lib/password-policy";
 import { assignRole } from "@/server/identity";
 import { getAuthBaseURL } from "@/lib/auth-url";
 import { assertProductionConfiguration } from "@/lib/production-config";
+import { getAuthIpAddressHeaders, parseTrustedProxyCidrs } from "@/lib/proxy-config";
 
 export { getAuthBaseURL } from "@/lib/auth-url";
 
@@ -28,6 +29,16 @@ function createAuthInstance() {
   const mfaEnforcementEnabled = isMfaEnforcementEnabled();
 
   const transactionsEnabled = process.env.MONGODB_TRANSACTIONS_ENABLED === "true";
+  // Trusted proxy values are always explicit. Without a declared proxy chain,
+  // Better Auth must not trust client-supplied forwarding headers at all.
+  const trustedProxyCidrs = parseTrustedProxyCidrs();
+  const ipAddress =
+    trustedProxyCidrs.length > 0
+      ? {
+          trustedProxies: trustedProxyCidrs,
+          ipAddressHeaders: getAuthIpAddressHeaders(),
+        }
+      : { disableIpTracking: true };
   return betterAuth({
     appName,
     baseURL,
@@ -68,17 +79,29 @@ function createAuthInstance() {
       updateAge: 60 * 60 * 12,
       freshAge: 60 * 15,
     },
+    // Password-reset and email-verification identifiers are stored as SHA-256
+    // hashes, so a database read does not expose usable links. Better Auth
+    // applies the same transform on lookup, so no workflow changes are needed.
+    verification: {
+      storeIdentifier: "hashed",
+    },
+    advanced: {
+      ipAddress,
+    },
+    // Better Auth's own rules are a coarse backstop. The route-level wrapper in
+    // app/api/auth/[...all] applies account-based progressive backoff and
+    // per-visitor limits without the library's shared "no trusted IP" bucket.
     rateLimit: {
       enabled: true,
       storage: "database",
       window: 60,
       max: 100,
       customRules: {
-        "/sign-in/email": { window: 60, max: 5 },
-        "/sign-up/email": { window: 60, max: 5 },
-        "/request-password-reset": { window: 3600, max: 5 },
-        "/send-verification-email": { window: 3600, max: 5 },
-        "/two-factor/*": { window: 60, max: 5 },
+        "/sign-in/email": { window: 60, max: 30 },
+        "/sign-up/email": { window: 60, max: 30 },
+        "/request-password-reset": { window: 3600, max: 20 },
+        "/send-verification-email": { window: 3600, max: 20 },
+        "/two-factor/*": { window: 60, max: 30 },
       },
     },
     plugins: [

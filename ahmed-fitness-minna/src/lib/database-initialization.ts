@@ -6,8 +6,10 @@ export type DatabaseIndexGroup =
   | "people"
   | "membership"
   | "attendance"
+  | "training"
   | "leads"
   | "newsletter"
+  | "storage"
   | "shared-rate-limits";
 
 type DatabaseIndex = {
@@ -28,6 +30,7 @@ export const DATABASE_COLLECTIONS = [
   "roleAssignments",
   "trainerAssignments",
   "auditLogs",
+  "loginThrottles",
   "ownerBootstrap",
   "memberProfiles",
   "memberCounters",
@@ -39,6 +42,10 @@ export const DATABASE_COLLECTIONS = [
   "paymentTransactions",
   "membershipPasses",
   "attendanceRecords",
+  "workoutPlans",
+  "trainingAppointments",
+  "progressRecords",
+  "storageAssets",
   "sharedRateLimits",
 ] as const;
 
@@ -137,6 +144,11 @@ export const DATABASE_INDEX_INVENTORY: Record<
       collection: "auditLogs",
       keys: { gymId: 1, actorUserId: 1, targetUserId: 1, action: 1, occurredAt: -1 },
       options: { name: "auditLogs_provision_retry" },
+    },
+    {
+      collection: "loginThrottles",
+      keys: { expiresAt: 1 },
+      options: { expireAfterSeconds: 0, name: "loginThrottles_expiry" },
     },
   ],
   people: [
@@ -257,6 +269,38 @@ export const DATABASE_INDEX_INVENTORY: Record<
       options: { name: "attendanceRecords_member_history" },
     },
   ],
+  training: [
+    {
+      collection: "workoutPlans",
+      keys: { gymId: 1, trainerUserId: 1, updatedAt: -1 },
+      options: { name: "workoutPlans_trainer_updated" },
+    },
+    {
+      collection: "workoutPlans",
+      keys: { gymId: 1, memberUserId: 1, status: 1, updatedAt: -1 },
+      options: { name: "workoutPlans_member_status_updated" },
+    },
+    {
+      collection: "trainingAppointments",
+      keys: { gymId: 1, trainerUserId: 1, startsAt: 1 },
+      options: { name: "trainingAppointments_trainer_start" },
+    },
+    {
+      collection: "trainingAppointments",
+      keys: { gymId: 1, memberUserId: 1, startsAt: 1 },
+      options: { name: "trainingAppointments_member_start" },
+    },
+    {
+      collection: "progressRecords",
+      keys: { gymId: 1, trainerUserId: 1, recordedAt: -1 },
+      options: { name: "progressRecords_trainer_recorded" },
+    },
+    {
+      collection: "progressRecords",
+      keys: { gymId: 1, memberUserId: 1, recordedAt: -1 },
+      options: { name: "progressRecords_member_recorded" },
+    },
+  ],
   leads: [
     {
       collection: "leads",
@@ -282,6 +326,51 @@ export const DATABASE_INDEX_INVENTORY: Record<
       collection: "newsletterSubscribers",
       keys: { gymId: 1, status: 1, createdAt: -1 },
       options: { name: "newsletterSubscribers_gym_status_created" },
+    },
+    {
+      collection: "newsletterSubscribers",
+      keys: { gymId: 1, confirmationTokenHash: 1 },
+      options: {
+        name: "newsletterSubscribers_gym_confirmation_token",
+        partialFilterExpression: { confirmationTokenHash: { $type: "string" } },
+      },
+    },
+  ],
+  storage: [
+    {
+      collection: "storageAssets",
+      keys: { assetId: 1 },
+      options: { unique: true, name: "storageAssets_assetId_unique" },
+    },
+    {
+      collection: "storageAssets",
+      keys: { resourceType: 1, deliveryType: 1, publicId: 1 },
+      options: { unique: true, name: "storageAssets_publicId_unique" },
+    },
+    {
+      collection: "storageAssets",
+      keys: { gymId: 1, ownerUserId: 1, status: 1, createdAt: -1 },
+      options: { name: "storageAssets_owner_status_created" },
+    },
+    {
+      collection: "storageAssets",
+      keys: { gymId: 1, entityType: 1, entityId: 1, field: 1, status: 1 },
+      options: { name: "storageAssets_entity_field_status" },
+    },
+    {
+      collection: "storageAssets",
+      keys: { gymId: 1, checksum: 1, purpose: 1 },
+      options: { name: "storageAssets_checksum_purpose" },
+    },
+    {
+      collection: "storageAssets",
+      keys: { gymId: 1, visibility: 1, status: 1 },
+      options: { name: "storageAssets_visibility_status" },
+    },
+    {
+      collection: "storageAssets",
+      keys: { gymId: 1, createdAt: -1 },
+      options: { name: "storageAssets_gym_created" },
     },
   ],
   "shared-rate-limits": [

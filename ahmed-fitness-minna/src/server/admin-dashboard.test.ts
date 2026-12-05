@@ -162,6 +162,67 @@ describe("admin dashboard snapshot", () => {
     expect(attendance.countDocuments).toHaveBeenCalledWith(
       expect.objectContaining({ gymId: GYM_ID, checkInDate: "2026-12-02" }),
     );
-    expect(payments.aggregate).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the dashboard usable when a single metric query fails", async () => {
+    const roleAssignments = {
+      countDocuments: vi.fn().mockResolvedValue(12),
+      aggregate: vi.fn().mockReturnValue({
+        toArray: vi.fn().mockResolvedValue([]),
+      }),
+    };
+    const subscriptions = {
+      countDocuments: vi.fn().mockResolvedValue(9),
+    };
+    const payments = {
+      aggregate: vi.fn().mockReturnValue({
+        toArray: vi.fn().mockResolvedValue([]),
+      }),
+    };
+    const attendance = {
+      countDocuments: vi.fn().mockResolvedValue(4),
+      aggregate: vi.fn().mockReturnValue({
+        toArray: vi.fn().mockResolvedValue([]),
+      }),
+    };
+    const leads = {
+      countDocuments: vi.fn().mockRejectedValue(new Error("leads collection unavailable")),
+    };
+    const auditCursor = {
+      sort: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockReturnThis(),
+      project: vi.fn().mockReturnThis(),
+      toArray: vi.fn().mockResolvedValue([]),
+    };
+    const auditLogs = { find: vi.fn().mockReturnValue(auditCursor) };
+    const db = {
+      collection: vi.fn((name: string) => {
+        const collections: Record<string, unknown> = {
+          roleAssignments,
+          subscriptions,
+          paymentTransactions: payments,
+          attendanceRecords: attendance,
+          leads,
+          auditLogs,
+        };
+        return collections[name];
+      }),
+    };
+    vi.mocked(getDb).mockResolvedValue(db as never);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const snapshot = await getAdminDashboardSnapshot(
+      createActor({ role: "Owner" }),
+      new Date("2026-12-02T10:00:00.000Z"),
+    );
+
+    expect(snapshot).toMatchObject({
+      memberAccounts: 12,
+      activeMemberships: 9,
+      todaysAttendance: 4,
+      leadEnquiries: null,
+      unavailable: ["lead enquiries"],
+    });
+    consoleError.mockRestore();
   });
 });

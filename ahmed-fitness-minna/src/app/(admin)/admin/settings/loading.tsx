@@ -1,8 +1,5 @@
-export default function WebsiteSettingsLoading() {
-  return (
-    <main className="cms-settings-loading" role="status" aria-live="polite">
-      <span className="cms-settings-loading__mark" aria-hidden="true" />
-      <p>Loading website settings…</p>
-    </main>
-  );
+import { AdminSettingsSkeleton } from "@/components/skeletons/admin-skeletons";
+
+export default function Loading() {
+  return <AdminSettingsSkeleton />;
 }

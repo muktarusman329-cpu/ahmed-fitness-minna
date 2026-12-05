@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
@@ -19,6 +20,7 @@ import {
   getRoleAssignment,
   isTrainerAssignedToMember,
 } from "@/server/identity";
+import { resolveAccountImage } from "@/server/profile-picture";
 
 export type { AuthActor } from "@/lib/authorization";
 
@@ -42,6 +44,18 @@ export async function getAuthActor(requestHeaders: Headers): Promise<AuthActor |
       )
     : [];
 
+  const image = await resolveAccountImage({
+    role: assignment.role,
+    userId: session.user.id,
+    sessionImage: "image" in session.user ? session.user.image : null,
+  }).catch((error) => {
+    console.error(
+      "Account avatar could not be resolved:",
+      error instanceof Error ? error.name : "UnknownError",
+    );
+    return null;
+  });
+
   return {
     userId: session.user.id,
     name: session.user.name,
@@ -50,6 +64,7 @@ export async function getAuthActor(requestHeaders: Headers): Promise<AuthActor |
     permissions,
     twoFactorEnabled:
       "twoFactorEnabled" in session.user && session.user.twoFactorEnabled === true,
+    image,
   };
 }
 
@@ -60,8 +75,12 @@ export async function canAccessMember(
   return canAccessMemberWith(actor, memberUserId, isTrainerAssignedToMember);
 }
 
+const resolvePageActor = cache(async (): Promise<AuthActor | null> => {
+  return getAuthActor(await headers());
+});
+
 export async function requirePageActor(): Promise<AuthActor> {
-  const actor = await getAuthActor(await headers());
+  const actor = await resolvePageActor();
   if (!actor) redirect("/login");
   return actor;
 }
@@ -82,9 +101,8 @@ export async function requirePagePermission(permission: AuthPermission): Promise
   return actor;
 }
 
-export async function requireApiPermission(
+export async function requireApiActor(
   requestHeaders: Headers,
-  permission: AuthPermission,
 ): Promise<{ actor: AuthActor } | { response: NextResponse }> {
   const actor = await getAuthActor(requestHeaders);
   if (!actor) {
@@ -100,6 +118,16 @@ export async function requireApiPermission(
       ),
     };
   }
+  return { actor };
+}
+
+export async function requireApiPermission(
+  requestHeaders: Headers,
+  permission: AuthPermission,
+): Promise<{ actor: AuthActor } | { response: NextResponse }> {
+  const authorization = await requireApiActor(requestHeaders);
+  if ("response" in authorization) return authorization;
+  const { actor } = authorization;
   if (!hasPermission(actor, permission)) {
     return {
       response: NextResponse.json({ ok: false, message: "You do not have permission." }, { status: 403 }),

@@ -4,6 +4,8 @@ import { useState, useMemo, type ReactNode } from "react";
 import { CheckIcon, ChevronRightIcon } from "@/components/ui/Icons";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Badge } from "@/components/ui/Badge";
+import { Magnetic } from "@/components/motion/Magnetic";
+import { TiltCard } from "@/components/motion/TiltCard";
 import { PlansVisual } from "@/components/home/PlansVisual";
 import type { Plan } from "@/config/schema";
 import type { PlatePalette } from "@/config/theme";
@@ -79,8 +81,9 @@ export function PricingPicker({
             const isActive = isSelected || isHovered;
 
             return (
-              <div
+              <TiltCard
                 key={plan.slug}
+                maxTilt={2}
                 className={[
                   "pricing-picker__plan",
                   isSelected ? "is-selected" : "",
@@ -130,7 +133,7 @@ export function PricingPicker({
                     )}
                   </ul>
                 </label>
-              </div>
+              </TiltCard>
             );
           })}
         </fieldset>
@@ -189,18 +192,20 @@ export function PricingPicker({
               </div>
 
               {/* CTA */}
-              <ButtonLink
-                href={planHrefs?.[activePlan.slug] ?? `/join?plan=${activePlan.slug}`}
-                variant={activePlan.highlighted ? "primary" : "secondary"}
-                className="pricing-picker__cta btn--full"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleSelect(activePlan);
-                }}
-              >
-                {ctaText} {activePlan.name}
-                <ChevronRightIcon size={17} aria-hidden="true" />
-              </ButtonLink>
+              <Magnetic className="magnetic--block">
+                <ButtonLink
+                  href={planHrefs?.[activePlan.slug] ?? `/join?plan=${activePlan.slug}`}
+                  variant={activePlan.highlighted ? "primary" : "secondary"}
+                  className="pricing-picker__cta btn--full"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleSelect(activePlan);
+                  }}
+                >
+                  {ctaText} {activePlan.name}
+                  <ChevronRightIcon size={17} aria-hidden="true" />
+                </ButtonLink>
+              </Magnetic>
             </div>
           </div>
         </div>

@@ -1,16 +1,17 @@
 import { NextResponse } from "next/server";
 import { ZodError, z } from "zod";
-import { getClientIp } from "@/lib/leads";
 import { normalizeNewsletterEmail } from "@/lib/newsletter";
 import { declaredLengthExceeds, readJsonBodyWithLimit } from "@/lib/request-body";
 import { hasTrustedMutationOrigin } from "@/server/authz";
 import { unsubscribeFromNewsletter } from "@/server/newsletter";
+import { getPublicVisitorKey } from "@/server/public-rate-limit";
 import { checkSharedRateLimit } from "@/server/shared-rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_BODY_BYTES = 4 * 1024;
+const GLOBAL_RATE_LIMIT = 100;
 
 const unsubscribeSchema = z.object({
   email: z.string().trim().email().max(254),
@@ -29,10 +30,11 @@ export async function POST(request: Request) {
     return json({ ok: false, message: "That request is too large." }, 413);
   }
 
+  const visitor = getPublicVisitorKey(request.headers);
   try {
     const limit = await checkSharedRateLimit(
       "newsletter-unsubscribe",
-      getClientIp(request.headers),
+      visitor.subject,
       10,
       10 * 60 * 1000,
     );
@@ -41,6 +43,23 @@ export async function POST(request: Request) {
         { ok: false, message: "Too many attempts. Please try again later." },
         { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
       );
+    }
+    if (!visitor.attributed) {
+      const globalLimit = await checkSharedRateLimit(
+        "newsletter-unsubscribe-global",
+        "global",
+        GLOBAL_RATE_LIMIT,
+        10 * 60 * 1000,
+      );
+      if (!globalLimit.allowed) {
+        return NextResponse.json(
+          { ok: false, message: "Too many attempts. Please try again later." },
+          {
+            status: 429,
+            headers: { "Retry-After": String(globalLimit.retryAfterSeconds) },
+          },
+        );
+      }
     }
   } catch {
     return json(

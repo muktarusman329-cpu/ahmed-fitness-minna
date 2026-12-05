@@ -3,8 +3,6 @@ import {
   WebsiteSettingsOverview,
 } from "@/components/admin/WebsiteSettingsWorkspace";
 import { WebsiteSettingsNav } from "@/components/admin/WebsiteSettingsNav";
-import { DashboardShell } from "@/components/auth/DashboardShell";
-import { getContent } from "@/server/content";
 import { getGymSettings } from "@/server/gym-settings";
 import { hasPermission } from "@/lib/authorization";
 import { requirePagePermission } from "@/server/authz";
@@ -12,17 +10,10 @@ import { requirePagePermission } from "@/server/authz";
 export default async function AdminSettingsPage() {
   const actor = await requirePagePermission("settings:read");
   const canEdit = hasPermission(actor, "settings:write");
-  const [content, snapshot] = await Promise.all([getContent(), getGymSettings()]);
+  const snapshot = await getGymSettings();
 
   return (
-    <DashboardShell
-      brand={content.brand}
-      actor={actor}
-      title="Website settings"
-      description="Manage the published identity and content for your public website."
-      hidePageHeading
-    >
-      <div className="cms-settings">
+    <div className="cms-settings">
         <WebsiteSettingsHeader
           eyebrow="Website workspace"
           title="Website control centre"
@@ -42,6 +33,5 @@ export default async function AdminSettingsPage() {
           </main>
         </div>
       </div>
-    </DashboardShell>
   );
 }

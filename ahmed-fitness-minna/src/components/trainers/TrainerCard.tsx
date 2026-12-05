@@ -1,5 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
+import { SmartImage } from "@/components/media/SmartImage";
+import { TiltCard } from "@/components/motion/TiltCard";
 import type { Trainer } from "@/config/schema";
 
 export function TrainerCard({
@@ -10,14 +11,18 @@ export function TrainerCard({
   showPhoto?: boolean;
 }) {
   return (
-    <article className={`trainer-card${showPhoto ? "" : " trainer-card--text"}`}>
+    <TiltCard
+      as="article"
+      maxTilt={2.5}
+      className={`trainer-card${showPhoto ? "" : " trainer-card--text"}`}
+    >
       {showPhoto ? (
         <Link
           href={`/trainers/${trainer.slug}`}
           className="trainer-card__media"
           aria-label={`${trainer.name}: read the coach profile`}
         >
-          <Image
+          <SmartImage
             src={trainer.photo.src}
             alt={trainer.photo.alt}
             width={trainer.photo.width}
@@ -37,6 +42,6 @@ export function TrainerCard({
           ))}
         </ul>
       </div>
-    </article>
+    </TiltCard>
   );
 }

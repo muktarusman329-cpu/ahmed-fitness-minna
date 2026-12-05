@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
-import { DashboardShell } from "@/components/auth/DashboardShell";
+import { AdminPageHeading } from "@/components/workspace/PageHeading";
 import { hasPermission } from "@/lib/authorization";
-import { getContent } from "@/server/content";
 import { listLeadEnquiries } from "@/server/lead-directory";
 import { listNewsletterSubscribers } from "@/server/newsletter";
 import { requirePageRole } from "@/server/authz";
+import { settleData } from "@/server/resilience";
 
 function formatDateTime(value: string): string {
   return new Intl.DateTimeFormat("en-NG", {
@@ -18,29 +18,39 @@ export default async function AdminLeadsPage() {
   const actor = await requirePageRole(["Owner", "Administrator"]);
   if (!hasPermission(actor, "leads:read")) redirect("/admin");
 
-  const [content, enquiries, subscribers] = await Promise.all([
-    getContent(),
-    listLeadEnquiries(actor),
-    listNewsletterSubscribers(actor),
+  const [enquiriesResult, subscribersResult] = await Promise.all([
+    settleData(listLeadEnquiries(actor), "lead enquiries"),
+    settleData(listNewsletterSubscribers(actor), "newsletter subscribers"),
   ]);
-  const activeSubscribers = subscribers.filter((row) => row.status === "active").length;
+  const enquiries = enquiriesResult.ok ? enquiriesResult.value : null;
+  const subscribers = subscribersResult.ok ? subscribersResult.value : null;
+  const activeSubscribers = subscribers?.filter((row) => row.status === "active").length ?? 0;
 
   return (
-    <DashboardShell
-      brand={content.brand}
-      actor={actor}
-      title="Enquiries & newsletter"
-      description="Read website enquiries and manage newsletter subscriptions. No marketing email is sent from this site."
-    >
+    <>
+      <AdminPageHeading
+        role={actor.role}
+        title="Enquiries & newsletter"
+        description="Read website enquiries and manage newsletter subscriptions. No marketing email is sent from this site."
+      />
       <section className="people-card" aria-labelledby="lead-enquiries-title">
         <div className="admin-overview__heading">
           <div>
             <p className="dashboard-empty__index">WEBSITE ENQUIRIES</p>
             <h2 id="lead-enquiries-title">Enquiry submissions</h2>
           </div>
-          <span className="people-count">{enquiries.length.toLocaleString("en-NG")} records</span>
+          <span className="people-count">
+            {enquiries === null
+              ? "Unavailable"
+              : `${enquiries.length.toLocaleString("en-NG")} records`}
+          </span>
         </div>
-        {enquiries.length ? (
+        {enquiries === null ? (
+          <div className="people-empty" role="status">
+            <h3>Enquiries could not be loaded right now.</h3>
+            <p>Refresh the page to try again.</p>
+          </div>
+        ) : enquiries.length ? (
           <div className="people-table-wrap">
             <table className="people-table">
               <thead>
@@ -92,15 +102,21 @@ export default async function AdminLeadsPage() {
             <h2 id="newsletter-subscribers-title">Newsletter subscribers</h2>
           </div>
           <span className="people-count">
-            {activeSubscribers.toLocaleString("en-NG")} active of{" "}
-            {subscribers.length.toLocaleString("en-NG")} total
+            {subscribers === null
+              ? "Unavailable"
+              : `${activeSubscribers.toLocaleString("en-NG")} active of ${subscribers.length.toLocaleString("en-NG")} total`}
           </span>
         </div>
         <p>
-          Consent is required to subscribe. People can resubscribe after unsubscribing; duplicate
-          emails are stored once.
+          Consent is required to subscribe. New subscriptions stay pending until the person opens
+          the emailed confirmation link; duplicate emails are stored once.
         </p>
-        {subscribers.length ? (
+        {subscribers === null ? (
+          <div className="people-empty" role="status">
+            <h3>Newsletter subscribers could not be loaded right now.</h3>
+            <p>Refresh the page to try again.</p>
+          </div>
+        ) : subscribers.length ? (
           <div className="people-table-wrap">
             <table className="people-table">
               <thead>
@@ -120,7 +136,11 @@ export default async function AdminLeadsPage() {
                     </td>
                     <td>
                       <span className={`people-status people-status--${subscriber.status}`}>
-                        {subscriber.status === "active" ? "Active" : "Unsubscribed"}
+                        {subscriber.status === "active"
+                          ? "Active"
+                          : subscriber.status === "pending"
+                            ? "Pending confirmation"
+                            : "Unsubscribed"}
                       </span>
                     </td>
                     <td>{subscriber.source}</td>
@@ -150,6 +170,6 @@ export default async function AdminLeadsPage() {
           </div>
         )}
       </section>
-    </DashboardShell>
+    </>
   );
 }

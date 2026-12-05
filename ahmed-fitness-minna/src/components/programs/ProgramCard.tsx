@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import { SmartImage } from "@/components/media/SmartImage";
 import { ClockIcon } from "@/components/ui/Icons";
 import { Badge } from "@/components/ui/Badge";
 import type { Program } from "@/config/schema";
@@ -13,7 +13,7 @@ export function ProgramCard({ program }: { program: Program }) {
         className="program-card__media"
         aria-label={`${program.title}: read about the program`}
       >
-        <Image
+        <SmartImage
           src={program.image.src}
           alt={program.image.alt}
           width={program.image.width}

@@ -13,12 +13,15 @@ import { Testimonials } from "@/components/home/Testimonials";
 import { JsonLd } from "@/components/JsonLd";
 import { ProgramCard } from "@/components/programs/ProgramCard";
 import { TrainerCard } from "@/components/trainers/TrainerCard";
+import { Magnetic } from "@/components/motion/Magnetic";
+import { Reveal } from "@/components/motion/Reveal";
+import { SmartImage } from "@/components/media/SmartImage";
+import { TiltCard } from "@/components/motion/TiltCard";
 import { pageMetadata } from "@/lib/metadata";
 import { buildGymJsonLd } from "@/lib/jsonld";
 import { imageFrameStyle } from "@/lib/images";
 import { getContent } from "@/server/content";
 import { getPublishedMembershipPlans } from "@/server/membership-service";
-import Image from "next/image";
 import { CheckIcon } from "@/components/ui/Icons";
 import { formatNaira } from "@/lib/format";
 
@@ -55,7 +58,7 @@ export default async function HomePage() {
             <div className="about-layout">
               {content.about.image ? (
                 <div className="about-media" style={imageFrameStyle(content.about.image)}>
-                  <Image
+                  <SmartImage
                     src={content.about.image.src}
                     alt={content.about.image.alt}
                     fill
@@ -79,7 +82,7 @@ export default async function HomePage() {
           ) : null}
           {content.about.secondaryImage ? (
             <figure className="about-secondary" style={imageFrameStyle(content.about.secondaryImage)}>
-              <Image
+              <SmartImage
                 src={content.about.secondaryImage.src}
                 alt={content.about.secondaryImage.alt}
                 fill
@@ -115,10 +118,10 @@ export default async function HomePage() {
             }
           />
           <ul className="program-grid">
-            {content.programs.slice(0, 3).map((program) => (
-              <li key={program.slug}>
+            {content.programs.slice(0, 3).map((program, index) => (
+              <Reveal as="li" key={program.slug} delay={Math.min(index * 60, 180)}>
                 <ProgramCard program={program} />
-              </li>
+              </Reveal>
             ))}
           </ul>
         </Section>
@@ -138,9 +141,13 @@ export default async function HomePage() {
             }
           />
           <ul className="price-grid">
-            {publishedPlans.map((plan) => (
-              <li key={plan._id.toHexString()}>
-                <article className="price-card">
+            {publishedPlans.map((plan, index) => (
+              <Reveal
+                as="li"
+                key={plan._id.toHexString()}
+                delay={Math.min(index * 60, 180)}
+              >
+                <TiltCard as="article" maxTilt={2.5} className="price-card">
                   <div className="price-card__head">
                     <h2>{plan.name}</h2>
                   </div>
@@ -160,16 +167,18 @@ export default async function HomePage() {
                     </ul>
                   ) : null}
                   <div className="plan-card__footer">
-                    <ButtonLink
-                      href="/pricing"
-                      className="btn--full"
-                      variant="primary"
-                    >
-                      Choose {plan.name}
-                    </ButtonLink>
+                    <Magnetic className="magnetic--block">
+                      <ButtonLink
+                        href="/pricing"
+                        className="btn--full"
+                        variant="primary"
+                      >
+                        Choose {plan.name}
+                      </ButtonLink>
+                    </Magnetic>
                   </div>
-                </article>
-              </li>
+                </TiltCard>
+              </Reveal>
             ))}
           </ul>
         </Section>
@@ -210,10 +219,10 @@ export default async function HomePage() {
             }
           />
           <ul className="trainer-grid">
-            {content.trainers.slice(0, 3).map((trainer) => (
-              <li key={trainer.slug}>
+            {content.trainers.slice(0, 3).map((trainer, index) => (
+              <Reveal as="li" key={trainer.slug} delay={Math.min(index * 60, 180)}>
                 <TrainerCard trainer={trainer} />
-              </li>
+              </Reveal>
             ))}
           </ul>
         </Section>

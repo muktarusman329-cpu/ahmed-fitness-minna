@@ -51,8 +51,10 @@ describe("leadsToCsv", () => {
     expect(lines).toHaveLength(2);
     expect(lines[0]).toBe(LEAD_CSV_HEADERS.map((header) => `"${header}"`).join(","));
     expect(lines[1]).toBe(
-      '"2026-03-04T05:06:07.000Z","Ada Okafor","\'+2348012345678","ada@example.com","premium","Evenings please"',
+      '"2026-03-04T05:06:07.000Z","Ada Okafor","\'+2348012345678","ada@example.com","premium"',
     );
+    expect(csv).not.toContain("Evenings please");
+    expect(csv).not.toContain("message");
   });
 
   it("leaves optional fields empty and escapes unsafe names", () => {
@@ -67,6 +69,6 @@ describe("leadsToCsv", () => {
     const csv = leadsToCsv(rows);
 
     expect(csv).toContain('"\'=HYPERLINK(""https://evil"")"');
-    expect(csv.split("\r\n")[1]).toContain('"","basic"');
+    expect(csv.split("\r\n")[1]).toMatch(/"basic"$/);
   });
 });

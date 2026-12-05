@@ -2,6 +2,7 @@ import "server-only";
 import { hasPermission, type AuthActor } from "@/lib/authorization";
 import { getDb } from "@/lib/mongodb";
 import { GYM_ID, type AuditAction } from "@/server/identity";
+import { trackFailure } from "@/server/resilience";
 
 type MonthlyValue = {
   month: string;
@@ -20,6 +21,7 @@ export type AdminDashboardSnapshot = {
   revenueTrend: MonthlyValue[] | null;
   attendanceTrend: MonthlyValue[] | null;
   recentActivity: Array<{ action: AuditAction; occurredAt: string }> | null;
+  unavailable: string[];
 };
 
 type AuditProjection = {
@@ -171,6 +173,7 @@ export async function getAdminDashboardSnapshot(
       revenueTrend: null,
       attendanceTrend: null,
       recentActivity: null,
+      unavailable: [],
     };
   }
 
@@ -190,6 +193,7 @@ export async function getAdminDashboardSnapshot(
     expiresAt: { $gt: at },
   };
   const subscriptions = db.collection("subscriptions");
+  const failures: string[] = [];
   const [
     memberAccounts,
     staffAccounts,
@@ -203,108 +207,148 @@ export async function getAdminDashboardSnapshot(
     memberGrowth,
   ] = await Promise.all([
     canReadMembers
-      ? db.collection("roleAssignments").countDocuments({ gymId: GYM_ID, role: "Member" })
+      ? trackFailure(
+          db.collection("roleAssignments").countDocuments({ gymId: GYM_ID, role: "Member" }),
+          "member accounts",
+          failures,
+        )
       : Promise.resolve(null),
     canReadStaff
-      ? db.collection("roleAssignments").countDocuments({
-          gymId: GYM_ID,
-          role: { $in: ["Owner", "Administrator", "Trainer", "Reception"] },
-        })
+      ? trackFailure(
+          db.collection("roleAssignments").countDocuments({
+            gymId: GYM_ID,
+            role: { $in: ["Owner", "Administrator", "Trainer", "Reception"] },
+          }),
+          "staff accounts",
+          failures,
+        )
       : Promise.resolve(null),
     canReadLeads
-      ? db.collection("leads").countDocuments({})
+      ? trackFailure(
+          db.collection("leads").countDocuments({}),
+          "lead enquiries",
+          failures,
+        )
       : Promise.resolve(null),
     canReadAudit
-      ? db
-          .collection<AuditProjection>("auditLogs")
-          .find({ gymId: GYM_ID })
-          .sort({ occurredAt: -1 })
-          .limit(5)
-          .project<AuditProjection>({ action: 1, occurredAt: 1 })
-          .toArray()
-          .then((entries) =>
-            entries.map((entry) => ({
-              action: entry.action,
-              occurredAt: entry.occurredAt.toISOString(),
-            })),
-          )
+      ? trackFailure(
+          db
+            .collection<AuditProjection>("auditLogs")
+            .find({ gymId: GYM_ID })
+            .sort({ occurredAt: -1 })
+            .limit(5)
+            .project<AuditProjection>({ action: 1, occurredAt: 1 })
+            .toArray()
+            .then((entries) =>
+              entries.map((entry) => ({
+                action: entry.action,
+                occurredAt: entry.occurredAt.toISOString(),
+              })),
+            ),
+          "recent activity",
+          failures,
+        )
       : Promise.resolve(null),
     canReadSubscriptions
-      ? subscriptions.countDocuments(membershipFilter)
+      ? trackFailure(
+          subscriptions.countDocuments(membershipFilter),
+          "active memberships",
+          failures,
+        )
       : Promise.resolve(null),
     canReadSubscriptions
-      ? subscriptions.countDocuments({
-          ...membershipFilter,
-          expiresAt: { $gt: at, $lte: new Date(at.getTime() + 30 * 24 * 60 * 60 * 1000) },
-        })
+      ? trackFailure(
+          subscriptions.countDocuments({
+            ...membershipFilter,
+            expiresAt: { $gt: at, $lte: new Date(at.getTime() + 30 * 24 * 60 * 60 * 1000) },
+          }),
+          "expiring memberships",
+          failures,
+        )
       : Promise.resolve(null),
     canReadPayments
-      ? db.collection("paymentTransactions").aggregate<MonthlyAggregate>([
-          {
-            $match: {
-              gymId: GYM_ID,
-              status: "succeeded",
-              paidAt: { $gte: monthStart, $lte: at },
-            },
-          },
-          {
-            $group: {
-              _id: {
-                $dateToString: {
-                  format: "%Y-%m",
-                  date: "$paidAt",
-                  timezone: "Africa/Lagos",
-                },
+      ? trackFailure(
+          db.collection("paymentTransactions").aggregate<MonthlyAggregate>([
+            {
+              $match: {
+                gymId: GYM_ID,
+                status: "succeeded",
+                paidAt: { $gte: monthStart, $lte: at },
               },
-              value: { $sum: "$amountKobo" },
             },
-          },
-        ]).toArray().then((rows) => fillMonthlyValues(months, rows))
+            {
+              $group: {
+                _id: {
+                  $dateToString: {
+                    format: "%Y-%m",
+                    date: "$paidAt",
+                    timezone: "Africa/Lagos",
+                  },
+                },
+                value: { $sum: "$amountKobo" },
+              },
+            },
+          ]).toArray().then((rows) => fillMonthlyValues(months, rows)),
+          "revenue trend",
+          failures,
+        )
       : Promise.resolve(null),
     canReadAttendance
-      ? db.collection("attendanceRecords").countDocuments({
-          gymId: GYM_ID,
-          checkInDate: todayKey,
-        })
+      ? trackFailure(
+          db.collection("attendanceRecords").countDocuments({
+            gymId: GYM_ID,
+            checkInDate: todayKey,
+          }),
+          "today's attendance",
+          failures,
+        )
       : Promise.resolve(null),
     canReadAttendance
-      ? db.collection("attendanceRecords").aggregate<MonthlyAggregate>([
-          {
-            $match: {
-              gymId: GYM_ID,
-              checkInDate: { $gte: `${months[0]}-01`, $lte: todayKey },
+      ? trackFailure(
+          db.collection("attendanceRecords").aggregate<MonthlyAggregate>([
+            {
+              $match: {
+                gymId: GYM_ID,
+                checkInDate: { $gte: `${months[0]}-01`, $lte: todayKey },
+              },
             },
-          },
-          {
-            $group: {
-              _id: { $substrBytes: ["$checkInDate", 0, 7] },
-              value: { $sum: 1 },
+            {
+              $group: {
+                _id: { $substrBytes: ["$checkInDate", 0, 7] },
+                value: { $sum: 1 },
+              },
             },
-          },
-        ]).toArray().then((rows) => fillMonthlyValues(months, rows))
+          ]).toArray().then((rows) => fillMonthlyValues(months, rows)),
+          "attendance trend",
+          failures,
+        )
       : Promise.resolve(null),
     canReadMembers
-      ? db.collection("roleAssignments").aggregate<MonthlyAggregate>([
-          {
-            $match: {
-              gymId: GYM_ID,
-              role: "Member",
-              assignedAt: { $gte: monthStart, $lte: at },
-            },
-          },
-          {
-            $group: {
-              _id: {
-                $dateToString: {
-                  format: "%Y-%m",
-                  date: "$assignedAt",
-                  timezone: "Africa/Lagos",
-                },
+      ? trackFailure(
+          db.collection("roleAssignments").aggregate<MonthlyAggregate>([
+            {
+              $match: {
+                gymId: GYM_ID,
+                role: "Member",
+                assignedAt: { $gte: monthStart, $lte: at },
               },
-              value: { $sum: 1 },
             },
-          },
-        ]).toArray().then((rows) => fillMonthlyValues(months, rows))
+            {
+              $group: {
+                _id: {
+                  $dateToString: {
+                    format: "%Y-%m",
+                    date: "$assignedAt",
+                    timezone: "Africa/Lagos",
+                  },
+                },
+                value: { $sum: 1 },
+              },
+            },
+          ]).toArray().then((rows) => fillMonthlyValues(months, rows)),
+          "member growth",
+          failures,
+        )
       : Promise.resolve(null),
   ]);
 
@@ -322,5 +366,6 @@ export async function getAdminDashboardSnapshot(
     revenueTrend,
     attendanceTrend,
     recentActivity,
+    unavailable: failures,
   };
 }

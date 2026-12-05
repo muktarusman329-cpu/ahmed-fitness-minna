@@ -34,7 +34,8 @@ restricted to the secure bootstrap procedure.
 
 Membership plan, subscription, and verified payment interfaces are active.
 The owner supplies real plans and prices; no sample subscriptions or
-transactions are fabricated. Attendance, scheduled training sessions,
-workouts, and progress records are not implemented. The Reception role has a
-separate `/reception` shell for future entrance operations; check-in and QR
-verification are not active.
+transactions are fabricated. Attendance reading and verified check-in are
+active for staff with `attendance:verify`. Trainers manage real training
+plans, scheduled sessions, and member progress from the trainer workspace.
+The Reception role has a separate `/reception` entrance desk with QR and
+manual check-in backed by the server-side attendance service.

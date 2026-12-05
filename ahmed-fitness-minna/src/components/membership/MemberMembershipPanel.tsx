@@ -20,6 +20,10 @@ function formatDate(value: string | null): string {
     : "Not active";
 }
 
+function statusLabel(status: string): string {
+  return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
 function responseMessage(value: unknown): string | null {
   if (
     typeof value === "object" &&
@@ -117,47 +121,61 @@ export function MemberMembershipPanel({ initialData }: Props) {
   const pendingSubscription = initialData.subscriptions.find((entry) => entry.status === "pending");
 
   return (
-    <div className="membership-workspace">
+    <div className="member-portal">
       {message ? (
-        <p className={failed ? "settings-feedback settings-feedback--error" : "settings-feedback"} role="status">
+        <p
+          className={`member-portal-feedback${failed ? " is-error" : ""}`}
+          role={failed ? "alert" : "status"}
+        >
           {message}
         </p>
       ) : null}
+
       {initialData.pendingCheckout ? (
-        <section className="people-card membership-current" aria-labelledby="membership-pending-title">
-          <p className="dashboard-empty__index">PAYMENT PENDING</p>
-          <h2 id="membership-pending-title">{initialData.pendingCheckout.planName}</h2>
-          <p>Your membership activates only after the payment provider confirms settlement.</p>
-          {initialData.pendingCheckout.authorizationUrl ? (
-            <a className="admin-overview__action" href={initialData.pendingCheckout.authorizationUrl}>
-              Continue secure checkout
-            </a>
-          ) : (
-            <p>Payment setup is still being confirmed. Contact the gym if this remains unchanged.</p>
-          )}
+        <section className="member-portal-notice" aria-labelledby="membership-pending-title">
+          <span aria-hidden="true">i</span>
+          <div>
+            <p className="member-kicker">PAYMENT PENDING</p>
+            <h2 id="membership-pending-title">{initialData.pendingCheckout.planName}</h2>
+            <p>Your membership activates only after the payment provider confirms settlement.</p>
+            {initialData.pendingCheckout.authorizationUrl ? (
+              <a className="member-portal-link" href={initialData.pendingCheckout.authorizationUrl}>
+                Continue secure checkout <span aria-hidden="true">→</span>
+              </a>
+            ) : (
+              <p>Payment setup is still being confirmed. Contact the gym if this remains unchanged.</p>
+            )}
+          </div>
         </section>
       ) : pendingSubscription ? (
-        <section className="people-card membership-current" aria-labelledby="membership-pending-title">
-          <p className="dashboard-empty__index">PAYMENT PENDING</p>
-          <h2 id="membership-pending-title">{pendingSubscription.planName}</h2>
-          <p>Payment confirmation is pending. No membership access has been activated yet.</p>
+        <section className="member-portal-notice" aria-labelledby="membership-pending-title">
+          <span aria-hidden="true">i</span>
+          <div>
+            <p className="member-kicker">PAYMENT PENDING</p>
+            <h2 id="membership-pending-title">{pendingSubscription.planName}</h2>
+            <p>Payment confirmation is pending. No membership access has been activated yet.</p>
+          </div>
         </section>
       ) : null}
 
-      <section className="people-card membership-current" aria-labelledby="membership-current-title">
-        <p className="dashboard-empty__index">CURRENT MEMBERSHIP</p>
-        <h2 id="membership-current-title">
-          {current ? current.planName : "No current membership"}
-        </h2>
+      <section className="member-membership-hero" aria-labelledby="membership-current-title">
+        <div className="member-membership-hero__top">
+          <div>
+            <p className="member-kicker">CURRENT MEMBERSHIP</p>
+            <h2 id="membership-current-title">{current ? current.planName : "No current membership"}</h2>
+          </div>
+          <span className={`member-status-pill${current ? " is-active" : ""}`}>
+            {current ? (current.status === "cancelled" ? "Access active" : "Active") : "Not active"}
+          </span>
+        </div>
         {current ? (
           <>
-            <p>
+            <p className="member-membership-hero__copy">
               {current.status === "cancelled"
                 ? "Renewal is cancelled; paid access remains available until the expiry date."
                 : "Your membership is active for its recorded period."}
             </p>
-            <dl className="people-facts">
-              <div><dt>Membership status</dt><dd>{current.status}</dd></div>
+            <dl className="member-membership-facts">
               <div><dt>Starts</dt><dd>{formatDate(current.startsAt)}</dd></div>
               <div><dt>Expires</dt><dd>{formatDate(current.expiresAt)}</dd></div>
               <div><dt>Payment status</dt><dd>Verified</dd></div>
@@ -165,7 +183,7 @@ export function MemberMembershipPanel({ initialData }: Props) {
             </dl>
             {current.status === "active" ? (
               <button
-                className="settings-secondary"
+                className="member-portal-button member-portal-button--secondary"
                 type="button"
                 disabled={Boolean(busySubscriptionId)}
                 onClick={() => void cancel(current)}
@@ -175,34 +193,43 @@ export function MemberMembershipPanel({ initialData }: Props) {
             ) : null}
           </>
         ) : (
-          <p>Once a published plan is purchased and verified, its membership details will appear here.</p>
+          <p className="member-membership-hero__copy">
+            Once a published plan is purchased and verified, its membership details will appear here.
+          </p>
         )}
       </section>
 
-      <section className="people-card" aria-labelledby="membership-plans-title">
-        <div className="admin-overview__heading">
+      <section className="member-portal-panel" aria-labelledby="membership-plans-title">
+        <div className="member-portal-panel__heading">
           <div>
-            <p className="dashboard-empty__index">AVAILABLE PLANS</p>
+            <p className="member-kicker">AVAILABLE PLANS</p>
             <h2 id="membership-plans-title">Membership plans</h2>
+            <p>Choose the plan that fits your training goals. Payment is completed securely with Paystack.</p>
           </div>
         </div>
         {initialData.plans.length ? (
-          <div className="membership-plan-list">
+          <div className="member-plan-grid">
             {initialData.plans.map((plan) => (
-              <article className="membership-plan-card" key={plan.id}>
-                <div className="membership-plan-card__heading">
+              <article className="member-plan-card" key={plan.id}>
+                <div className="member-plan-card__heading">
                   <h3>{plan.name}</h3>
                   <strong>{formatNaira(plan.priceNaira)}</strong>
                 </div>
+                <p className="member-plan-card__duration">
+                  {plan.duration} {plan.durationUnit}{plan.duration === 1 ? "" : "s"}
+                </p>
                 {plan.description ? <p>{plan.description}</p> : null}
-                <p className="membership-plan-meta">{plan.duration} {plan.durationUnit}{plan.duration === 1 ? "" : "s"}</p>
                 {plan.benefits.length ? (
-                  <ul className="membership-benefits">
-                    {plan.benefits.map((benefit, index) => <li key={`${plan.id}-${index}`}>{benefit}</li>)}
+                  <ul className="member-plan-benefits">
+                    {plan.benefits.map((benefit, index) => (
+                      <li key={`${plan.id}-${index}`}>{benefit}</li>
+                    ))}
                   </ul>
-                ) : <p>No benefits have been specified for this plan.</p>}
+                ) : (
+                  <p className="member-plan-card__muted">No benefits have been specified for this plan.</p>
+                )}
                 <button
-                  className="settings-save"
+                  className="member-portal-button member-portal-button--primary"
                   type="button"
                   disabled={Boolean(busyPlanId) || Boolean(pendingSubscription)}
                   onClick={() => void purchase(plan.id)}
@@ -213,63 +240,81 @@ export function MemberMembershipPanel({ initialData }: Props) {
             ))}
           </div>
         ) : (
-          <div className="people-empty">
+          <div className="member-portal-empty">
             <h3>No plans are currently available.</h3>
             <p>The gym has not published any membership plans yet.</p>
           </div>
         )}
       </section>
 
-      <section className="people-card" aria-labelledby="subscription-history-title">
-        <p className="dashboard-empty__index">MEMBERSHIP RECORDS</p>
-        <h2 id="subscription-history-title">Subscription history</h2>
+      <section className="member-portal-panel" aria-labelledby="subscription-history-title">
+        <div className="member-portal-panel__heading">
+          <div>
+            <p className="member-kicker">MEMBERSHIP RECORDS</p>
+            <h2 id="subscription-history-title">Subscription history</h2>
+          </div>
+        </div>
         {initialData.subscriptions.length ? (
-          <div className="people-table-wrap">
-            <table className="people-table">
+          <div className="member-portal-table-wrap">
+            <table className="member-portal-table">
               <thead>
                 <tr><th scope="col">Plan</th><th scope="col">Status</th><th scope="col">Period</th><th scope="col">Amount</th><th scope="col">Payment reference</th></tr>
               </thead>
               <tbody>
                 {initialData.subscriptions.map((subscription) => (
                   <tr key={subscription.id}>
-                    <td>{subscription.planName}</td>
-                    <td><span className={`people-status people-status--${subscription.status}`}>{subscription.status}</span></td>
-                    <td>{formatDate(subscription.startsAt)} – {formatDate(subscription.expiresAt)}</td>
-                    <td>{formatNaira(subscription.amountNaira)}</td>
-                    <td>{subscription.paymentReference}</td>
+                    <td data-label="Plan"><strong>{subscription.planName}</strong></td>
+                    <td data-label="Status">
+                      <span className={`member-record-status is-${subscription.status}`}>{statusLabel(subscription.status)}</span>
+                    </td>
+                    <td data-label="Period">{formatDate(subscription.startsAt)} – {formatDate(subscription.expiresAt)}</td>
+                    <td data-label="Amount">{formatNaira(subscription.amountNaira)}</td>
+                    <td data-label="Payment reference"><span className="member-reference">{subscription.paymentReference}</span></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         ) : (
-          <div className="people-empty"><h3>No subscription history.</h3><p>Verified memberships will appear here.</p></div>
+          <div className="member-portal-empty">
+            <h3>No subscription history.</h3>
+            <p>Verified memberships will appear here.</p>
+          </div>
         )}
       </section>
 
-      <section className="people-card" aria-labelledby="payment-history-title">
-        <p className="dashboard-empty__index">PAYMENT RECORDS</p>
-        <h2 id="payment-history-title">Payment history</h2>
+      <section className="member-portal-panel" aria-labelledby="payment-history-title">
+        <div className="member-portal-panel__heading">
+          <div>
+            <p className="member-kicker">PAYMENT RECORDS</p>
+            <h2 id="payment-history-title">Payment history</h2>
+          </div>
+        </div>
         {initialData.payments.length ? (
-          <div className="people-table-wrap">
-            <table className="people-table">
+          <div className="member-portal-table-wrap">
+            <table className="member-portal-table">
               <thead>
                 <tr><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Amount</th><th scope="col">Reference</th></tr>
               </thead>
               <tbody>
                 {initialData.payments.map((payment) => (
                   <tr key={payment.reference}>
-                    <td>{formatDate(payment.paidAt ?? payment.createdAt)}</td>
-                    <td><span className={`people-status people-status--${payment.status}`}>{payment.status}</span></td>
-                    <td>{formatNaira(payment.amountNaira)}</td>
-                    <td>{payment.reference}</td>
+                    <td data-label="Date">{formatDate(payment.paidAt ?? payment.createdAt)}</td>
+                    <td data-label="Status">
+                      <span className={`member-record-status is-${payment.status}`}>{statusLabel(payment.status)}</span>
+                    </td>
+                    <td data-label="Amount">{formatNaira(payment.amountNaira)}</td>
+                    <td data-label="Reference"><span className="member-reference">{payment.reference}</span></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         ) : (
-          <div className="people-empty"><h3>No payment records.</h3><p>Payments appear only after a real checkout has been initialized.</p></div>
+          <div className="member-portal-empty">
+            <h3>No payment records.</h3>
+            <p>Payments appear only after a real checkout has been initialized.</p>
+          </div>
         )}
       </section>
     </div>

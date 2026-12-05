@@ -18,6 +18,35 @@ function TrainerProfileEditor({ trainer }: { trainer: TrainerDirectoryEntry }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
+  const [photoPath, setPhotoPath] = useState(initial?.profilePhotoPath ?? "");
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+
+  async function uploadPhoto(file: File | undefined) {
+    if (!file) return;
+    setPhotoUploading(true);
+    setPhotoError("");
+    try {
+      const body = new FormData();
+      body.set("file", file);
+      body.set("purpose", "trainer-profile");
+      body.set("entityId", trainer.userId);
+      body.set("field", "profilePhotoPath");
+      const response = await fetch("/api/storage/images", { method: "POST", body });
+      const result = (await response.json().catch(() => null)) as
+        | { ok?: boolean; message?: string; asset?: { src?: string } }
+        | null;
+      if (!response.ok || !result?.ok || !result.asset?.src) {
+        throw new Error(result?.message || "The trainer photo could not be uploaded.");
+      }
+      setPhotoPath(result.asset.src);
+      setMessage("Photo uploaded. Save the profile to apply it.");
+    } catch (error) {
+      setPhotoError(error instanceof Error ? error.message : "The trainer photo could not be uploaded.");
+    } finally {
+      setPhotoUploading(false);
+    }
+  }
 
   function updateSlot(index: number, patch: Partial<AvailabilitySlot>) {
     setAvailability((current) =>
@@ -99,11 +128,36 @@ function TrainerProfileEditor({ trainer }: { trainer: TrainerDirectoryEntry }) {
         <span>Specialties <small>Separate entries with commas</small></span>
         <input className="auth-input" name="specialties" defaultValue={initial?.specialties.join(", ") ?? ""} maxLength={800} />
       </label>
-      <label className="people-field">
-        <span>Profile image path <small>Optional</small></span>
-        <input className="auth-input" name="profilePhotoPath" defaultValue={initial?.profilePhotoPath ?? ""} maxLength={300} placeholder="/images/..." />
-        <small>Only use a local image path that has been explicitly provided and approved.</small>
-      </label>
+      <div className="people-field">
+        <span>Profile photo <small>Public</small></span>
+        {photoPath ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={photoPath}
+            alt="Trainer profile photo preview"
+            width={96}
+            height={96}
+            style={{ width: 96, height: 96, objectFit: "cover", borderRadius: 8 }}
+          />
+        ) : null}
+        <input type="hidden" name="profilePhotoPath" value={photoPath} readOnly />
+        <label className="cms-link-button">
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            hidden
+            disabled={photoUploading}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              void uploadPhoto(file);
+            }}
+          />
+          {photoUploading ? "Uploading…" : photoPath ? "Replace photo" : "Upload photo"}
+        </label>
+        <small>Trainer photos are public marketing imagery.</small>
+        {photoError ? <small role="alert">{photoError}</small> : null}
+      </div>
       <fieldset className="people-subfieldset">
         <legend>Availability</legend>
         <p className="people-hint">Add the weekly time slots when this trainer is available.</p>
@@ -161,10 +215,12 @@ function TrainerAssignmentEditor({ trainer }: { trainer: TrainerDirectoryEntry }
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState(false);
 
   async function load(searchTerm = search) {
     setBusy(true);
     setMessage("");
+    setFailed(false);
     try {
       const response = await fetch(
         `/api/admin/trainers/${encodeURIComponent(trainer.userId)}/assignments?q=${encodeURIComponent(searchTerm)}`,
@@ -177,6 +233,7 @@ function TrainerAssignmentEditor({ trainer }: { trainer: TrainerDirectoryEntry }
       setCandidates(result.candidates as Candidate[]);
       setSelectedMember("");
     } catch (error) {
+      setFailed(true);
       setMessage(error instanceof Error ? error.message : "Trainer assignments could not be loaded.");
     } finally {
       setBusy(false);
@@ -187,6 +244,7 @@ function TrainerAssignmentEditor({ trainer }: { trainer: TrainerDirectoryEntry }
     if (!selectedMember) return;
     setBusy(true);
     setMessage("");
+    setFailed(false);
     try {
       const response = await fetch(`/api/admin/trainers/${encodeURIComponent(trainer.userId)}/assignments`, {
         method: "POST",
@@ -197,6 +255,7 @@ function TrainerAssignmentEditor({ trainer }: { trainer: TrainerDirectoryEntry }
       await load();
       setMessage("Member assigned.");
     } catch (error) {
+      setFailed(true);
       setMessage(error instanceof Error ? error.message : "Member assignment failed.");
     } finally {
       setBusy(false);
@@ -206,6 +265,7 @@ function TrainerAssignmentEditor({ trainer }: { trainer: TrainerDirectoryEntry }
   async function removeAssignment(memberUserId: string) {
     setBusy(true);
     setMessage("");
+    setFailed(false);
     try {
       const response = await fetch(
         `/api/admin/trainers/${encodeURIComponent(trainer.userId)}/assignments/${encodeURIComponent(memberUserId)}`,
@@ -215,6 +275,7 @@ function TrainerAssignmentEditor({ trainer }: { trainer: TrainerDirectoryEntry }
       await load();
       setMessage("Member removed from this trainer.");
     } catch (error) {
+      setFailed(true);
       setMessage(error instanceof Error ? error.message : "Assignment removal failed.");
     } finally {
       setBusy(false);
@@ -252,17 +313,28 @@ function TrainerAssignmentEditor({ trainer }: { trainer: TrainerDirectoryEntry }
             Assign member
           </button>
         </div>
+        {!busy && !failed && candidates.length === 0 ? (
+          <p className="people-hint">No unassigned members match that search.</p>
+        ) : null}
         <ul className="people-assignment-list">
-          {assignments.map((entry) => (
-            <li key={entry.userId}>
-              <span><strong>{entry.fullName}</strong>{entry.memberNumber ? ` · ${entry.memberNumber}` : ""}</span>
-              <button className="settings-remove" type="button" disabled={busy} onClick={() => removeAssignment(entry.userId)}>
-                Remove
-              </button>
-            </li>
-          ))}
+          {assignments.length === 0 ? (
+            busy ? null : <li className="people-hint">No members are assigned to this trainer yet.</li>
+          ) : (
+            assignments.map((entry) => (
+              <li key={entry.userId}>
+                <span><strong>{entry.fullName}</strong>{entry.memberNumber ? ` · ${entry.memberNumber}` : ""}</span>
+                <button className="settings-remove" type="button" disabled={busy} onClick={() => removeAssignment(entry.userId)}>
+                  Remove
+                </button>
+              </li>
+            ))
+          )}
         </ul>
-        {message ? <p className="people-hint" role="status">{message}</p> : null}
+        {message ? (
+          <p className={failed ? "people-hint settings-feedback--error" : "people-hint"} role={failed ? "alert" : "status"}>
+            {message}
+          </p>
+        ) : null}
         {busy ? <p className="people-hint" role="status">Updating assignments…</p> : null}
       </div>
     </details>

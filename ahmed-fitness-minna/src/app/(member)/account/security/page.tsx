@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MemberWorkspaceShell } from "@/components/member/MemberWorkspaceShell";
-import { getContent } from "@/server/content";
+import { MemberPageHeading } from "@/components/workspace/PageHeading";
 import { requirePageRole } from "@/server/authz";
 import { getMemberProfileForActor } from "@/server/member-management";
 import { isAuthEmailConfigured } from "@/lib/auth-email";
@@ -10,21 +9,16 @@ export const dynamic = "force-dynamic";
 
 export default async function MemberSecurityPage() {
   const actor = await requirePageRole("Member");
-  const [content, member] = await Promise.all([
-    getContent(),
-    getMemberProfileForActor(actor, actor.userId),
-  ]);
+  const member = await getMemberProfileForActor(actor, actor.userId);
   if (!member) notFound();
   const emailDeliveryConfigured = isAuthEmailConfigured();
 
   return (
-    <MemberWorkspaceShell
-      brand={content.brand}
-      actor={actor}
-      memberNumber={member.memberNumber ?? "Pending"}
-      title="Account security"
-      description="Manage your sign-in details and understand the security features protecting your account."
-    >
+    <>
+      <MemberPageHeading
+        title="Account security"
+        description="Manage your sign-in details and understand the security features protecting your account."
+      />
       <div className="member-detail-page member-security-page">
         <section className="member-detail-intro">
           <div>
@@ -65,7 +59,7 @@ export default async function MemberSecurityPage() {
           </p>
         </section>
       </div>
-    </MemberWorkspaceShell>
+    </>
   );
 }
 

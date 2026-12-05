@@ -1,6 +1,7 @@
 import { loadEnvConfig } from "@next/env";
 import { createHmac, randomUUID } from "node:crypto";
 import { isEmailVerificationEnabled } from "../src/lib/auth-config";
+import { getPasswordValidationError } from "../src/lib/password-policy";
 
 loadEnvConfig(process.cwd());
 
@@ -10,9 +11,13 @@ async function main() {
   const name = process.env.OWNER_BOOTSTRAP_NAME?.trim();
   const email = process.env.OWNER_BOOTSTRAP_EMAIL?.trim().toLowerCase();
   const password = process.env.OWNER_BOOTSTRAP_PASSWORD;
-  if (!name || !email || !password || password.length < 12) {
+  const passwordProblem = password
+    ? getPasswordValidationError(password)
+    : "OWNER_BOOTSTRAP_PASSWORD is required.";
+  if (!name || !email || !password || passwordProblem) {
     throw new Error(
-      "Set OWNER_BOOTSTRAP_NAME, OWNER_BOOTSTRAP_EMAIL and a 12+ character OWNER_BOOTSTRAP_PASSWORD.",
+      passwordProblem ??
+        "Set OWNER_BOOTSTRAP_NAME and OWNER_BOOTSTRAP_EMAIL plus a password that meets the account policy.",
     );
   }
 

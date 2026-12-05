@@ -1,7 +1,14 @@
 import "server-only";
 import { ObjectId, type Collection, type Db } from "mongodb";
 import { hasPermission, type AuthActor } from "@/lib/authorization";
+import { getAuthBaseURL } from "@/lib/auth-url";
+import { sendAuthEmail } from "@/lib/auth-email";
 import {
+  NEWSLETTER_CONFIRM_TOKEN_PATTERN,
+  NEWSLETTER_CONFIRM_TOKEN_TTL_MS,
+  createNewsletterConfirmationToken,
+  hashNewsletterConfirmationToken,
+  newsletterConfirmationPath,
   newsletterSignupSchema,
   newsletterUnsubscribePath,
   verifyNewsletterUnsubscribeToken,
@@ -14,11 +21,14 @@ export type NewsletterSubscriberRecord = {
   _id: import("mongodb").ObjectId;
   gymId: string;
   email: string;
-  status: "active" | "unsubscribed";
+  status: "pending" | "active" | "unsubscribed";
   consentAt: Date;
   source: string;
   createdAt: Date;
   updatedAt: Date;
+  confirmationTokenHash?: string;
+  confirmationExpiresAt?: Date;
+  confirmedAt?: Date;
   unsubscribedAt?: Date;
 };
 
@@ -32,9 +42,10 @@ export type NewsletterSubscriberView = {
   unsubscribeUrl: string | null;
 };
 
-export type NewsletterSignupResult =
-  | { status: "subscribed" | "resubscribed" | "duplicate" }
-  | { status: "unsubscribed" };
+// The public API always returns the same "check your inbox" result. Keeping a
+// single status here makes it impossible to accidentally leak whether an email
+// was new, pending, or already active.
+export type NewsletterSignupResult = { status: "pending" };
 
 function collection(db: Db): Collection<NewsletterSubscriberRecord> {
   return db.collection<NewsletterSubscriberRecord>("newsletterSubscribers");
@@ -57,6 +68,31 @@ function requireInboxAccess(actor: AuthActor): void {
   }
 }
 
+async function sendConfirmationEmail(email: string, token: string): Promise<void> {
+  const url = new URL(newsletterConfirmationPath(token), getAuthBaseURL()).toString();
+  try {
+    await sendAuthEmail({
+      to: email,
+      subject: "Confirm your newsletter subscription",
+      text: [
+        "Confirm your newsletter subscription using this link:",
+        "",
+        url,
+        "",
+        "The link expires in 48 hours and can only be used once.",
+        "If you did not request this, you can ignore this email.",
+      ].join("\n"),
+    });
+  } catch (error) {
+    // The subscription stays pending so the visitor can request another link.
+    // Never surface mailer details to the public response.
+    console.error(
+      "Newsletter confirmation email failed:",
+      error instanceof Error ? error.name : "UnknownError",
+    );
+  }
+}
+
 export async function subscribeToNewsletter(
   input: unknown,
   source = "website",
@@ -65,6 +101,9 @@ export async function subscribeToNewsletter(
   const email = parsed.email.toLowerCase();
   const subscribers = await newsletterCollection();
   const now = new Date();
+  const token = createNewsletterConfirmationToken();
+  const confirmationTokenHash = hashNewsletterConfirmationToken(token);
+  const confirmationExpiresAt = new Date(now.getTime() + NEWSLETTER_CONFIRM_TOKEN_TTL_MS);
   const existing = await subscribers.findOne({ gymId: GYM_ID, email });
 
   if (!existing) {
@@ -73,34 +112,78 @@ export async function subscribeToNewsletter(
         _id: new ObjectId(),
         gymId: GYM_ID,
         email,
-        status: "active",
+        status: "pending",
         consentAt: now,
         source: parsed.source || source,
+        confirmationTokenHash,
+        confirmationExpiresAt,
         createdAt: now,
         updatedAt: now,
       });
-      return { status: "subscribed" };
+      await sendConfirmationEmail(email, token);
+      return { status: "pending" };
     } catch (error) {
       if (!isDuplicateKey(error)) throw error;
-      return { status: "duplicate" };
+      // A concurrent request created the record and sent a confirmation.
+      return { status: "pending" };
     }
   }
 
-  if (existing.status === "active") return { status: "duplicate" };
+  // Already confirmed: answer exactly as for a new address and do not send
+  // another message. This is what prevents subscription enumeration.
+  if (existing.status === "active") return { status: "pending" };
 
   await subscribers.updateOne(
     { _id: existing._id },
     {
       $set: {
-        status: "active",
+        status: "pending",
         consentAt: now,
         source: parsed.source || source,
+        confirmationTokenHash,
+        confirmationExpiresAt,
         updatedAt: now,
       },
-      $unset: { unsubscribedAt: "" },
+      $unset: { unsubscribedAt: "", confirmedAt: "" },
     },
   );
-  return { status: "resubscribed" };
+  await sendConfirmationEmail(email, token);
+  return { status: "pending" };
+}
+
+/**
+ * Confirms a pending subscription. The token is matched by its stored HMAC and
+ * must be unexpired; the update clears the token so the link is single-use.
+ */
+export async function confirmNewsletterSubscription(token: string): Promise<boolean> {
+  if (!NEWSLETTER_CONFIRM_TOKEN_PATTERN.test(token)) return false;
+
+  const subscribers = await newsletterCollection();
+  const now = new Date();
+  const confirmed = await subscribers.findOneAndUpdate(
+    {
+      gymId: GYM_ID,
+      status: "pending",
+      confirmationTokenHash: hashNewsletterConfirmationToken(token),
+      confirmationExpiresAt: { $gt: now },
+    },
+    {
+      $set: {
+        status: "active",
+        confirmedAt: now,
+        consentAt: now,
+        updatedAt: now,
+      },
+      $unset: {
+        confirmationTokenHash: "",
+        confirmationExpiresAt: "",
+        unsubscribedAt: "",
+      },
+    },
+    { returnDocument: "after" },
+  );
+
+  return confirmed !== null;
 }
 
 export async function unsubscribeFromNewsletter(

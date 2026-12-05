@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Reveal } from "@/components/motion/Reveal";
 import type { Testimonial } from "@/config/schema";
 
 export function Testimonials({
@@ -12,7 +13,12 @@ export function Testimonials({
     <>
       <ul className="testimonial-grid">
         {testimonials.map((testimonial, index) => (
-          <li key={`${testimonial.name}-${index}`} className="testimonial-card">
+          <Reveal
+            as="li"
+            key={`${testimonial.name}-${index}`}
+            className="testimonial-card"
+            delay={Math.min(index * 60, 240)}
+          >
             <figure className="testimonial-card__figure">
               <blockquote>
                 <p>“{testimonial.quote}”</p>
@@ -33,8 +39,8 @@ export function Testimonials({
                 ) : null}
               </figcaption>
             </figure>
-          </li>
-        ))}
+        </Reveal>
+      ))}
       </ul>
     </>
   );

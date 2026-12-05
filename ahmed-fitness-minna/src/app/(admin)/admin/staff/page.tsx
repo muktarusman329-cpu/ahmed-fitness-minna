@@ -1,18 +1,14 @@
 import { redirect } from "next/navigation";
-import { DashboardShell } from "@/components/auth/DashboardShell";
 import { StaffManagementPanel } from "@/components/admin/StaffManagementPanel";
+import { AdminPageHeading } from "@/components/workspace/PageHeading";
 import { hasPermission } from "@/lib/authorization";
-import { getContent } from "@/server/content";
 import { requirePageRole } from "@/server/authz";
 import { getAssignablePermissions, getStaffDirectory } from "@/server/staff-management";
 
 export default async function AdminStaffPage() {
   const actor = await requirePageRole(["Owner", "Administrator"]);
   if (!hasPermission(actor, "staff:read")) redirect("/admin");
-  const [content, staff] = await Promise.all([
-    getContent(),
-    getStaffDirectory(actor),
-  ]);
+  const staff = await getStaffDirectory(actor);
   const permissionOptions = {
     Administrator: getAssignablePermissions(actor, "Administrator"),
     Trainer: getAssignablePermissions(actor, "Trainer"),
@@ -20,12 +16,12 @@ export default async function AdminStaffPage() {
   };
 
   return (
-    <DashboardShell
-      brand={content.brand}
-      actor={actor}
-      title="Staff management"
-      description="Review staff access and assign only permissions you are authorized to grant."
-    >
+    <>
+      <AdminPageHeading
+        role={actor.role}
+        title="Staff management"
+        description="Review staff access and assign only permissions you are authorized to grant."
+      />
       <StaffManagementPanel
         staff={staff}
         permissionOptions={permissionOptions}
@@ -41,6 +37,6 @@ export default async function AdminStaffPage() {
           business settings.
         </p>
       </section>
-    </DashboardShell>
+    </>
   );
 }

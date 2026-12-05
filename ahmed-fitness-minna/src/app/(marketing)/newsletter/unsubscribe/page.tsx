@@ -5,13 +5,16 @@ import { Section } from "@/components/ui/Section";
 import { verifyNewsletterUnsubscribeToken } from "@/lib/newsletter";
 import { pageMetadata } from "@/lib/metadata";
 
-export function generateMetadata() {
-  return pageMetadata({
-    title: "Newsletter unsubscribe",
-    description: "Manage your gym newsletter subscription.",
-    path: "/newsletter/unsubscribe",
-    noIndex: true,
-  });
+export async function generateMetadata() {
+  return {
+    ...(await pageMetadata({
+      title: "Newsletter unsubscribe",
+      description: "Manage your gym newsletter subscription.",
+      path: "/newsletter/unsubscribe",
+      noIndex: true,
+    })),
+    referrer: "no-referrer" as const,
+  };
 }
 
 type SearchParams = {

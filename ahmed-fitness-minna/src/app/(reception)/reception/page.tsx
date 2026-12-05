@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
-import { DashboardShell } from "@/components/auth/DashboardShell";
 import { AttendanceWorkspacePanel } from "@/components/attendance/AttendanceWorkspacePanel";
-import { getContent } from "@/server/content";
+import { RolePageHeading } from "@/components/workspace/PageHeading";
 import { requirePagePermission } from "@/server/authz";
 import { getAttendanceDirectory } from "@/server/attendance-service";
 
@@ -12,19 +11,17 @@ export default async function ReceptionPage() {
   if (!["Owner", "Administrator", "Reception"].includes(actor.role)) {
     redirect("/dashboard");
   }
-  const [content, attendance] = await Promise.all([
-    getContent(),
-    getAttendanceDirectory(actor, { page: 1, pageSize: 25 }),
-  ]);
+  const attendance = await getAttendanceDirectory(actor, { page: 1, pageSize: 25 });
 
   return (
-    <DashboardShell
-      brand={content.brand}
-      actor={actor}
-      title="Entrance workspace"
-      description="Verify member access and review recorded gym check-ins."
-    >
+    <>
+      <RolePageHeading
+        kicker="ENTRANCE WORKSPACE"
+        className="reception-shell__heading"
+        title="Entrance desk"
+        description="Verify membership access and review today’s recorded check-ins."
+      />
       <AttendanceWorkspacePanel initialData={attendance} canCheckIn />
-    </DashboardShell>
+    </>
   );
 }

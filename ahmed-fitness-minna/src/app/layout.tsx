@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties, ReactNode } from "react";
 import "@fontsource-variable/inter";
+import "@fontsource-variable/inter-tight";
 import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource/geist/500.css";
 import "@fontsource/geist/700.css";
 import "./globals.css";
 import "./marketing-extras.css";
-import { Analytics } from "@/components/Analytics";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { getContent } from "@/server/content";
 
@@ -45,7 +45,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="en-NG" style={content.theme.cssVariables as CSSProperties}>
       <body>
         <ToastProvider>{children}</ToastProvider>
-        <Analytics />
       </body>
     </html>
   );

@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MemberInviteForm } from "@/components/admin/MemberInviteForm";
-import { DashboardShell } from "@/components/auth/DashboardShell";
+import { AdminPageHeading } from "@/components/workspace/PageHeading";
 import { memberDirectoryQuerySchema } from "@/config/people-schema";
 import { hasPermission } from "@/lib/authorization";
-import { getContent } from "@/server/content";
 import { getMemberDirectory } from "@/server/member-management";
 import { requirePageRole } from "@/server/authz";
 
@@ -37,10 +36,7 @@ export default async function AdminMembersPage({
     status: first(params.status),
     page: first(params.page),
   });
-  const [content, result] = await Promise.all([
-    getContent(),
-    getMemberDirectory(actor, query),
-  ]);
+  const result = await getMemberDirectory(actor, query);
   const totalPages = Math.max(1, Math.ceil(result.total / result.pageSize));
   if (result.total > 0 && query.page > totalPages) {
     redirect(
@@ -49,12 +45,12 @@ export default async function AdminMembersPage({
   }
 
   return (
-    <DashboardShell
-      brand={content.brand}
-      actor={actor}
-      title="Member management"
-      description="Search verified member accounts and maintain their business profiles."
-    >
+    <>
+      <AdminPageHeading
+        role={actor.role}
+        title="Member management"
+        description="Search verified member accounts and maintain their business profiles."
+      />
       <section className="people-card">
         <div className="admin-overview__heading">
           <div>
@@ -165,6 +161,6 @@ export default async function AdminMembersPage({
           <MemberInviteForm />
         </section>
       ) : null}
-    </DashboardShell>
+    </>
   );
 }

@@ -1,9 +1,8 @@
 import { redirect } from "next/navigation";
-import { DashboardShell } from "@/components/auth/DashboardShell";
 import { AdminSubscriptionsTable } from "@/components/membership/AdminSubscriptionsTable";
+import { AdminPageHeading } from "@/components/workspace/PageHeading";
 import { subscriptionQuerySchema } from "@/config/membership-schema";
 import { hasPermission } from "@/lib/authorization";
-import { getContent } from "@/server/content";
 import { requirePageRole } from "@/server/authz";
 import { getAdminSubscriptions } from "@/server/membership-service";
 
@@ -31,17 +30,14 @@ export default async function AdminSubscriptionsPage({
     page: first(params.page),
   });
   if (!query.success) redirect("/admin/subscriptions");
-  const [content, result] = await Promise.all([
-    getContent(),
-    getAdminSubscriptions(actor, query.data),
-  ]);
+  const result = await getAdminSubscriptions(actor, query.data);
   return (
-    <DashboardShell
-      brand={content.brand}
-      actor={actor}
-      title="Subscriptions"
-      description="Review genuine member subscription periods and apply authorized status changes."
-    >
+    <>
+      <AdminPageHeading
+        role={actor.role}
+        title="Subscriptions"
+        description="Review genuine member subscription periods and apply authorized status changes."
+      />
       <form className="people-search membership-filter" action="/admin/subscriptions" method="get">
         <label className="people-field">
           <span>Search members or payment references</span>
@@ -70,6 +66,6 @@ export default async function AdminSubscriptionsPage({
           {query.data.page * result.pageSize < result.total ? <a href={`/admin/subscriptions?q=${encodeURIComponent(query.data.q)}&status=${query.data.status}&page=${query.data.page + 1}`}>Next</a> : <span aria-disabled="true">Next</span>}
         </nav>
       ) : null}
-    </DashboardShell>
+    </>
   );
 }

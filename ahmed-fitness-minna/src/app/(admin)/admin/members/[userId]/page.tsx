@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { MemberStatusControl } from "@/components/admin/MemberStatusControl";
-import { DashboardShell } from "@/components/auth/DashboardShell";
 import { MemberProfileForm } from "@/components/people/MemberProfileForm";
+import { AdminPageHeading } from "@/components/workspace/PageHeading";
 import { hasPermission } from "@/lib/authorization";
-import { getContent } from "@/server/content";
 import { requirePageRole } from "@/server/authz";
 import { getMemberProfileForActor } from "@/server/member-management";
 import { getMemberPaymentHistoryForAdmin } from "@/server/membership-service";
 import { getMemberAttendanceHistoryForStaff } from "@/server/attendance-service";
+import { settleData } from "@/server/resilience";
 
 type RouteContext = { params: Promise<{ userId: string }> };
 
@@ -44,26 +44,32 @@ export default async function AdminMemberProfilePage({ params }: RouteContext) {
   const { userId } = await params;
   const canReadPayments = hasPermission(actor, "payments:read");
   const canVerifyAttendance = hasPermission(actor, "attendance:verify");
-  const [content, member, payments, attendance] = await Promise.all([
-    getContent(),
+  const [member, paymentsResult, attendanceResult] = await Promise.all([
     getMemberProfileForActor(actor, userId),
-    canReadPayments ? getMemberPaymentHistoryForAdmin(actor, userId) : Promise.resolve(null),
+    canReadPayments
+      ? settleData(getMemberPaymentHistoryForAdmin(actor, userId), "member payments")
+      : Promise.resolve(null),
     canVerifyAttendance
-      ? getMemberAttendanceHistoryForStaff(actor, userId)
+      ? settleData(getMemberAttendanceHistoryForStaff(actor, userId), "member attendance")
       : Promise.resolve(null),
   ]);
   if (!member) notFound();
+
+  const payments = paymentsResult?.ok ? paymentsResult.value : null;
+  const paymentsFailed = paymentsResult !== null && !paymentsResult.ok;
+  const attendance = attendanceResult?.ok ? attendanceResult.value : null;
+  const attendanceFailed = attendanceResult !== null && !attendanceResult.ok;
 
   const showPrivateFields =
     actor.role === "Owner" || hasPermission(actor, "members:private:read");
 
   return (
-    <DashboardShell
-      brand={content.brand}
-      actor={actor}
-      title={member.fullName}
-      description="Member account and profile information."
-    >
+    <>
+      <AdminPageHeading
+        role={actor.role}
+        title={member.fullName}
+        description="Member account and profile information."
+      />
       <p className="people-back-link"><Link href="/admin/members">Back to members</Link></p>
       <div className="people-overview">
         <section className="people-card">
@@ -139,7 +145,9 @@ export default async function AdminMemberProfilePage({ params }: RouteContext) {
         <article className="people-card" aria-labelledby="member-payments-title">
           <p className="dashboard-empty__index">PAYMENTS</p>
           <h2 id="member-payments-title">Payment history</h2>
-          {!canReadPayments || !payments ? (
+          {paymentsFailed ? (
+            <p role="status">Payment records could not be loaded right now. Refresh the page to try again.</p>
+          ) : payments === null ? (
             <p>Payment records require payment read permission.</p>
           ) : payments.length ? (
             <div className="people-table-wrap">
@@ -180,7 +188,9 @@ export default async function AdminMemberProfilePage({ params }: RouteContext) {
         <article className="people-card" aria-labelledby="member-attendance-title">
           <p className="dashboard-empty__index">ATTENDANCE</p>
           <h2 id="member-attendance-title">Verified check-ins</h2>
-          {!canVerifyAttendance || !attendance ? (
+          {attendanceFailed ? (
+            <p role="status">Attendance records could not be loaded right now. Refresh the page to try again.</p>
+          ) : attendance === null ? (
             <>
               <p>Attendance records require attendance verification permission.</p>
               <p><Link href="/admin/attendance">Review recorded attendance</Link></p>
@@ -211,6 +221,6 @@ export default async function AdminMemberProfilePage({ params }: RouteContext) {
           )}
         </article>
       </section>
-    </DashboardShell>
+    </>
   );
 }

@@ -8,6 +8,7 @@ type Props = {
   member: MemberProfileView;
   endpoint: string;
   showPrivateFields: boolean;
+  allowPhotoUpload?: boolean;
   heading?: string;
 };
 
@@ -19,12 +20,42 @@ export function MemberProfileForm({
   member,
   endpoint,
   showPrivateFields,
+  allowPhotoUpload = true,
   heading = "Profile information",
 }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
+  const [photoPath, setPhotoPath] = useState(fieldValue(member.profilePhotoPath));
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+
+  async function uploadPhoto(file: File | undefined) {
+    if (!file) return;
+    setPhotoUploading(true);
+    setPhotoError("");
+    try {
+      const body = new FormData();
+      body.set("file", file);
+      body.set("purpose", "member-profile");
+      body.set("entityId", member.userId);
+      body.set("field", "profilePhotoPath");
+      const response = await fetch("/api/storage/images", { method: "POST", body });
+      const result = (await response.json().catch(() => null)) as
+        | { ok?: boolean; message?: string; asset?: { src?: string } }
+        | null;
+      if (!response.ok || !result?.ok || !result.asset?.src) {
+        throw new Error(result?.message || "The profile photo could not be uploaded.");
+      }
+      setPhotoPath(result.asset.src);
+      setMessage("Photo uploaded. Save the profile to apply it.");
+    } catch (error) {
+      setPhotoError(error instanceof Error ? error.message : "The profile photo could not be uploaded.");
+    } finally {
+      setPhotoUploading(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,7 +71,9 @@ export function MemberProfileForm({
       payload.phone = String(formData.get("phone") ?? "");
       payload.dateOfBirth = String(formData.get("dateOfBirth") ?? "");
       payload.address = String(formData.get("address") ?? "");
-      payload.profilePhotoPath = String(formData.get("profilePhotoPath") ?? "");
+      if (allowPhotoUpload) {
+        payload.profilePhotoPath = String(formData.get("profilePhotoPath") ?? "");
+      }
       payload.emergencyContact = {
         name: String(formData.get("emergencyName") ?? ""),
         relationship: String(formData.get("emergencyRelationship") ?? ""),
@@ -158,17 +191,42 @@ export function MemberProfileForm({
               />
             </label>
           </fieldset>
-          <label className="people-field">
-            <span>Profile image path <small>Optional</small></span>
-            <input
-              className="auth-input"
-              name="profilePhotoPath"
-              defaultValue={fieldValue(member.profilePhotoPath)}
-              placeholder="/images/..."
-              maxLength={300}
-            />
-            <small>Only enter an image path that has been explicitly provided and approved.</small>
-          </label>
+          {allowPhotoUpload ? (
+            <div className="people-field">
+              <span>Profile photo <small>Private</small></span>
+              {photoPath ? (
+                // The private view route authenticates with the session cookie,
+                // which the Next image optimizer cannot forward.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={photoPath}
+                  alt="Member profile photo preview"
+                  width={96}
+                  height={96}
+                  style={{ width: 96, height: 96, objectFit: "cover", borderRadius: 8 }}
+                />
+              ) : null}
+              <input type="hidden" name="profilePhotoPath" value={photoPath} readOnly />
+              <label className="cms-link-button">
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  disabled={photoUploading}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    void uploadPhoto(file);
+                  }}
+                />
+                {photoUploading ? "Uploading…" : photoPath ? "Replace photo" : "Upload photo"}
+              </label>
+              <small>
+                Photos are private: only you and authorised administrators can view them.
+              </small>
+              {photoError ? <small role="alert">{photoError}</small> : null}
+            </div>
+          ) : null}
         </>
       ) : (
         <p className="people-hint">

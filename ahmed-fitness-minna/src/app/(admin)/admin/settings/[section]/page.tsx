@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { GymSettingsForm } from "@/components/admin/GymSettingsForm";
 import { WebsiteSettingsHeader } from "@/components/admin/WebsiteSettingsWorkspace";
 import { WebsiteSettingsNav } from "@/components/admin/WebsiteSettingsNav";
-import { DashboardShell } from "@/components/auth/DashboardShell";
 import { getWebsiteSettingsPage } from "@/config/website-settings-pages";
 import { hasPermission } from "@/lib/authorization";
 import { requirePagePermission } from "@/server/authz";
@@ -23,13 +22,7 @@ export default async function WebsiteSettingsCategoryPage({
   const [content, snapshot] = await Promise.all([getContent(), getGymSettings()]);
 
   return (
-    <DashboardShell
-      brand={content.brand}
-      actor={actor}
-      title="Website settings"
-      description="Manage the published identity and content for your public website."
-      hidePageHeading
-    >
+    <>
       <div className="cms-settings">
         <WebsiteSettingsHeader
           eyebrow="Website configuration"
@@ -51,6 +44,6 @@ export default async function WebsiteSettingsCategoryPage({
           </main>
         </div>
       </div>
-    </DashboardShell>
+    </>
   );
 }
