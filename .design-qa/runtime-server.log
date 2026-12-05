@@ -215,3 +215,94 @@ React expects the `children` prop of <title> tags to be a string, number, bigint
  ○ Compiling /trainers ...
  ✓ Compiled /trainers in 14.7s (3265 modules)
  GET /trainers 200 in 17699ms
+npm notice run ahmed-fitness@1.0.0 npx
+npm notice run next dev -p 3010
+   ▲ Next.js 15.5.29
+   - Local:        http://localhost:3010
+   - Network:      http://192.168.255.1:3010
+   - Environments: .env.local
+
+ ✓ Starting...
+ ○ Compiling /instrumentation ...
+ ✓ Compiled /instrumentation in 2.2s (25 modules)
+ ✓ Ready in 9s
+ ○ Compiling /login ...
+ ✓ Compiled /login in 4.2s (993 modules)
+ GET /login 200 in 6301ms
+ GET /login 200 in 244ms
+ ○ Compiling /register ...
+ ✓ Compiled /register in 3.3s (999 modules)
+ GET /register 200 in 4203ms
+ ○ Compiling / ...
+ ✓ Compiled / in 5.9s (1961 modules)
+ GET / 200 in 9152ms
+ ✓ Compiled in 3.6s (1847 modules)
+Image with src "/content/hero/ahmed-athlete.webp" is using quality "88" which is not configured in images.qualities. This config will be required starting in Next.js 16.
+Read more: https://nextjs.org/docs/messages/next-image-unconfigured-qualities
+ GET / 200 in 2081ms
+ GET / 200 in 1346ms
+ ○ Compiling /demo-assets/[...asset] ...
+ ✓ Compiled /demo-assets/[...asset] in 2.7s (1838 modules)
+Image with src "/content/hero/ahmed-athlete.webp" is using quality "88" which is not configured in images.qualities. This config will be required starting in Next.js 16.
+Read more: https://nextjs.org/docs/messages/next-image-unconfigured-qualities
+ GET /demo-assets/programs/strength.png 200 in 5574ms
+ GET /demo-assets/programs/conditioning.png 200 in 5574ms
+ GET /demo-assets/brand/barbell.png 200 in 5564ms
+ GET /demo-assets/brand/barbell.png 200 in 5622ms
+ GET /demo-assets/brand/about.png 200 in 5651ms
+ GET / 200 in 2927ms
+ GET / 200 in 896ms
+ GET /demo-assets/brand/about.png 200 in 165ms
+ GET /demo-assets/brand/barbell.png 200 in 193ms
+ GET / 200 in 924ms
+ GET /demo-assets/brand/about.png 200 in 95ms
+ ✓ Compiled in 3s (1037 modules)
+ ○ Compiling / ...
+ ✓ Compiled / in 941ms (1462 modules)
+Image with src "/content/hero/ahmed-athlete.webp" is using quality "88" which is not configured in images.qualities. This config will be required starting in Next.js 16.
+Read more: https://nextjs.org/docs/messages/next-image-unconfigured-qualities
+ GET / 200 in 3886ms
+ ○ Compiling /demo-assets/[...asset] ...
+ ✓ Compiled /demo-assets/[...asset] in 1674ms (1467 modules)
+ GET /demo-assets/programs/strength.png 200 in 3031ms
+ GET /demo-assets/programs/conditioning.png 200 in 3125ms
+ GET /demo-assets/brand/barbell.png 200 in 3262ms
+ GET /demo-assets/brand/about.png 200 in 4181ms
+ GET /demo-assets/brand/barbell.png 200 in 2748ms
+Image with src "/content/hero/ahmed-athlete.webp" is using quality "88" which is not configured in images.qualities. This config will be required starting in Next.js 16.
+Read more: https://nextjs.org/docs/messages/next-image-unconfigured-qualities
+ GET / 200 in 4554ms
+ GET / 200 in 1375ms
+ GET / 200 in 1607ms
+ GET /demo-assets/brand/about.png 200 in 1078ms
+ GET /demo-assets/brand/barbell.png 200 in 1317ms
+ GET / 200 in 6475ms
+ GET / 200 in 1893ms
+ GET /demo-assets/brand/about.png 200 in 174ms
+ GET / 200 in 3223ms
+ GET / 200 in 3126ms
+ GET / 200 in 2105ms
+ GET / 200 in 5240ms
+ GET / 200 in 2417ms
+ ✓ Compiled in 5.4s (1847 modules)
+Image with src "/content/hero/ahmed-athlete.webp" is using quality "88" which is not configured in images.qualities. This config will be required starting in Next.js 16.
+Read more: https://nextjs.org/docs/messages/next-image-unconfigured-qualities
+ GET / 200 in 4661ms
+ ○ Compiling /demo-assets/[...asset] ...
+ ✓ Compiled /demo-assets/[...asset] in 1330ms (1467 modules)
+ GET /demo-assets/programs/strength.png 200 in 2117ms
+ GET /demo-assets/programs/conditioning.png 200 in 2132ms
+ GET /demo-assets/brand/barbell.png 200 in 2151ms
+ GET /demo-assets/brand/barbell.png 200 in 2177ms
+ GET /demo-assets/brand/about.png 200 in 2215ms
+Image with src "/content/hero/ahmed-athlete.webp" is using quality "88" which is not configured in images.qualities. This config will be required starting in Next.js 16.
+Read more: https://nextjs.org/docs/messages/next-image-unconfigured-qualities
+ GET / 200 in 1751ms
+ GET / 200 in 1191ms
+ GET / 200 in 2510ms
+ GET / 200 in 1548ms
+ GET /demo-assets/brand/about.png 200 in 312ms
+ GET /demo-assets/brand/barbell.png 200 in 351ms
+ GET / 200 in 1256ms
+ GET /demo-assets/brand/about.png 200 in 99ms
+ GET / 200 in 2113ms
