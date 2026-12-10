@@ -3,7 +3,6 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
 import { ScheduleExplorer } from "@/components/schedule/ScheduleExplorer";
-import { ButtonLink } from "@/components/ui/ButtonLink";
 import { pageMetadata } from "@/lib/metadata";
 import { getContent } from "@/server/content";
 
@@ -11,9 +10,8 @@ export async function generateMetadata() {
   const content = await getContent();
   return pageMetadata({
     title: "Schedule",
-    description: `The weekly class timetable at ${content.brand.name}. Filter by class type, check levels and find women-only sessions.`,
+    description: `Schedule information for ${content.brand.name}.`,
     path: "/schedule",
-    ogImage: "/og/schedule.png",
   });
 }
 
@@ -24,7 +22,7 @@ export default async function SchedulePage() {
     <>
       <PageHeader
         title="Timetable"
-        intro="The full week of coached sessions. Filter by class type, then pick a day that fits around everything else."
+        intro="Published schedule information."
       />
 
       <Section>
@@ -36,14 +34,13 @@ export default async function SchedulePage() {
           />
         ) : (
           <EmptyState
-            title="The timetable is being finalised"
-            body="Class times are being confirmed. Contact the gym for the current week, or send a request and we will let you know what is running."
-            action={<ButtonLink href="/join">Book a free trial</ButtonLink>}
+            title="Schedule not published"
+            body="Training times have not been configured."
           />
         )}
       </Section>
 
-      <CtaBand content={content} />
+      <CtaBand />
     </>
   );
 }

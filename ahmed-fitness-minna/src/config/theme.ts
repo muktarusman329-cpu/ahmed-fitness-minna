@@ -1,15 +1,12 @@
+/** Only the palette entries the contrast assertions below measure; the CSS owns the rest. */
 export const BASE_COLORS = {
-  navy900: "#0F172A",
-  navy800: "#131C31",
-  navy700: "#1B2640",
-  lilac: "#EDE9FE",
-  textSecondary: "#A9B0C9",
-  error: "#F87171",
-  success: "#34D399",
+  softWhite: "#F3F3F3",
+  textSecondary: "#6B6B6B",
 } as const;
 
-export const DEFAULT_PRIMARY = "#7C3AED";
-export const DEFAULT_ACCENT = "#22D3EE";
+export const DEFAULT_PRIMARY = "#0A0A0A";
+export const DEFAULT_ACCENT = "#E02020";
+export const ACCENT_TEXT_ON_LIGHT = "#B31515";
 
 export type ThemeTokens = {
   primary: string;
@@ -109,18 +106,24 @@ function check(
 export function createTheme(colors: { primary: string; accent: string }): Theme {
   const primary = colors.primary.toUpperCase();
   const accent = colors.accent.toUpperCase();
-  const primaryHover = mix(primary, "#000000", 0.12);
-  const primaryPressed = mix(primary, "#000000", 0.24);
-  const lavender = mix(primary, "#FFFFFF", 0.52);
-  const lilac = mix(primary, "#FFFFFF", 0.9);
+  // Dark surfaces lighten on hover; light primaries darken instead.
+  const primaryIsDark = relativeLuminance(primary) < 0.5;
+  const primaryHover = primaryIsDark
+    ? mix(primary, "#FFFFFF", 0.14)
+    : mix(primary, "#000000", 0.12);
+  const primaryPressed = primaryIsDark
+    ? mix(primary, "#FFFFFF", 0.24)
+    : mix(primary, "#000000", 0.24);
+  const lavender = mix(primary, "#FFFFFF", 0.8);
+  const lilac = mix(primary, "#FFFFFF", 0.92);
 
   const checks = [
-    check("White text on the primary button", "#FFFFFF", primary),
-    check("White text on the primary hover colour", "#FFFFFF", primaryHover),
-    check("Lavender links on navy", lavender, BASE_COLORS.navy900),
-    check("Lilac body text on navy", lilac, BASE_COLORS.navy900),
-    check("Navy text on the accent colour", BASE_COLORS.navy900, accent),
-    check("Accent on navy", accent, BASE_COLORS.navy900, 3),
+    check("White text on the obsidian button", "#FFFFFF", primary),
+    check("White text on the obsidian hover colour", "#FFFFFF", primaryHover),
+    check("White text on the signature red button", "#FFFFFF", accent),
+    check("Signature red on obsidian", accent, primary, 3),
+    check("Signature red text on soft white", ACCENT_TEXT_ON_LIGHT, BASE_COLORS.softWhite),
+    check("Secondary text on soft white", BASE_COLORS.textSecondary, BASE_COLORS.softWhite),
   ];
 
   const failures = checks.filter((item) => !item.passes);
@@ -151,16 +154,16 @@ export function createTheme(colors: { primary: string; accent: string }): Theme 
     tokens,
     checks,
     cssVariables: {
-      "--violet-600": tokens.primary,
-      "--violet-700": tokens.primaryHover,
-      "--violet-800": tokens.primaryPressed,
-      "--cyan-400": tokens.accent,
-      "--lavender-400": tokens.lavender,
-      "--lilac-100": tokens.lilac,
-      "--glow": tokens.glow,
-      "--primary-soft": tokens.primarySoft,
-      "--primary-border": tokens.primaryBorder,
-      "--accent-soft": tokens.accentSoft,
+      "--brand-ink": tokens.primary,
+      "--brand-ink-hover": tokens.primaryHover,
+      "--brand-ink-pressed": tokens.primaryPressed,
+      "--brand-accent": tokens.accent,
+      "--brand-neutral": tokens.lavender,
+      "--brand-neutral-soft": tokens.lilac,
+      "--brand-glow": tokens.glow,
+      "--brand-ink-soft": tokens.primarySoft,
+      "--brand-ink-border": tokens.primaryBorder,
+      "--brand-accent-soft": tokens.accentSoft,
     },
   };
 }

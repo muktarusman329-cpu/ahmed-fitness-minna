@@ -1,49 +1,71 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-test.describe("plan selection", () => {
-  test("previews plans with keyboard and pointer while keeping the HTML radios in charge", async ({
-    page,
-  }) => {
-    await page.goto("/");
+// Which plans are published is CMS state, so this suite asserts the invariant
+// that must hold in either state. The exact catalogue values live in
+// e2e/demo-content.spec.ts, which runs against the seeded fixture database.
+const UNPUBLISHED_TITLE = "Membership options not published";
+const UNPUBLISHED_BODY = "Pricing and plan details have not been configured.";
 
-    const plansPanel = page.locator(".scene-panel--plans");
-    // Reduced motion (the suite default) keeps this section on the CSS/HTML fallback.
-    await expect(plansPanel).toHaveAttribute("data-scene-state", "poster");
+async function publishedCardCount(page: Page): Promise<number> {
+  await expect(page.locator(".pricing-plans__card, .empty-state__title").first()).toBeVisible();
+  const count = await page.locator(".pricing-plans__card").count();
+  test.info().annotations.push({
+    type: "catalogue-state",
+    description: count > 0 ? `${count} published plan(s)` : "no published plan",
+  });
+  return count;
+}
 
-    const selected = page.locator('input[name="plan-preview"]:checked');
-    await expect(selected).toHaveValue("premium");
-    await expect(page.getByText("Previewing Premium: 4 plates per side.")).toBeVisible();
-    await expect(plansPanel.locator(".plate-fallback__plate")).toHaveCount(4);
+test.describe("public membership catalogue", () => {
+  test("renders either a complete catalogue or the unpublished notice", async ({ page }) => {
+    await page.goto("/pricing");
+    const cardCount = await publishedCardCount(page);
 
-    const premium = page.locator('input[name="plan-preview"][value="premium"]');
-    await premium.focus();
-    await page.keyboard.press("ArrowDown");
-
-    await expect(page.locator('input[name="plan-preview"]:checked')).toHaveValue("elite");
-    await expect(page.getByText("Previewing Elite: 5 plates per side.")).toBeVisible();
-    await expect(plansPanel.locator(".plate-fallback__plate")).toHaveCount(5);
-
-    const basic = page.locator('input[name="plan-preview"][value="basic"]');
-    await basic.focus();
-    await page.keyboard.press("Space");
-    await expect(page.getByText("Previewing Basic: 3 plates per side.")).toBeVisible();
-    await expect(plansPanel.locator(".plate-fallback__plate")).toHaveCount(3);
+    if (cardCount > 0) {
+      await expect(page.locator(".pricing-plans__plan-name").first()).toHaveText(/\S/);
+      const amounts = await page.locator(".pricing-plans__amount").allTextContents();
+      expect(amounts).toHaveLength(cardCount);
+      for (const amount of amounts) {
+        expect(amount).toMatch(/^₦[\d,]+$/);
+      }
+      await expect(page.locator(".pricing-plans__cta")).toHaveCount(cardCount);
+      await expect(page.getByRole("heading", { name: UNPUBLISHED_TITLE })).toHaveCount(0);
+    } else {
+      await expect(page.getByRole("heading", { name: UNPUBLISHED_TITLE })).toBeVisible();
+      await expect(page.getByText(UNPUBLISHED_BODY)).toBeVisible();
+      await expect(page.locator(".pricing-plans")).toHaveCount(0);
+      await expect(page.locator(".pricing-plans__cta")).toHaveCount(0);
+    }
   });
 
-  test("every plan offers a join link that carries the choice forward", async ({ page }) => {
-    await page.goto("/pricing");
+  test("never exposes plan workflow states on a public page", async ({ page }) => {
+    for (const path of ["/pricing", "/join"]) {
+      await page.goto(path);
+      await expect(page.getByText(/\b(draft|archived|unpublished)\b/i)).toHaveCount(0);
+      await expect(page.locator("[data-plan-status]")).toHaveCount(0);
+    }
+  });
 
-    await expect(page.getByRole("link", { name: "Choose Basic" })).toHaveAttribute(
-      "href",
-      "/join?plan=basic",
-    );
-    await expect(page.getByRole("link", { name: "Choose Premium" })).toHaveAttribute(
-      "href",
-      "/join?plan=premium",
-    );
-    await expect(page.getByRole("link", { name: "Choose Elite" })).toHaveAttribute(
-      "href",
-      "/join?plan=elite",
-    );
+  test("keeps the join catalogue identical to the pricing page", async ({ page }) => {
+    await page.goto("/pricing");
+    const pricingCards = await publishedCardCount(page);
+    const names = await page.locator(".pricing-plans__plan-name").allTextContents();
+
+    await page.goto("/join");
+    await expect(page.locator(".pricing-plans__card")).toHaveCount(pricingCards);
+    if (pricingCards > 0) {
+      await expect(page.locator(".pricing-plans__plan-name")).toHaveText(names);
+      await expect(page.getByRole("link", { name: /^Get membership/ })).toHaveCount(pricingCards);
+    }
+  });
+
+  test("an unknown plan parameter never becomes a selected membership", async ({ page }) => {
+    await page.goto("/join?plan=does-not-exist");
+    await publishedCardCount(page);
+
+    await expect(
+      page.locator('select[name="interest"] option[value="does-not-exist"]:checked'),
+    ).toHaveCount(0);
+    await expect(page.locator('[data-selected-plan="does-not-exist"]')).toHaveCount(0);
   });
 });

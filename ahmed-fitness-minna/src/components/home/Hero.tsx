@@ -1,42 +1,42 @@
-import Image from "next/image";
 import { ArrowRightIcon } from "@/components/ui/Icons";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { HeroCarousel } from "@/components/home/HeroCarousel";
+import { Magnetic } from "@/components/motion/Magnetic";
+import { heroSlidesFor } from "@/lib/hero-slides";
 import type { SiteContent } from "@/server/content";
 
 export function Hero({ content }: { content: SiteContent }) {
+  const slides = heroSlidesFor(content.hero.poster, content.hero.slides);
+  const eyebrow = content.hero.eyebrow.trim() || content.brand.tagline;
+  const headline = content.hero.headline.trim() || content.brand.name;
+  const primaryCta = content.hero.primaryCta.trim() || "Join now";
+  const secondaryCta = content.hero.secondaryCta.trim() || "Explore programs";
+
   return (
-    <section className="hero" aria-labelledby="hero-title">
-      <div className="hero-visual">
-        <div className="scene-panel scene-panel--hero">
-          <Image
-            className="scene-poster"
-            src={content.hero.poster.src}
-            alt={content.hero.poster.alt}
-            fill
-            sizes="100vw"
-            priority
-          />
-        </div>
-      </div>
-      <div className="container hero__grid">
+    <section
+      className={`hero hero--stage hero--slider${slides.length ? "" : " hero--no-media"}`}
+      aria-labelledby="hero-title"
+    >
+      <HeroCarousel slides={slides} intervalSeconds={content.hero.rotationSeconds} />
+      <div className="hero__scrim" aria-hidden="true" />
+      <div className="hero__inner container">
         <div className="hero__copy">
-          <span className="eyebrow hero__eyebrow">Strength / Coaching / Progress</span>
-          <h1 id="hero-title">{content.hero.headline}</h1>
-          <p className="hero__subtext">{content.hero.subtext}</p>
+          <p className="hero__label">{eyebrow}</p>
+          <h1 id="hero-title">{headline}</h1>
+          {content.hero.subtext.trim() ? (
+            <p className="hero__subtext">{content.hero.subtext}</p>
+          ) : null}
           <div className="hero__actions">
-            <ButtonLink href="/join" className="btn--primary btn--large">
-              {content.hero.primaryCta}
-              <ArrowRightIcon size={18} aria-hidden="true" />
-            </ButtonLink>
-            {content.plans.length > 0 ? (
-              <ButtonLink href="/pricing" className="btn--secondary btn--large">
-                {content.hero.secondaryCta}
+            <Magnetic>
+              <ButtonLink href="/join" variant="primary" size="large">
+                {primaryCta}
+                <ArrowRightIcon size="control" aria-hidden="true" />
               </ButtonLink>
-            ) : null}
+            </Magnetic>
+            <ButtonLink href="/programs" variant="secondary" size="large" className="hero__secondary">
+              {secondaryCta}
+            </ButtonLink>
           </div>
-          <p className="hero__meta">
-            <span>{content.contact.address}</span>
-          </p>
         </div>
       </div>
     </section>

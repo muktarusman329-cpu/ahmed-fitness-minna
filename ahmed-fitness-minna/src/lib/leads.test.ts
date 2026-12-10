@@ -3,11 +3,12 @@ import {
   createLeadSchema,
   fieldErrors,
   getClientIp,
+  getTrustedProxyHops,
   normalizePhone,
   PHONE_ERROR,
 } from "./leads";
 
-const interests = ["basic", "premium", "free-trial"];
+const interests = ["basic", "premium", "general-enquiry"];
 
 function parseLead(input: Record<string, unknown>) {
   return createLeadSchema(interests).safeParse(input);
@@ -62,7 +63,7 @@ describe("createLeadSchema", () => {
       name: "Ada Okafor",
       phone: "0801 234 5678",
       email: "   ",
-      interest: "free-trial",
+      interest: "general-enquiry",
       message: "",
     });
 
@@ -132,13 +133,43 @@ describe("createLeadSchema", () => {
 });
 
 describe("getClientIp", () => {
-  it("uses the first forwarded address", () => {
-    const headers = new Headers({ "x-forwarded-for": "203.0.113.9, 10.0.0.2" });
-    expect(getClientIp(headers)).toBe("203.0.113.9");
+  it("ignores forwarded headers when no trusted proxy is configured", () => {
+    const headers = new Headers({
+      "x-forwarded-for": "203.0.113.9",
+      "x-real-ip": "198.51.100.4",
+    });
+    expect(getClientIp(headers, 0)).toBe("unattributed");
   });
 
-  it("falls back to x-real-ip and then unknown", () => {
-    expect(getClientIp(new Headers({ "x-real-ip": "198.51.100.4" }))).toBe("198.51.100.4");
-    expect(getClientIp(new Headers())).toBe("unknown");
+  it("takes the address appended by the outermost trusted proxy", () => {
+    const headers = new Headers({ "x-forwarded-for": "203.0.113.9, 10.0.0.2" });
+    expect(getClientIp(headers, 1)).toBe("10.0.0.2");
+    expect(getClientIp(headers, 2)).toBe("203.0.113.9");
+  });
+
+  it("ignores spoofed entries to the left of the trusted chain", () => {
+    const headers = new Headers({
+      "x-forwarded-for": "1.1.1.1, 203.0.113.9, 10.0.0.2",
+    });
+    expect(getClientIp(headers, 2)).toBe("203.0.113.9");
+  });
+
+  it("falls back to a validated x-real-ip and then unattributed", () => {
+    expect(getClientIp(new Headers({ "x-real-ip": "198.51.100.4" }), 1)).toBe(
+      "198.51.100.4",
+    );
+    expect(getClientIp(new Headers({ "x-real-ip": "not-an-ip" }), 1)).toBe(
+      "unattributed",
+    );
+    expect(getClientIp(new Headers(), 1)).toBe("unattributed");
+  });
+
+  it("ignores invalid or out-of-range hop configuration", () => {
+    expect(getTrustedProxyHops(undefined)).toBe(0);
+    expect(getTrustedProxyHops("0")).toBe(0);
+    expect(getTrustedProxyHops("-1")).toBe(0);
+    expect(getTrustedProxyHops("abc")).toBe(0);
+    expect(getTrustedProxyHops("11")).toBe(0);
+    expect(getTrustedProxyHops("2")).toBe(2);
   });
 });

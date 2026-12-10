@@ -1,9 +1,8 @@
-import Image from "next/image";
+import { SmartImage } from "@/components/media/SmartImage";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeftIcon, ClockIcon } from "@/components/ui/Icons";
 import { Badge } from "@/components/ui/Badge";
-import { ButtonLink } from "@/components/ui/ButtonLink";
 import { CtaBand } from "@/components/ui/CtaBand";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
@@ -16,11 +15,6 @@ type ProgramPageProps = {
   params: Promise<{ slug: string }>;
 };
 
-export async function generateStaticParams() {
-  const content = await getContent();
-  return content.programs.map((program) => ({ slug: program.slug }));
-}
-
 export async function generateMetadata({ params }: ProgramPageProps) {
   const { slug } = await params;
   const content = await getContent();
@@ -31,7 +25,6 @@ export async function generateMetadata({ params }: ProgramPageProps) {
     title: program.title,
     description: program.description,
     path: `/programs/${program.slug}`,
-    ogImage: `/og/program-${program.slug}.png`,
   });
 }
 
@@ -56,7 +49,7 @@ export default async function ProgramPage({ params }: ProgramPageProps) {
         intro={program.description}
         above={
           <Link href="/programs" className="back-link">
-            <ArrowLeftIcon size={16} aria-hidden="true" />
+            <ArrowLeftIcon size="caption" aria-hidden="true" />
             All programs
           </Link>
         }
@@ -65,7 +58,7 @@ export default async function ProgramPage({ params }: ProgramPageProps) {
           <Badge>{program.level}</Badge>
           {program.womenOnly ? <Badge tone="accent">Women-only</Badge> : null}
           <Badge>
-            <ClockIcon size={13} aria-hidden="true" />
+            <ClockIcon size="micro" aria-hidden="true" />
             {formatDuration(program.durationMinutes)}
           </Badge>
         </div>
@@ -74,7 +67,7 @@ export default async function ProgramPage({ params }: ProgramPageProps) {
       <Section>
         <div className="detail-layout">
           <div className="detail-media">
-            <Image
+            <SmartImage
               src={program.image.src}
               alt={program.image.alt}
               width={program.image.width}
@@ -103,7 +96,6 @@ export default async function ProgramPage({ params }: ProgramPageProps) {
                 <dd>{slots.length}</dd>
               </div>
             </dl>
-            <ButtonLink href="/join">Book a free trial</ButtonLink>
           </div>
         </div>
 
@@ -118,11 +110,7 @@ export default async function ProgramPage({ params }: ProgramPageProps) {
                     <span className="plain-sessions__day">{slot.day}</span>
                     <time dateTime={slot.startTime}>{formatClockTime(slot.startTime)}</time>
                     <span className="plain-sessions__meta">
-                      {trainer ? (
-                        <Link href={`/trainers/${trainer.slug}`}>{trainer.name}</Link>
-                      ) : (
-                        "Coach to be confirmed"
-                      )}
+                      {trainer ? <Link href={`/trainers/${trainer.slug}`}>{trainer.name}</Link> : null}
                       {slot.womenOnly || program.womenOnly ? " · Women-only" : ""}
                     </span>
                   </li>
@@ -133,10 +121,18 @@ export default async function ProgramPage({ params }: ProgramPageProps) {
               Check the <Link href="/schedule">full timetable</Link> for filters and notes.
             </p>
           </div>
-        ) : null}
+        ) : (
+          <div className="detail-sessions">
+            <h2>Weekly sessions</h2>
+            <p className="detail-bio">
+              No sessions are scheduled for this program this week. Check the{" "}
+              <Link href="/schedule">full timetable</Link> for the latest times.
+            </p>
+          </div>
+        )}
       </Section>
 
-      <CtaBand content={content} />
+      <CtaBand />
     </>
   );
 }

@@ -1,0 +1,16 @@
+# Repository root. The Next.js application lives in ahmed-fitness-minna/ and keeps its own
+# ignore rules for its own artefacts; these cover the trees the tooling creates beside it.
+
+# Package-manager state for the root workspace (there is no root application).
+/node_modules/
+
+# A whole copy of the application plus its dependency tree, created by the design-review
+# plugin's component audit. It is regenerated on demand and is never project source.
+/.design-qa-runtime/
+
+# Generated design-QA output: captured screenshots, run reports and the audit server log.
+/.design-qa/
+/.shots/
+
+# Playwright run state.
+/test-results/

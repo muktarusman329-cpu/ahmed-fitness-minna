@@ -12,34 +12,34 @@ import {
 const defaults = { primary: DEFAULT_PRIMARY, accent: DEFAULT_ACCENT };
 
 describe("theme", () => {
-  it("derives the Midnight Neon tokens and passes every contrast check", () => {
+  it("derives the LAMAR tokens and passes every contrast check", () => {
     const theme = createTheme(defaults);
 
-    expect(theme.tokens.primary).toBe("#7C3AED");
-    expect(theme.tokens.accent).toBe("#22D3EE");
-    expect(theme.tokens.primaryHover).toBe(mix("#7C3AED", "#000000", 0.12));
-    expect(theme.tokens.primaryPressed).toBe(mix("#7C3AED", "#000000", 0.24));
-    expect(theme.tokens.glow).toBe("rgba(124, 58, 237, 0.45)");
-    expect(theme.cssVariables["--violet-600"]).toBe(theme.tokens.primary);
-    expect(theme.cssVariables["--cyan-400"]).toBe(theme.tokens.accent);
+    expect(theme.tokens.primary).toBe("#0A0A0A");
+    expect(theme.tokens.accent).toBe("#E02020");
+    expect(theme.tokens.primaryHover).toBe(mix("#0A0A0A", "#FFFFFF", 0.14));
+    expect(theme.tokens.primaryPressed).toBe(mix("#0A0A0A", "#FFFFFF", 0.24));
+    expect(theme.tokens.glow).toBe("rgba(10, 10, 10, 0.45)");
+    expect(theme.cssVariables["--brand-ink"]).toBe(theme.tokens.primary);
+    expect(theme.cssVariables["--brand-accent"]).toBe(theme.tokens.accent);
     expect(theme.checks).toHaveLength(6);
     expect(theme.checks.every((check) => check.passes)).toBe(true);
   });
 
   it("rejects a primary colour that leaves white button text unreadable", () => {
-    expect(() => createTheme({ primary: "#FACC15", accent: "#22D3EE" })).toThrow(
+    expect(() => createTheme({ primary: "#FACC15", accent: DEFAULT_ACCENT })).toThrow(
       /Theme contrast validation failed/,
     );
   });
 
-  it("rejects an accent colour that cannot carry navy text", () => {
-    expect(() => createTheme({ primary: "#7C3AED", accent: "#7C3AED" })).toThrow(/#0F172A/i);
+  it("rejects an accent colour that disappears against the obsidian surface", () => {
+    expect(() => createTheme({ primary: DEFAULT_PRIMARY, accent: "#0A0A0A" })).toThrow(/#0A0A0A/i);
   });
 
   it("always exposes the three plate tones", () => {
     const palette = platePalette(createTheme(defaults));
-    expect(palette.primary).toBe("#7C3AED");
-    expect(palette.accent).toBe("#22D3EE");
+    expect(palette.primary).toBe("#0A0A0A");
+    expect(palette.accent).toBe("#E02020");
     expect(palette.lavender).toBe(createTheme(defaults).tokens.lavender);
   });
 
@@ -47,7 +47,7 @@ describe("theme", () => {
     expect(mix("#000000", "#FFFFFF", 0.5)).toBe("#808080");
     expect(mix("#000000", "#FFFFFF", 2)).toBe("#FFFFFF");
     expect(mix("#000000", "#FFFFFF", -1)).toBe("#000000");
-    expect(rgba("#7C3AED", 0.25)).toBe("rgba(124, 58, 237, 0.25)");
+    expect(rgba("#E02020", 0.25)).toBe("rgba(224, 32, 32, 0.25)");
   });
 
   it("computes WCAG contrast between black and white", () => {
@@ -56,7 +56,7 @@ describe("theme", () => {
   });
 
   it("rejects short or non-hex colours", () => {
-    expect(() => createTheme({ primary: "#abc", accent: "#22D3EE" })).toThrow(/six-digit hex/);
+    expect(() => createTheme({ primary: "#abc", accent: DEFAULT_ACCENT })).toThrow(/six-digit hex/);
     expect(() => contrastRatio("tomato", "#FFFFFF")).toThrow(/six-digit hex/);
   });
 });

@@ -8,16 +8,22 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 import { FeatureGrid } from "@/components/home/FeatureGrid";
 import { GalleryPreview } from "@/components/home/GalleryPreview";
 import { Hero } from "@/components/home/Hero";
-import { PlanPicker } from "@/components/home/PlanPicker";
 import { SchedulePreview } from "@/components/home/SchedulePreview";
 import { Testimonials } from "@/components/home/Testimonials";
 import { JsonLd } from "@/components/JsonLd";
-import { ProgramCard } from "@/components/programs/ProgramCard";
+import { ProgramAccordion } from "@/components/programs/ProgramCard";
 import { TrainerCard } from "@/components/trainers/TrainerCard";
-import { platePalette } from "@/config/theme";
+import { Magnetic } from "@/components/motion/Magnetic";
+import { Reveal } from "@/components/motion/Reveal";
+import { SmartImage } from "@/components/media/SmartImage";
+import { TiltCard } from "@/components/motion/TiltCard";
 import { pageMetadata } from "@/lib/metadata";
 import { buildGymJsonLd } from "@/lib/jsonld";
+import { imageFrameStyle } from "@/lib/images";
 import { getContent } from "@/server/content";
+import { getPublishedMembershipPlans } from "@/server/membership-service";
+import { CheckIcon } from "@/components/ui/Icons";
+import { formatNaira } from "@/lib/format";
 
 export async function generateMetadata() {
   const content = await getContent();
@@ -25,66 +31,151 @@ export async function generateMetadata() {
     title: content.seo.title,
     description: content.seo.description,
     path: "/",
-    ogImage: "/og/home.png",
     absoluteTitle: true,
   });
 }
 
 export default async function HomePage() {
-  const content = await getContent();
+  const [content, publishedPlans] = await Promise.all([
+    getContent(),
+    getPublishedMembershipPlans(),
+  ]);
+  const hasPrimaryAboutContent = Boolean(
+    content.about.title ||
+      content.about.intro ||
+      content.about.paragraphs.length > 0 ||
+      content.about.image,
+  );
+  const aboutLead = content.about.intro || content.about.paragraphs[0] || "";
+  const aboutTitle = content.about.title;
+  const aboutTitleBrand = aboutTitle.match(/^About\s+(.+)$/i)?.[1] ?? "";
 
   return (
     <>
       <Hero content={content} />
 
-      {content.features.length > 0 ? (
-        <Section id="why" tone="surface" labelledBy="why-title">
-          <SectionHeading
-            id="why-title"
-            title="Why train here"
-            intro="The details that separate a gym you join from one you keep using."
-          />
-          <FeatureGrid features={content.features} />
+      {hasPrimaryAboutContent || content.features.length > 0 ? (
+        <Section
+          id="about"
+          tone="surface"
+          className="about-band"
+          labelledBy={aboutTitle ? "about-title" : undefined}
+        >
+          <div
+            className={
+              content.about.image ? "about-section about-section--media" : "about-section"
+            }
+          >
+            <div className="about-section__intro">
+              {aboutTitle ? (
+                <h2 id="about-title">
+                  {aboutTitleBrand ? (
+                    <>
+                      About <span className="about-section__brand">{aboutTitleBrand}</span>
+                    </>
+                  ) : (
+                    aboutTitle
+                  )}
+                </h2>
+              ) : null}
+              {aboutLead ? <p className="about-section__text">{aboutLead}</p> : null}
+            </div>
+            <div className="about-section__features">
+              {content.features.length > 0 ? (
+                <FeatureGrid features={content.features} />
+              ) : null}
+            </div>
+            {content.about.image ? (
+              <div
+                className="about-media about-section__media"
+                style={imageFrameStyle(content.about.image)}
+              >
+                <SmartImage
+                  src={content.about.image.src}
+                  alt={content.about.image.alt}
+                  fill
+                  sizes="(max-width: 900px) 92vw, 40vw"
+                />
+              </div>
+            ) : null}
+            <ButtonLink href="/about" variant="primary" className="about-section__action">
+              Learn more
+              <ArrowRightIcon size="control" aria-hidden="true" />
+            </ButtonLink>
+          </div>
         </Section>
       ) : null}
 
       {content.programs.length > 0 ? (
         <Section id="programs" labelledBy="programs-title">
-          <SectionHeading
-            id="programs-title"
-            title="Programs built around progress"
-            intro="Every session has a name, a level and a coach. Pick a starting point and we’ll help you settle in."
-            action={
-              <ButtonLink href="/programs" className="btn--ghost">
+          <div className="split-section">
+            <div className="split-section__lead">
+              <div className="split-section__intro">
+                <span className="eyebrow">Programs</span>
+                <h2 id="programs-title">Programs built around progress</h2>
+              </div>
+              <ButtonLink href="/programs" variant="primary" className="split-section__link">
                 All programs
-                <ArrowRightIcon size={17} aria-hidden="true" />
+                <ArrowRightIcon size="control" aria-hidden="true" />
               </ButtonLink>
-            }
-          />
-          <ul className="program-grid">
-            {content.programs.slice(0, 3).map((program) => (
-              <li key={program.slug}>
-                <ProgramCard program={program} />
-              </li>
-            ))}
-          </ul>
+            </div>
+            <div className="split-section__features">
+              <ProgramAccordion programs={content.programs.slice(0, 3)} />
+            </div>
+          </div>
         </Section>
       ) : null}
 
-      {content.plans.length > 0 ? (
+      {publishedPlans.length > 0 ? (
         <Section id="plans" tone="surface" labelledBy="plans-title">
           <SectionHeading
             id="plans-title"
             title="Membership plans"
-            intro="Choose a plan to preview it. Every plan includes gym access and a coached start."
+            intro=""
             action={
-              <ButtonLink href="/pricing" className="btn--ghost">
+              <ButtonLink href="/pricing" variant="ghost">
                 Compare plans
-                <ArrowRightIcon size={17} aria-hidden="true" />
+                <ArrowRightIcon size="control" aria-hidden="true" />
               </ButtonLink>
             }
           />
-          <PlanPicker plans={content.plans} colors={platePalette(content.theme)} />
+          <ul className="price-grid">
+            {publishedPlans.map((plan, index) => (
+              <Reveal
+                as="li"
+                key={plan._id.toHexString()}
+                delay={Math.min(index * 60, 180)}
+              >
+                <TiltCard as="article" maxTilt={2.5} className="price-card">
+                  <div className="price-card__head">
+                    <h2>{plan.name}</h2>
+                  </div>
+                  {plan.description ? <p>{plan.description}</p> : null}
+                  <p className="price-card__price">
+                    <strong>{formatNaira(plan.priceNaira)}</strong>
+                    <span>{plan.duration} {plan.durationUnit}{plan.duration === 1 ? "" : "s"}</span>
+                  </p>
+                  {plan.benefits.length > 0 ? (
+                    <ul className="price-card__features">
+                      {plan.benefits.map((benefit, index) => (
+                        <li key={`${plan._id.toHexString()}-${index}`}>
+                          <CheckIcon size="caption" aria-hidden="true" />
+                          {benefit}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <div className="plan-card__footer">
+                    <Magnetic className="magnetic--block">
+                      <ButtonLink href="/pricing" variant="primary" fullWidth>
+                        Choose {plan.name}
+                      </ButtonLink>
+                    </Magnetic>
+                  </div>
+                </TiltCard>
+              </Reveal>
+            ))}
+          </ul>
         </Section>
       ) : null}
 
@@ -93,11 +184,11 @@ export default async function HomePage() {
           <SectionHeading
             id="schedule-title"
             title="Training schedule"
-            intro="A full week of coached sessions, built around work, school and family."
+            intro=""
             action={
-              <ButtonLink href="/schedule" className="btn--ghost">
+              <ButtonLink href="/schedule" variant="ghost">
                 Full timetable
-                <ArrowRightIcon size={17} aria-hidden="true" />
+                <ArrowRightIcon size="control" aria-hidden="true" />
               </ButtonLink>
             }
           />
@@ -114,19 +205,19 @@ export default async function HomePage() {
           <SectionHeading
             id="trainers-title"
             title="Coaches"
-            intro="Small teams, clear instruction and someone watching your form when it matters."
+            intro=""
             action={
-              <ButtonLink href="/trainers" className="btn--ghost">
+              <ButtonLink href="/trainers" variant="ghost">
                 Meet the coaches
-                <ArrowRightIcon size={17} aria-hidden="true" />
+                <ArrowRightIcon size="control" aria-hidden="true" />
               </ButtonLink>
             }
           />
           <ul className="trainer-grid">
-            {content.trainers.slice(0, 3).map((trainer) => (
-              <li key={trainer.slug}>
+            {content.trainers.slice(0, 3).map((trainer, index) => (
+              <Reveal as="li" key={trainer.slug} delay={Math.min(index * 60, 180)}>
                 <TrainerCard trainer={trainer} />
-              </li>
+              </Reveal>
             ))}
           </ul>
         </Section>
@@ -136,11 +227,9 @@ export default async function HomePage() {
         <Section id="testimonials" tone="surface" labelledBy="testimonials-title">
           <SectionHeading
             id="testimonials-title"
-            title="Member reviews"
-            intro="First-hand experiences from people who train here."
-            action={content.isDemo ? <span className="eyebrow">Sample reviews</span> : undefined}
+            title="Member testimonials"
           />
-          <Testimonials testimonials={content.testimonials} isDemo={content.isDemo} />
+          <Testimonials testimonials={content.testimonials} />
         </Section>
       ) : null}
 
@@ -149,15 +238,18 @@ export default async function HomePage() {
           <SectionHeading
             id="gallery-title"
             title="Inside the gym"
-            intro="The floor, the equipment and the spaces you will actually use."
+            intro=""
             action={
-              <ButtonLink href="/gallery" className="btn--ghost">
+              <ButtonLink href="/gallery" variant="ghost">
                 Full gallery
-                <ArrowRightIcon size={17} aria-hidden="true" />
+                <ArrowRightIcon size="control" aria-hidden="true" />
               </ButtonLink>
             }
           />
-          <GalleryPreview gallery={content.gallery} />
+          <GalleryPreview
+            gallery={content.gallery}
+            eyebrow={content.brand.shortName}
+          />
         </Section>
       ) : null}
 
@@ -166,17 +258,28 @@ export default async function HomePage() {
           <SectionHeading
             id="faq-title"
             title="Questions, answered"
-            intro="Still unsure about something? Call or message us and we will give you a straight answer."
+            intro=""
           />
           <FaqList faqs={content.faqs} />
-          <p className="section-footnote">
-            Have another question? <Link href="/contact">Contact the gym</Link>.
-          </p>
+          {content.contact.phone || content.contact.email ? (
+            <p className="section-footnote">
+              Have another question? <Link href="/contact">Contact LAMAR FITNESS</Link>.
+            </p>
+          ) : null}
         </Section>
       ) : null}
 
-      <CtaBand content={content} />
-      <JsonLd data={buildGymJsonLd(content)} />
+      <CtaBand />
+      <JsonLd
+        data={buildGymJsonLd(
+          content,
+          publishedPlans.map((plan) => ({
+            name: plan.name,
+            priceNaira: plan.priceNaira,
+            benefits: plan.benefits,
+          })),
+        )}
+      />
     </>
   );
 }

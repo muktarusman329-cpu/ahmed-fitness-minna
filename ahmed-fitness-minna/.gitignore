@@ -6,16 +6,17 @@ node_modules
 *.tsbuildinfo
 next-env.d.ts
 .playwright-artifacts
+.pw-session
 playwright-report
 test-results
 .shots
-gym.active.config.ts
-demo-assets/originals/
-demo-assets/cache/
-demo-assets/thumbnails/
-demo-assets/manual-originals/
-demo-assets/manual-candidates.json
-demo-assets/contact-sheet.html
-demo-assets/selection.json
-.template-package/
-template-package.tar.gz
+.demo-data
+
+# Scratch artefacts from image and design work; they are regenerated, never committed.
+*.tmp.png
+*.tmp.mjs
+*.tmp.html
+
+# Generated design-audit output, except the committed regression budget.
+.design-qa/*
+!.design-qa/audit-baseline.json

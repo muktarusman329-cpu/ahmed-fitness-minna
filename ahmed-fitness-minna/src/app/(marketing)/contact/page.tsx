@@ -1,136 +1,146 @@
-import {
-  ClockIcon,
-  MailIcon,
-  MapPinIcon,
-  MessageIcon,
-  PhoneIcon,
-} from "@/components/ui/Icons";
+import { ClockIcon, MailIcon, MapPinIcon, MessageIcon, PhoneIcon } from "@/components/ui/Icons";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { CtaBand } from "@/components/ui/CtaBand";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { LeadForm } from "@/components/forms/LeadForm";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
 import { formatClockTime } from "@/lib/format";
 import { pageMetadata } from "@/lib/metadata";
+import { toEnquiryOptions } from "@/lib/plans";
 import { getWhatsAppHref } from "@/lib/site";
 import { getContent } from "@/server/content";
+import { getPublishedMembershipPlans } from "@/server/membership-service";
 
 export async function generateMetadata() {
   const content = await getContent();
   return pageMetadata({
     title: "Contact",
-    description: `Phone, WhatsApp, email and address for ${content.brand.name}. Send a message or ask about a free trial.`,
+    description: `Contact information for ${content.brand.name}.`,
     path: "/contact",
-    ogImage: "/og/contact.png",
   });
 }
 
 export default async function ContactPage() {
-  const content = await getContent();
+  const [content, publishedPlans] = await Promise.all([
+    getContent(),
+    getPublishedMembershipPlans(),
+  ]);
+  const enquiryOptions = toEnquiryOptions(publishedPlans);
   const whatsappHref = getWhatsAppHref(
     content.contact.whatsappNumber,
-    `Hi ${content.brand.shortName}, I have a question about the gym.`,
+    `Hi ${content.brand.shortName}.`,
+  );
+  const hasContactDetails = Boolean(
+    content.contact.phone ||
+      content.contact.email ||
+      content.contact.address ||
+      whatsappHref ||
+      content.contact.mapsUrl ||
+      content.hours.length,
   );
 
   return (
     <>
-      <PageHeader
-        title="Contact"
-        intro="Call, message or send the form. A real person from the gym will get back to you."
-      />
-
+      <PageHeader title="Contact" intro="Contact information for LAMAR FITNESS." />
       <Section>
-        <div className="contact-layout">
-          <div className="contact-details">
-            <h2>Talk to the gym</h2>
-            <ul className="contact-list">
-              <li>
-                <PhoneIcon size={18} aria-hidden="true" />
-                <div>
-                  <span>Phone</span>
-                  <a href={`tel:${content.contact.phone.replace(/[^\d+]/g, "")}`}>
-                    {content.contact.phone}
-                  </a>
-                </div>
-              </li>
-              {whatsappHref ? (
-                <li>
-                  <MessageIcon size={18} aria-hidden="true" />
-                  <div>
-                    <span>WhatsApp</span>
-                    <a href={whatsappHref} target="_blank" rel="noopener noreferrer">
-                      Message us on WhatsApp
-                    </a>
-                  </div>
-                </li>
-              ) : null}
-              {content.contact.email ? (
-                <li>
-                  <MailIcon size={18} aria-hidden="true" />
-                  <div>
-                    <span>Email</span>
-                    <a href={`mailto:${content.contact.email}`}>{content.contact.email}</a>
-                  </div>
-                </li>
-              ) : null}
-              <li>
-                <MapPinIcon size={18} aria-hidden="true" />
-                <div>
-                  <span>Address</span>
-                  <p>{content.contact.address}</p>
-                </div>
-              </li>
-              <li>
-                <ClockIcon size={18} aria-hidden="true" />
-                <div>
-                  <span>Opening hours</span>
+        {hasContactDetails || content.leadForm.enabled ? (
+          <div className="contact-layout">
+            {hasContactDetails ? (
+              <div className="contact-details">
+                <h2>Contact details</h2>
+                <ul className="contact-list">
+                  {content.contact.phone ? (
+                    <li>
+                      <PhoneIcon size="control" aria-hidden="true" />
+                      <div>
+                        <span>Phone</span>
+                        <a href={`tel:${content.contact.phone.replace(/[^\d+]/g, "")}`}>
+                          {content.contact.phone}
+                        </a>
+                      </div>
+                    </li>
+                  ) : null}
+                  {whatsappHref ? (
+                    <li>
+                      <MessageIcon size="control" aria-hidden="true" />
+                      <div>
+                        <span>WhatsApp</span>
+                        <a href={whatsappHref} target="_blank" rel="noopener noreferrer">
+                          WhatsApp
+                        </a>
+                      </div>
+                    </li>
+                  ) : null}
+                  {content.contact.email ? (
+                    <li>
+                      <MailIcon size="control" aria-hidden="true" />
+                      <div>
+                        <span>Email</span>
+                        <a href={`mailto:${content.contact.email}`}>{content.contact.email}</a>
+                      </div>
+                    </li>
+                  ) : null}
+                  {content.contact.address ? (
+                    <li>
+                      <MapPinIcon size="control" aria-hidden="true" />
+                      <div>
+                        <span>Address</span>
+                        <p>{content.contact.address}</p>
+                      </div>
+                    </li>
+                  ) : null}
                   {content.hours.length > 0 ? (
-                    <dl className="hours-list">
-                      {content.hours.map((entry) => (
-                        <div key={entry.day}>
-                          <dt>{entry.day}</dt>
-                          <dd>
-                            {formatClockTime(entry.opens)} to {formatClockTime(entry.closes)}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  ) : (
-                    <p>Contact us for current opening hours.</p>
-                  )}
-                </div>
-              </li>
-            </ul>
+                    <li>
+                      <ClockIcon size="control" aria-hidden="true" />
+                      <div>
+                        <span>Opening hours</span>
+                        <dl className="hours-list">
+                          {content.hours.map((entry) => (
+                            <div key={entry.day}>
+                              <dt>{entry.day}</dt>
+                              <dd>
+                                {formatClockTime(entry.opens)} to {formatClockTime(entry.closes)}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </div>
+                    </li>
+                  ) : null}
+                </ul>
+                {content.contact.mapsUrl ? (
+                  <ButtonLink href={content.contact.mapsUrl} variant="secondary" newTab>
+                    <MapPinIcon size="control" aria-hidden="true" />
+                    Directions
+                  </ButtonLink>
+                ) : null}
+              </div>
+            ) : null}
 
-            {content.contact.mapsUrl ? (
-              <ButtonLink href={content.contact.mapsUrl} variant="secondary" newTab>
-                <MapPinIcon size={17} aria-hidden="true" />
-                Get directions
-              </ButtonLink>
+            {content.leadForm.enabled ? (
+              <div className="form-card">
+                <h2>Send an enquiry</h2>
+                <LeadForm
+                  compact
+                  plans={enquiryOptions}
+                  consent={content.leadForm.consent ?? ""}
+                  successTitle={content.leadForm.successTitle ?? ""}
+                  successBody={content.leadForm.successBody ?? ""}
+                  alreadyBody={content.leadForm.alreadyBody ?? ""}
+                  defaultInterest={enquiryOptions[0]?.slug ?? "general-enquiry"}
+                />
+              </div>
             ) : null}
           </div>
-
-          <div className="form-card">
-            <h2>Send a message</h2>
-            <p>
-              Tell us what you need and the gym will reply. This form sends a request; it does not
-              take a payment.
-            </p>
-            <LeadForm
-              compact
-              plans={content.plans.map((plan) => ({ slug: plan.slug, name: plan.name }))}
-              freeTrialLabel={content.leadForm.freeTrialLabel}
-              consent={content.leadForm.consent}
-              successTitle={content.leadForm.successTitle}
-              successBody={content.leadForm.successBody}
-              alreadyBody={content.leadForm.alreadyBody}
-              defaultInterest="free-trial"
-            />
-          </div>
-        </div>
+        ) : (
+          <EmptyState
+            title="Contact details not published"
+            body="Phone, email, address, opening hours and enquiry options have not been configured."
+          />
+        )}
       </Section>
-
-      <CtaBand content={content} />
+      <CtaBand />
     </>
   );
 }

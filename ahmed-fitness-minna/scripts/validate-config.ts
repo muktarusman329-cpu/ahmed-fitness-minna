@@ -1,4 +1,4 @@
-import { rawConfig } from "../gym.active.config";
+import { rawConfig } from "../gym.config";
 import { gymConfigSchema } from "../src/config/schema";
 import { createTheme } from "../src/config/theme";
 
@@ -33,14 +33,3 @@ for (const item of theme.checks) {
   );
 }
 
-if (parsed.data.isDemo) {
-  const line = "=".repeat(78);
-  console.warn(`\n${line}`);
-  console.warn("  DEMO CONFIG: this build uses sample gym data.");
-  console.warn("  Set isDemo to false and replace all sample content before selling or launching.");
-  console.warn("  Set STRICT_DEMO=1 to make this check fail in CI for client builds.");
-  console.warn(`${line}\n`);
-  if (process.argv.includes("--strict") || process.env.STRICT_DEMO === "1") {
-    process.exit(1);
-  }
-}

@@ -1,32 +1,68 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { leadsToCsv } from "@/lib/csv";
 import { getLeadsCollection } from "@/lib/mongodb";
+import { requireApiPermission } from "@/server/authz";
+import { createRequestId, recordSecurityAudit } from "@/server/security-audit";
+import { checkSharedRateLimit } from "@/server/shared-rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function expectedToken(): string | null {
-  const token = process.env.ADMIN_EXPORT_TOKEN?.trim() ?? "";
-  return token.length >= 16 ? token : null;
-}
-
-function tokensMatch(provided: string, expected: string): boolean {
-  const a = createHash("sha256").update(provided).digest();
-  const b = createHash("sha256").update(expected).digest();
-  return timingSafeEqual(a, b);
-}
+const EXPORT_RATE_LIMIT = 3;
+const EXPORT_RATE_WINDOW_MS = 15 * 60 * 1000;
 
 export async function GET(request: Request) {
-  const expected = expectedToken();
-  if (!expected) {
-    return NextResponse.json({ message: "Not found." }, { status: 404 });
+  const requestId = createRequestId();
+
+  // The old static bearer token was retired. Export now uses the same session,
+  // permission and MFA checks as every other admin API, and fails closed for
+  // any integration that still sends only a bearer token.
+  const auth = await requireApiPermission(request.headers, "leads:read");
+  if ("response" in auth) {
+    await recordSecurityAudit({
+      action: "leads.export.failed",
+      outcome: auth.response.status === 401 ? "failure" : "blocked",
+      requestId,
+      headers: request.headers,
+    });
+    return auth.response;
   }
 
-  const authorization = request.headers.get("authorization") ?? "";
-  const match = authorization.match(/^Bearer\s+(.+)$/i);
-  if (!match || !tokensMatch(match[1], expected)) {
-    return NextResponse.json({ message: "Unauthorized." }, { status: 401 });
+  try {
+    const limit = await checkSharedRateLimit(
+      "leads-export",
+      auth.actor.userId,
+      EXPORT_RATE_LIMIT,
+      EXPORT_RATE_WINDOW_MS,
+    );
+    if (!limit.allowed) {
+      await recordSecurityAudit({
+        action: "leads.export.failed",
+        outcome: "blocked",
+        requestId,
+        actorUserId: auth.actor.userId,
+        headers: request.headers,
+      });
+      return NextResponse.json(
+        { message: "Too many exports. Please try again later." },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(limit.retryAfterSeconds),
+            "Cache-Control": "no-store",
+          },
+        },
+      );
+    }
+  } catch (error) {
+    console.error(
+      "Lead export rate-limit store unavailable:",
+      error instanceof Error ? error.name : "UnknownError",
+    );
+    return NextResponse.json(
+      { message: "Export unavailable." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
   }
 
   try {
@@ -34,6 +70,14 @@ export async function GET(request: Request) {
     const rows = await leads.find({}).sort({ createdAt: -1 }).limit(5000).toArray();
     const csv = leadsToCsv(rows);
     const date = new Date().toISOString().slice(0, 10);
+
+    await recordSecurityAudit({
+      action: "leads.export.succeeded",
+      outcome: "success",
+      requestId,
+      actorUserId: auth.actor.userId,
+      headers: request.headers,
+    });
 
     return new NextResponse(csv, {
       status: 200,
@@ -49,6 +93,16 @@ export async function GET(request: Request) {
       "Lead export failed:",
       error instanceof Error ? error.message : "unknown database error",
     );
-    return NextResponse.json({ message: "Export unavailable." }, { status: 503 });
+    await recordSecurityAudit({
+      action: "leads.export.failed",
+      outcome: "failure",
+      requestId,
+      actorUserId: auth.actor.userId,
+      headers: request.headers,
+    });
+    return NextResponse.json(
+      { message: "Export unavailable." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
   }
 }

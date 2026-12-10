@@ -1,24 +1,29 @@
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties, ReactNode } from "react";
-import "@fontsource-variable/inter";
-import "@fontsource-variable/plus-jakarta-sans";
-import "@fontsource/geist/500.css";
-import "@fontsource/geist/700.css";
+import { fontVariables } from "./fonts";
 import "./globals.css";
-import { Analytics } from "@/components/Analytics";
+import "./marketing-extras.css";
+import { ToastProvider } from "@/components/ui/ToastProvider";
 import { getContent } from "@/server/content";
 
-export const viewport: Viewport = {
-  themeColor: "#0F172A",
-  colorScheme: "dark",
-  width: "device-width",
-  initialScale: 1,
-};
+export const dynamic = "force-dynamic";
+
+// The browser chrome picks up the configured palette, so a gym that changes its primary colour
+// does not keep a near-black bar above a different site.
+export async function generateViewport(): Promise<Viewport> {
+  const content = await getContent();
+  return {
+    themeColor: content.theme.tokens.primary,
+    colorScheme: "dark",
+    width: "device-width",
+    initialScale: 1,
+  };
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   const content = await getContent();
   return {
-    metadataBase: new URL(content.siteUrl),
+    metadataBase: content.siteUrl ? new URL(content.siteUrl) : undefined,
     title: {
       default: content.seo.title,
       template: `%s — ${content.brand.shortName}`,
@@ -38,10 +43,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const content = await getContent();
 
   return (
-    <html lang="en-NG" style={content.theme.cssVariables as CSSProperties}>
+    <html lang="en-NG" className={fontVariables} style={content.theme.cssVariables as CSSProperties}>
       <body>
-        {children}
-        <Analytics />
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );

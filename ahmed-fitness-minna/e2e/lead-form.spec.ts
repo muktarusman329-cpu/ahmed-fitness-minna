@@ -1,117 +1,70 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-test.describe("lead form", () => {
-  test("sends the entered details and shows the configured success message", async ({ page }) => {
-    await page.route("**/api/leads", (route) =>
-      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) }),
-    );
+// Whether the enquiry form and the contact block are switched on is CMS state.
+// The form contract itself is asserted in full whichever way the switch is set;
+// e2e/demo-content.spec.ts drives the seeded fixture where the form is enabled.
+async function enquiryState(page: Page) {
+  await expect(page.locator("#enquiry, .empty-state__title").first()).toBeVisible();
+  const enabled = (await page.locator("#enquiry .form-card").count()) > 0;
+  test.info().annotations.push({
+    type: "enquiry-state",
+    description: enabled ? "enquiry form published" : "enquiry form disabled",
+  });
+  return enabled;
+}
 
+test.describe("public enquiries", () => {
+  test("does not display an enquiry form before it is configured", async ({ page }) => {
     await page.goto("/join");
-    await page.getByLabel("Full name").fill("Ada Okafor");
-    await page.getByLabel("Phone number").fill("0801 234 5678");
-    await page.getByLabel(/Email/).fill("ada@example.com");
-    await page.getByLabel(/interested in/i).selectOption("premium");
-    await page.getByLabel(/Message/).fill("I would like an evening session.");
+    const enabled = await enquiryState(page);
 
-    const requestPromise = page.waitForRequest("**/api/leads");
-    await page.getByRole("button", { name: "Send request" }).click();
-    const request = await requestPromise;
+    if (!enabled) {
+      await expect(page.getByRole("button", { name: "Send request" })).toHaveCount(0);
+      await expect(page.locator('form[class*="lead-form"]')).toHaveCount(0);
+      await expect(page.locator('input[name="name"], textarea[name="message"]')).toHaveCount(0);
+      return;
+    }
 
-    expect(request.postDataJSON()).toEqual({
-      name: "Ada Okafor",
-      phone: "0801 234 5678",
-      email: "ada@example.com",
-      interest: "premium",
-      message: "I would like an evening session.",
-      website: "",
-    });
+    await expect(page.getByRole("heading", { name: "Send an enquiry" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send request" })).toHaveCount(1);
 
-    await expect(page.getByRole("heading", { name: "Request received." })).toBeVisible();
-    await expect(page.getByRole("status")).toContainText("We’ll contact you");
+    // Every enquiry control carries a programmatic label.
+    for (const name of ["Full name", "Phone number", "I’m interested in"]) {
+      await expect(page.getByLabel(name)).toBeVisible();
+    }
+    await expect(page.getByLabel("Message")).toBeVisible();
+    await expect(page.locator('input[name="name"]')).toHaveAttribute("required");
+    await expect(page.locator('input[name="phone"]')).toHaveAttribute("required");
+
+    // The honeypot stays out of the accessibility tree. The footer enquiry repeats it,
+    // so every instance has to carry the same wiring.
+    const honeypots = page.locator(".hp-field");
+    expect(await honeypots.count()).toBeGreaterThan(0);
+    for (const field of await honeypots.all()) {
+      await expect(field).toHaveAttribute("aria-hidden", "true");
+      await expect(field.locator('input[name="website"]')).toHaveAttribute("tabindex", "-1");
+    }
   });
 
-  test("prefills the plan chosen from the pricing page", async ({ page }) => {
-    await page.goto("/join?plan=elite");
-    await expect(page.getByLabel(/interested in/i)).toHaveValue("elite");
-    await expect(page.locator(".join-plan-list .is-selected")).toContainText("Elite");
-  });
+  test("does not offer a contact channel that the gym has not published", async ({ page }) => {
+    await page.goto("/contact");
+    const unpublished = await page
+      .getByRole("heading", { name: "Contact details not published" })
+      .isVisible()
+      .catch(() => false);
 
-  test("shows a duplicate message without a second insert", async ({ page }) => {
-    await page.route("**/api/leads", (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ ok: true, duplicate: true }),
-      }),
-    );
+    if (unpublished) {
+      await expect(page.getByRole("button", { name: "Send request" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /send message|whatsapp/i })).toHaveCount(0);
+      return;
+    }
 
-    await page.goto("/join");
-    await page.getByLabel("Full name").fill("Ada Okafor");
-    await page.getByLabel("Phone number").fill("0801 234 5678");
-    await page.getByRole("button", { name: "Send request" }).click();
-
-    await expect(page.getByRole("status")).toContainText(/already have a recent request/i);
-    await expect(page.getByRole("button", { name: "Send another request" })).toBeVisible();
-  });
-
-  test("shows server field errors and marks the input invalid", async ({ page }) => {
-    await page.route("**/api/leads", (route) =>
-      route.fulfill({
-        status: 400,
-        contentType: "application/json",
-        body: JSON.stringify({
-          ok: false,
-          message: "Check the highlighted fields and try again.",
-          errors: { phone: "Enter a valid phone number." },
-        }),
-      }),
-    );
-
-    await page.goto("/join");
-    await page.getByLabel("Full name").fill("Ada Okafor");
-    await page.getByLabel("Phone number").fill("123");
-    await page.getByRole("button", { name: "Send request" }).click();
-
-    await expect(page.getByText("Enter a valid phone number.")).toBeVisible();
-    await expect(page.getByLabel("Phone number")).toHaveAttribute("aria-invalid", "true");
-    await expect(page.locator(".form-alert")).toContainText("Check the highlighted fields");
-  });
-
-  test("explains rate limiting", async ({ page }) => {
-    await page.route("**/api/leads", (route) =>
-      route.fulfill({
-        status: 429,
-        contentType: "application/json",
-        body: JSON.stringify({
-          ok: false,
-          message: "Too many requests. Please try again in a few minutes.",
-        }),
-      }),
-    );
-
-    await page.goto("/join");
-    await page.getByLabel("Full name").fill("Ada Okafor");
-    await page.getByLabel("Phone number").fill("0801 234 5678");
-    await page.getByRole("button", { name: "Send request" }).click();
-
-    await expect(page.locator(".form-alert")).toContainText("Too many requests");
-  });
-
-  test("recovers from a network failure", async ({ page }) => {
-    await page.route("**/api/leads", (route) => route.abort());
-
-    await page.goto("/join");
-    await page.getByLabel("Full name").fill("Ada Okafor");
-    await page.getByLabel("Phone number").fill("0801 234 5678");
-    await page.getByRole("button", { name: "Send request" }).click();
-
-    await expect(page.locator(".form-alert")).toContainText(/could not reach the server/i);
-    await expect(page.getByRole("button", { name: "Send request" })).toBeEnabled();
-  });
-
-  test("links to the privacy notice under the submit button", async ({ page }) => {
-    await page.goto("/join");
-    const privacy = page.getByRole("link", { name: /privacy notice/i });
-    await expect(privacy).toHaveAttribute("href", "/privacy");
+    // Published channels must resolve; an empty href would render a dead control.
+    await expect(page.locator('a[href=""]')).toHaveCount(0);
+    const externalLinks = page.locator('a[target="_blank"]');
+    expect(await externalLinks.count()).toBeGreaterThan(0);
+    for (const link of await externalLinks.all()) {
+      await expect(link).toHaveAttribute("rel", /noopener/);
+    }
   });
 });

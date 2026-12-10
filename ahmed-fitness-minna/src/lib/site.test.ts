@@ -11,16 +11,23 @@ describe("getSiteUrl", () => {
     expect(getSiteUrl()).toBe("https://gym.example");
   });
 
-  it("falls back to the template domain", () => {
+  it("uses a local URL in development when no canonical URL is configured", () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
-    expect(getSiteUrl()).toBe("https://example.com");
+    vi.stubEnv("NODE_ENV", "development");
+    expect(getSiteUrl()).toBe("http://localhost:3000");
+  });
+
+  it("fails clearly in production when no canonical URL is configured", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
+    vi.stubEnv("NODE_ENV", "production");
+    expect(() => getSiteUrl()).toThrow(/NEXT_PUBLIC_SITE_URL is required in production/);
   });
 });
 
 describe("getWhatsAppHref", () => {
   it("keeps digits and encodes the message", () => {
-    expect(getWhatsAppHref("+234 800 000 0000", "Hi Coach, I'd like a trial")).toBe(
-      "https://wa.me/2348000000000?text=Hi%20Coach%2C%20I'd%20like%20a%20trial",
+    expect(getWhatsAppHref("+234 801 234 5678", "Hello LAMAR FITNESS")).toBe(
+      "https://wa.me/2348012345678?text=Hello%20LAMAR%20FITNESS",
     );
   });
 

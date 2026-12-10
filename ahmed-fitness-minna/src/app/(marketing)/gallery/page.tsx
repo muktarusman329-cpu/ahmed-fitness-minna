@@ -10,9 +10,8 @@ export async function generateMetadata() {
   const content = await getContent();
   return pageMetadata({
     title: "Gallery",
-    description: `A look inside ${content.brand.name}: the training floor, equipment and spaces.`,
+    description: `Images published by ${content.brand.name}.`,
     path: "/gallery",
-    ogImage: "/og/gallery.png",
   });
 }
 
@@ -23,7 +22,7 @@ export default async function GalleryPage() {
     <>
       <PageHeader
         title="Gallery"
-        intro="The floor, the equipment and the spaces you will use. Open any image for a closer look."
+        intro="Published images."
       />
 
       <Section>
@@ -31,13 +30,13 @@ export default async function GalleryPage() {
           <GalleryGrid items={content.gallery} />
         ) : (
           <EmptyState
-            title="Photos are on the way"
-            body="The gallery is being updated with real images of the gym. Contact us if you would like to visit first."
+            title="No images published"
+            body="No gym images have been assigned to the gallery."
           />
         )}
       </Section>
 
-      <CtaBand content={content} />
+      <CtaBand />
     </>
   );
 }

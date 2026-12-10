@@ -10,9 +10,8 @@ export async function generateMetadata() {
   const content = await getContent();
   return pageMetadata({
     title: "Trainers",
-    description: `Meet the coaches at ${content.brand.name}. Clear instruction, small groups and programming that moves at your pace.`,
+    description: `Trainer information for ${content.brand.name}.`,
     path: "/trainers",
-    ogImage: "/og/trainers.png",
   });
 }
 
@@ -23,7 +22,7 @@ export default async function TrainersPage() {
     <>
       <PageHeader
         title="Trainers"
-        intro="Coaches who teach the basics properly, watch your form and remember what you are working towards."
+        intro="Published trainer profiles."
       />
 
       <Section>
@@ -37,13 +36,13 @@ export default async function TrainersPage() {
           </ul>
         ) : (
           <EmptyState
-            title="Coach profiles are being updated"
-            body="The coaching team is being confirmed. Contact the gym to ask who is running each session."
+            title="Trainer profiles not published"
+            body="Trainer profiles have not been configured."
           />
         )}
       </Section>
 
-      <CtaBand content={content} />
+      <CtaBand />
     </>
   );
 }

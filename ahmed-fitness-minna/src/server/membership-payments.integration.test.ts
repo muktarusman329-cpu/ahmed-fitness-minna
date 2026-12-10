@@ -1,0 +1,786 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { randomBytes } from "node:crypto";
+import { MongoClient, ObjectId, type Db } from "mongodb";
+import { MongoMemoryReplSet } from "mongodb-memory-server";
+
+import type { AuthActor } from "@/lib/authorization";
+import { ensureDatabaseIndexGroup } from "@/lib/database-initialization";
+import { GYM_ID } from "@/server/identity";
+import {
+  initializeMemberCheckout,
+  processPaystackWebhookEvent,
+  verifyMemberPayment,
+} from "@/server/membership-payments";
+import {
+  addMembershipDuration,
+  cancelMemberSubscription,
+  checkMembershipAccess,
+  getAdminPayments,
+  getMemberMembershipData,
+} from "@/server/membership-service";
+
+let replSet: MongoMemoryReplSet;
+let client: MongoClient;
+let dbSeq = 0;
+let providerTxId = 10_000;
+
+beforeAll(async () => {
+  replSet = await MongoMemoryReplSet.create({
+    replSet: { count: 1, storageEngine: "wiredTiger" },
+    // Keep the on-disk footprint small enough for constrained machines.
+    instanceOpts: [{ args: ["--oplogSize", "64"] }],
+  });
+  client = await MongoClient.connect(replSet.getUri());
+}, 180_000);
+
+afterAll(async () => {
+  await client?.close();
+  await replSet?.stop();
+}, 120_000);
+
+const fetchMock = vi.fn();
+
+beforeEach(() => {
+  vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_integration_secret_key");
+  vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://gym.example");
+  vi.stubGlobal("fetch", fetchMock);
+  fetchMock.mockReset();
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+function freshDb(): Db {
+  dbSeq += 1;
+  return client.db(`money_path_${Date.now()}_${dbSeq}`);
+}
+
+function makeReference(): string {
+  return `AF-${randomBytes(18).toString("hex")}`;
+}
+
+function makeActor(userId: string, role: AuthActor["role"] = "Member"): AuthActor {
+  return {
+    userId,
+    name: "Integration Member",
+    email: "member@example.com",
+    role,
+    permissions: [],
+    twoFactorEnabled: true,
+  };
+}
+
+const planSnapshot = {
+  name: "Monthly Plan",
+  description: "",
+  priceNaira: 25_000,
+  duration: 1,
+  durationUnit: "month" as const,
+  benefits: ["Gym access"],
+  accessRestrictions: {
+    allowedWeekdays: [] as number[],
+    timeWindows: [] as { start: string; end: string }[],
+    timezone: "",
+    allowedFacilityIds: [] as string[],
+  },
+};
+
+async function seedMember(db: Db, userId: string): Promise<void> {
+  const now = new Date();
+  await db.collection("user").insertOne({
+    _id: new ObjectId(userId),
+    name: "Integration Member",
+    email: `${userId.slice(-8)}@example.com`,
+    emailVerified: true,
+    createdAt: now,
+  });
+  await db.collection("roleAssignments").insertOne({
+    gymId: GYM_ID,
+    userId,
+    role: "Member",
+    permissions: [],
+    assignedBy: null,
+    assignedAt: now,
+    updatedAt: now,
+  });
+}
+
+async function seedPublishedPlan(db: Db): Promise<ObjectId> {
+  const _id = new ObjectId();
+  const now = new Date();
+  await db.collection("membershipPlans").insertOne({
+    _id,
+    gymId: GYM_ID,
+    status: "published",
+    createdBy: "owner",
+    ...planSnapshot,
+    displayOrder: 0,
+    createdAt: now,
+    updatedAt: now,
+  });
+  return _id;
+}
+
+async function seedPendingPurchase(db: Db, memberUserId: string, reference: string) {
+  const now = new Date();
+  const subscriptionId = new ObjectId();
+  const planId = new ObjectId();
+  const memberProfileId = new ObjectId();
+  const amountKobo = planSnapshot.priceNaira * 100;
+  const idempotencyKey = new ObjectId().toHexString();
+  await db.collection("subscriptions").insertOne({
+    _id: subscriptionId,
+    gymId: GYM_ID,
+    memberUserId,
+    memberProfileId,
+    planId,
+    planSnapshot,
+    paymentReference: reference,
+    idempotencyKey,
+    status: "pending",
+    amountKobo,
+    currency: "NGN",
+    startsAt: null,
+    expiresAt: null,
+    createdAt: now,
+    updatedAt: now,
+  });
+  const _paymentId = new ObjectId();
+  await db.collection("paymentTransactions").insertOne({
+    _id: _paymentId,
+    gymId: GYM_ID,
+    memberUserId,
+    memberProfileId,
+    subscriptionId,
+    planId,
+    reference,
+    idempotencyKey,
+    provider: "paystack",
+    status: "pending",
+    amountKobo,
+    currency: "NGN",
+    initializationState: "ready",
+    createdAt: now,
+    updatedAt: now,
+  });
+  return { paymentId: _paymentId, subscriptionId, amountKobo };
+}
+
+function stubVerifyProvider(options: {
+  reference: string;
+  amount: number;
+  status?: string;
+  currency?: string;
+  barrier?: boolean;
+}): void {
+  let arrived = 0;
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  fetchMock.mockImplementation(async () => {
+    if (options.barrier) {
+      // Hold every caller until both have fetched, forcing the two flows to be
+      // inside activation at the same instant.
+      arrived += 1;
+      if (arrived >= 2) release();
+      await gate;
+    }
+    providerTxId += 1;
+    return new Response(
+      JSON.stringify({
+        status: true,
+        data: {
+          status: options.status ?? "success",
+          reference: options.reference,
+          amount: options.amount,
+          currency: options.currency ?? "NGN",
+          id: providerTxId,
+          paid_at: new Date().toISOString(),
+        },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  });
+}
+
+function stubInitializeProvider(): void {
+  fetchMock.mockImplementation(async (_input, init) => {
+    const body = JSON.parse(String((init as RequestInit | undefined)?.body));
+    return new Response(
+      JSON.stringify({
+        status: true,
+        data: {
+          authorization_url: `https://checkout.paystack.com/${body.reference}`,
+          reference: body.reference,
+        },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  });
+}
+
+type Fault = {
+  collection: string;
+  method: "insertOne" | "updateOne";
+  match?: (args: unknown[]) => boolean;
+};
+
+// Wraps the real Db so a single targeted write can be made to fail while every
+// other operation still hits MongoDB.
+function faultyDb(db: Db, fault: Fault): Db {
+  return {
+    collection(name: string) {
+      const collection = db.collection(name);
+      if (name !== fault.collection) return collection;
+      return new Proxy(collection, {
+        get(target, property) {
+          const value = Reflect.get(target, property, target);
+          if (property === fault.method) {
+            return async (...args: unknown[]) => {
+              if (!fault.match || fault.match(args)) {
+                throw new Error(`injected ${fault.method} failure on ${fault.collection}`);
+              }
+              return Reflect.apply(value as (...a: unknown[]) => unknown, target, args);
+            };
+          }
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    },
+  } as unknown as Db;
+}
+
+async function readState(db: Db, paymentId: ObjectId, subscriptionId: ObjectId) {
+  const [payment, subscription, verifiedAudits] = await Promise.all([
+    db.collection("paymentTransactions").findOne({ _id: paymentId }),
+    db.collection("subscriptions").findOne({ _id: subscriptionId }),
+    db.collection("auditLogs").countDocuments({ action: "membership.payment.verified" }),
+  ]);
+  return { payment, subscription, verifiedAudits };
+}
+
+describe("real index guarantees", () => {
+  it("creates the unique indexes that enforce the money-path guarantees", async () => {
+    const db = freshDb();
+    await ensureDatabaseIndexGroup(db, "membership");
+
+    const subscriptionIndexes = await db.collection("subscriptions").listIndexes().toArray();
+    const pendingIndex = subscriptionIndexes.find(
+      (index) => index.name === "subscriptions_one_pending_per_member",
+    );
+    expect(pendingIndex).toMatchObject({
+      unique: true,
+      partialFilterExpression: { status: "pending" },
+    });
+
+    const paymentIndexes = await db.collection("paymentTransactions").listIndexes().toArray();
+    expect(paymentIndexes.find((i) => i.name === "paymentTransactions_gym_reference_unique")?.unique)
+      .toBe(true);
+    expect(
+      paymentIndexes.find((i) => i.name === "paymentTransactions_member_idempotency_unique")?.unique,
+    ).toBe(true);
+    expect(
+      paymentIndexes.find((i) => i.name === "paymentTransactions_provider_id_unique")?.unique,
+    ).toBe(true);
+  }, 60_000);
+});
+
+describe("real concurrency", () => {
+  it("activates exactly once when a webhook and a verify race", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    const reference = makeReference();
+    const { paymentId, subscriptionId, amountKobo } = await seedPendingPurchase(
+      db,
+      memberId,
+      reference,
+    );
+    stubVerifyProvider({ reference, amount: amountKobo, barrier: true });
+
+    const [webhookResult, verifyResult] = await Promise.all([
+      processPaystackWebhookEvent({ event: "charge.success", data: { reference } }, db),
+      verifyMemberPayment(makeActor(memberId), reference, db),
+    ]);
+
+    expect(webhookResult).toBe("processed");
+    expect(verifyResult.status).toBe("succeeded");
+
+    const state = await readState(db, paymentId, subscriptionId);
+    expect(state.payment?.status).toBe("succeeded");
+    expect(state.subscription?.status).toBe("active");
+    expect(state.payment?.membershipStartsAt?.getTime()).toBe(
+      state.subscription?.startsAt?.getTime(),
+    );
+    expect(state.payment?.membershipExpiresAt?.getTime()).toBe(
+      state.subscription?.expiresAt?.getTime(),
+    );
+    expect(state.subscription?.expiresAt?.getTime()).toBe(
+      addMembershipDuration(state.subscription?.startsAt as Date, 1, "month").getTime(),
+    );
+    expect(state.verifiedAudits).toBe(1);
+  }, 60_000);
+
+  it("stays activated once across repeated webhook deliveries", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    const reference = makeReference();
+    const { paymentId, subscriptionId, amountKobo } = await seedPendingPurchase(
+      db,
+      memberId,
+      reference,
+    );
+    stubVerifyProvider({ reference, amount: amountKobo });
+
+    const event = { event: "charge.success", data: { reference } };
+    await expect(processPaystackWebhookEvent(event, db)).resolves.toBe("processed");
+    await expect(processPaystackWebhookEvent(event, db)).resolves.toBe("processed");
+    await expect(processPaystackWebhookEvent(event, db)).resolves.toBe("processed");
+
+    const state = await readState(db, paymentId, subscriptionId);
+    expect(state.payment?.status).toBe("succeeded");
+    expect(state.subscription?.status).toBe("active");
+    expect(state.verifiedAudits).toBe(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  }, 60_000);
+
+  it("lets only one of two concurrent checkouts start, via the pending unique index", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    await seedMember(db, memberId);
+    const planId = await seedPublishedPlan(db);
+    stubInitializeProvider();
+    const actor = makeActor(memberId);
+
+    const results = await Promise.allSettled([
+      initializeMemberCheckout(
+        actor,
+        { planId: planId.toHexString(), idempotencyKey: "11111111-1111-4111-8111-111111111111" },
+        db,
+      ),
+      initializeMemberCheckout(
+        actor,
+        { planId: planId.toHexString(), idempotencyKey: "22222222-2222-4222-8222-222222222222" },
+        db,
+      ),
+    ]);
+
+    const fulfilled = results.filter((result) => result.status === "fulfilled");
+    const rejected = results.filter((result) => result.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(Error);
+    expect(((rejected[0] as PromiseRejectedResult).reason as Error).message).toMatch(/already pending/i);
+
+    expect(
+      await db.collection("subscriptions").countDocuments({ memberUserId: memberId }),
+    ).toBe(1);
+    expect(
+      await db.collection("paymentTransactions").countDocuments({ memberUserId: memberId }),
+    ).toBe(1);
+  }, 60_000);
+});
+
+describe("partial failure during activation", () => {
+  const faults: {
+    label: string;
+    fault: Fault;
+    afterPaymentStatus: "pending" | "succeeded";
+    afterSubscriptionStatus: "pending" | "active";
+    expectedVerifiedAuditsAfterRetry: number;
+  }[] = [
+    {
+      label: "the payment success write",
+      fault: {
+        collection: "paymentTransactions",
+        method: "updateOne",
+        match: (args) => (args[0] as { status?: string } | undefined)?.status === "pending",
+      },
+      afterPaymentStatus: "pending",
+      afterSubscriptionStatus: "pending",
+      expectedVerifiedAuditsAfterRetry: 1,
+    },
+    {
+      label: "the subscription activation write",
+      fault: { collection: "subscriptions", method: "updateOne" },
+      afterPaymentStatus: "pending",
+      afterSubscriptionStatus: "pending",
+      expectedVerifiedAuditsAfterRetry: 1,
+    },
+    {
+      label: "the verified audit write",
+      fault: {
+        collection: "auditLogs",
+        method: "insertOne",
+        match: (args) =>
+          (args[0] as { action?: string } | undefined)?.action === "membership.payment.verified",
+      },
+      afterPaymentStatus: "pending",
+      afterSubscriptionStatus: "pending",
+      expectedVerifiedAuditsAfterRetry: 1,
+    },
+  ];
+
+  it.each(faults)(
+    "recovers after failing $label then retrying",
+    async ({
+      fault,
+      afterPaymentStatus,
+      afterSubscriptionStatus,
+      expectedVerifiedAuditsAfterRetry,
+    }) => {
+      const db = freshDb();
+      const memberId = new ObjectId().toHexString();
+      const reference = makeReference();
+      const { paymentId, subscriptionId, amountKobo } = await seedPendingPurchase(
+        db,
+        memberId,
+        reference,
+      );
+      stubVerifyProvider({ reference, amount: amountKobo });
+      const actor = makeActor(memberId);
+
+      await expect(verifyMemberPayment(actor, reference, faultyDb(db, fault))).rejects.toThrow();
+
+      const afterFailure = await readState(db, paymentId, subscriptionId);
+      expect(afterFailure.payment?.status).toBe(afterPaymentStatus);
+      expect(afterFailure.subscription?.status).toBe(afterSubscriptionStatus);
+      expect(afterFailure.verifiedAudits).toBe(0);
+      if (afterSubscriptionStatus === "active") {
+        await expect(checkMembershipAccess({ memberUserId: memberId }, db)).resolves.toMatchObject({
+          eligible: true,
+          reason: "active",
+        });
+      } else {
+        // Payment may or may not have committed, but the member is locked out
+        // until a retry succeeds.
+        await expect(checkMembershipAccess({ memberUserId: memberId }, db)).resolves.toMatchObject({
+          eligible: false,
+          reason: "not_found",
+        });
+      }
+
+      const retried = await verifyMemberPayment(actor, reference, db);
+      expect(retried.status).toBe("succeeded");
+
+      const finalState = await readState(db, paymentId, subscriptionId);
+      expect(finalState.payment?.status).toBe("succeeded");
+      expect(finalState.subscription?.status).toBe("active");
+      expect(finalState.subscription?.expiresAt?.getTime()).toBe(
+        addMembershipDuration(finalState.subscription?.startsAt as Date, 1, "month").getTime(),
+      );
+      expect(finalState.verifiedAudits).toBe(expectedVerifiedAuditsAfterRetry);
+      await expect(checkMembershipAccess({ memberUserId: memberId }, db)).resolves.toMatchObject({
+        eligible: true,
+        reason: "active",
+      });
+    },
+    60_000,
+  );
+});
+
+describe("abandoned checkout", () => {
+  it("keeps a stale pending purchase blocking the member until it is reconciled", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    await seedMember(db, memberId);
+    const planId = await seedPublishedPlan(db);
+    stubInitializeProvider();
+    const actor = makeActor(memberId);
+
+    await initializeMemberCheckout(
+      actor,
+      { planId: planId.toHexString(), idempotencyKey: "11111111-1111-4111-8111-111111111111" },
+      db,
+    );
+
+    // Simulate an abandoned checkout that nobody ever completes or cleans up,
+    // aged well past any plausible inactivity window.
+    const longAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    await db
+      .collection("subscriptions")
+      .updateOne({ memberUserId: memberId }, { $set: { createdAt: longAgo, updatedAt: longAgo } });
+    await db
+      .collection("paymentTransactions")
+      .updateOne({ memberUserId: memberId }, { $set: { createdAt: longAgo, updatedAt: longAgo } });
+
+    // There is no time-based expiry: a month-old pending purchase still blocks
+    // a brand new checkout.
+    await expect(
+      initializeMemberCheckout(
+        actor,
+        { planId: planId.toHexString(), idempotencyKey: "22222222-2222-4222-8222-222222222222" },
+        db,
+      ),
+    ).rejects.toThrow(/already pending/i);
+
+    // The member can see the pending purchase...
+    const memberView = await getMemberMembershipData(actor, db);
+    expect(memberView.pendingCheckout).not.toBeNull();
+    expect(memberView.pendingCheckout?.reference).toBeTruthy();
+    // ...and an admin can see it in the payments directory...
+    const adminView = await getAdminPayments(
+      makeActor("admin-user", "Owner"),
+      { status: "pending" },
+      db,
+    );
+    expect(adminView.payments.map((payment) => payment.status)).toContain("pending");
+    // ...but neither has a re-verify/reconcile action, and the member cannot
+    // cancel a subscription that is still pending.
+    const pendingSubscription = memberView.subscriptions.find((entry) => entry.status === "pending");
+    expect(pendingSubscription).toBeDefined();
+    await expect(
+      cancelMemberSubscription(actor, pendingSubscription?.id as string, db),
+    ).rejects.toThrow(/Current subscription not found/i);
+
+    // Only marking the stale purchase failed (what a reconciliation would do)
+    // releases the member to pay again.
+    await db
+      .collection("subscriptions")
+      .updateOne({ memberUserId: memberId, status: "pending" }, { $set: { status: "failed" } });
+    await db
+      .collection("paymentTransactions")
+      .updateOne({ memberUserId: memberId, status: "pending" }, { $set: { status: "failed" } });
+
+    const retriedCheckout = await initializeMemberCheckout(
+      actor,
+      { planId: planId.toHexString(), idempotencyKey: "33333333-3333-4333-8333-333333333333" },
+      db,
+    );
+    expect(retriedCheckout.status).toBe("pending");
+    expect(retriedCheckout.authorizationUrl).toContain("checkout.paystack.com");
+  }, 60_000);
+});
+
+describe("late success", () => {
+  async function markPurchaseFailed(db: Db, paymentId: ObjectId, subscriptionId: ObjectId) {
+    await db
+      .collection("paymentTransactions")
+      .updateOne({ _id: paymentId }, { $set: { status: "failed", failureCode: "provider_failed" } });
+    await db
+      .collection("subscriptions")
+      .updateOne({ _id: subscriptionId }, { $set: { status: "failed" } });
+  }
+
+  async function seedActiveSubscription(db: Db, memberUserId: string): Promise<ObjectId> {
+    const now = new Date();
+    const _id = new ObjectId();
+    await db.collection("subscriptions").insertOne({
+      _id,
+      gymId: GYM_ID,
+      memberUserId,
+      memberProfileId: new ObjectId(),
+      planId: new ObjectId(),
+      planSnapshot,
+      paymentReference: makeReference(),
+      idempotencyKey: new ObjectId().toHexString(),
+      status: "active",
+      amountKobo: planSnapshot.priceNaira * 100,
+      currency: "NGN",
+      startsAt: new Date(now.getTime() - 24 * 60 * 60 * 1000),
+      expiresAt: new Date(now.getTime() + 20 * 24 * 60 * 60 * 1000),
+      activatedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return _id;
+  }
+
+  it("records a provider success for a failed payment for review and grants no access", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    await seedMember(db, memberId);
+    const reference = makeReference();
+    const { paymentId, subscriptionId, amountKobo } = await seedPendingPurchase(
+      db,
+      memberId,
+      reference,
+    );
+    await markPurchaseFailed(db, paymentId, subscriptionId);
+    // Paystack later reports the charge actually succeeded.
+    stubVerifyProvider({ reference, amount: amountKobo });
+
+    const result = await verifyMemberPayment(makeActor(memberId), reference, db);
+
+    expect(result.status).toBe("failed");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const payment = await db.collection("paymentTransactions").findOne({ _id: paymentId });
+    expect(payment?.status).toBe("failed");
+    expect(payment?.requiresReview).toBe(true);
+    expect(payment?.lateSuccessDetectedAt).toBeInstanceOf(Date);
+    expect(payment?.lateSuccessReferenceMatched).toBe(true);
+    expect(
+      await db
+        .collection("auditLogs")
+        .countDocuments({ action: "membership.payment.late-success.detected" }),
+    ).toBe(1);
+    const subscription = await db.collection("subscriptions").findOne({ _id: subscriptionId });
+    expect(subscription?.status).toBe("failed");
+    await expect(checkMembershipAccess({ memberUserId: memberId }, db)).resolves.toMatchObject({
+      eligible: false,
+      reason: "not_found",
+    });
+
+    // The review flag surfaces in the admin payments directory.
+    const adminView = await getAdminPayments(makeActor("admin-user", "Owner"), { status: "all" }, db);
+    expect(adminView.payments.find((entry) => entry.reference === reference)).toMatchObject({
+      status: "failed",
+      requiresReview: true,
+    });
+  }, 60_000);
+
+  it("does not disturb an existing active subscription or create a second one", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    await seedMember(db, memberId);
+    const activeSubscriptionId = await seedActiveSubscription(db, memberId);
+    const reference = makeReference();
+    const { paymentId, subscriptionId, amountKobo } = await seedPendingPurchase(
+      db,
+      memberId,
+      reference,
+    );
+    await markPurchaseFailed(db, paymentId, subscriptionId);
+    stubVerifyProvider({ reference, amount: amountKobo });
+
+    await expect(verifyMemberPayment(makeActor(memberId), reference, db)).resolves.toMatchObject({
+      status: "failed",
+    });
+
+    const activeSubscriptions = await db
+      .collection("subscriptions")
+      .find({ memberUserId: memberId, status: "active" })
+      .toArray();
+    expect(activeSubscriptions).toHaveLength(1);
+    expect(activeSubscriptions[0]?._id.toHexString()).toBe(activeSubscriptionId.toHexString());
+    await expect(checkMembershipAccess({ memberUserId: memberId }, db)).resolves.toMatchObject({
+      eligible: true,
+      reason: "active",
+    });
+  }, 60_000);
+
+  it("records a late success delivered again by webhook", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    const reference = makeReference();
+    const { paymentId, subscriptionId, amountKobo } = await seedPendingPurchase(
+      db,
+      memberId,
+      reference,
+    );
+    await markPurchaseFailed(db, paymentId, subscriptionId);
+    stubVerifyProvider({ reference, amount: amountKobo });
+
+    await expect(
+      processPaystackWebhookEvent({ event: "charge.success", data: { reference } }, db),
+    ).resolves.toBe("processed");
+
+    const payment = await db.collection("paymentTransactions").findOne({ _id: paymentId });
+    expect(payment?.status).toBe("failed");
+    expect(payment?.requiresReview).toBe(true);
+    expect(
+      await db
+        .collection("auditLogs")
+        .countDocuments({ action: "membership.payment.late-success.detected" }),
+    ).toBe(1);
+  }, 60_000);
+});
+
+describe("transaction capability", () => {
+  function transactionalDocuments(now: Date) {
+    const memberId = new ObjectId().toHexString();
+    const reference = makeReference();
+    const subscriptionId = new ObjectId();
+    const planId = new ObjectId();
+    return {
+      subscription: {
+        _id: subscriptionId,
+        gymId: GYM_ID,
+        memberUserId: memberId,
+        memberProfileId: new ObjectId(),
+        planId,
+        planSnapshot,
+        paymentReference: reference,
+        idempotencyKey: new ObjectId().toHexString(),
+        status: "pending",
+        amountKobo: planSnapshot.priceNaira * 100,
+        currency: "NGN",
+        startsAt: null,
+        expiresAt: null,
+        createdAt: now,
+        updatedAt: now,
+      },
+      payment: {
+        _id: new ObjectId(),
+        gymId: GYM_ID,
+        memberUserId: memberId,
+        memberProfileId: new ObjectId(),
+        subscriptionId,
+        planId,
+        reference,
+        idempotencyKey: new ObjectId().toHexString(),
+        provider: "paystack",
+        status: "pending",
+        amountKobo: planSnapshot.priceNaira * 100,
+        currency: "NGN",
+        createdAt: now,
+        updatedAt: now,
+      },
+      audit: {
+        gymId: GYM_ID,
+        actorUserId: memberId,
+        targetUserId: memberId,
+        action: "membership.payment.verified",
+        occurredAt: now,
+        changedSections: ["payment:succeeded", "subscription:active"],
+      },
+    };
+  }
+
+  it("commits payment, subscription and audit atomically", async () => {
+    const db = freshDb();
+    await ensureDatabaseIndexGroup(db, "membership");
+    const { subscription, payment, audit } = transactionalDocuments(new Date());
+    const session = client.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await db.collection("subscriptions").insertOne(subscription, { session });
+        await db.collection("paymentTransactions").insertOne(payment, { session });
+        await db.collection("auditLogs").insertOne(audit, { session });
+      });
+    } finally {
+      await session.endSession();
+    }
+    expect(await db.collection("subscriptions").countDocuments()).toBe(1);
+    expect(await db.collection("paymentTransactions").countDocuments()).toBe(1);
+    expect(await db.collection("auditLogs").countDocuments()).toBe(1);
+  }, 60_000);
+
+  it("rolls back payment and audit when the subscription write fails", async () => {
+    const db = freshDb();
+    await ensureDatabaseIndexGroup(db, "membership");
+    const { subscription, payment, audit } = transactionalDocuments(new Date());
+    const session = client.startSession();
+    try {
+      await expect(
+        session.withTransaction(async () => {
+          await db.collection("paymentTransactions").insertOne(payment, { session });
+          await db.collection("auditLogs").insertOne(audit, { session });
+          // A duplicate key on the unique pending index aborts the transaction.
+          await db.collection("subscriptions").insertOne(subscription, { session });
+          await db.collection("subscriptions").insertOne(subscription, { session });
+        }),
+      ).rejects.toThrow();
+    } finally {
+      await session.endSession();
+    }
+    expect(await db.collection("subscriptions").countDocuments()).toBe(0);
+    expect(await db.collection("paymentTransactions").countDocuments()).toBe(0);
+    expect(await db.collection("auditLogs").countDocuments()).toBe(0);
+  }, 60_000);
+});
