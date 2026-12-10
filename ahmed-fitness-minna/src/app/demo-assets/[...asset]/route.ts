@@ -17,8 +17,9 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ asset: string[] }> },
 ) {
-  // Demo imagery lives outside public/ so it can never be copied into a
-  // production build, even while the repository is deployed from locally.
+  // Demo imagery lives in test-fixtures/, outside public/, so it can never be copied into a
+  // production build even while the repository is deployed from locally. The URL prefix stays
+  // /demo-assets so seed data and test fixtures keep their existing paths.
   if (!isDemoContentEnabled()) {
     return NextResponse.json({ message: "Not found." }, { status: 404 });
   }
@@ -33,7 +34,7 @@ export async function GET(
     return NextResponse.json({ message: "Not found." }, { status: 404 });
   }
 
-  const root = path.join(process.cwd(), "demo-assets");
+  const root = path.join(process.cwd(), "test-fixtures", "demo-assets");
   const filePath = path.resolve(root, relativePath);
   const contentType = CONTENT_TYPES[path.extname(filePath).toLowerCase()];
   if (!contentType || !filePath.startsWith(`${root}${path.sep}`)) {
