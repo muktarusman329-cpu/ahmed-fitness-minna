@@ -12,6 +12,11 @@ test-results
 .shots
 .demo-data
 
+# Scratch artefacts from image and design work; they are regenerated, never committed.
+*.tmp.png
+*.tmp.mjs
+*.tmp.html
+
 # Generated design-audit output, except the committed regression budget.
 .design-qa/*
 !.design-qa/audit-baseline.json
