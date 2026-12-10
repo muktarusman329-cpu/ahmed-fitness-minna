@@ -194,8 +194,8 @@ do not raise a heading above 700 to make it feel important.
 | Asset | Role | Where it is used |
 | --- | --- | --- |
 | `public/content/logo-full.png` | white horizontal LAMAR lockup, dark surfaces | `gym.config.ts` → `brand.logo` |
-| `public/content/brand/lamar-logo-dark.png` | dark-ink lockup; intended role unconfirmed | nothing — and the file is untracked in Git |
-| `public/content/brand/lamar-mark.png` | standalone LF symbol for compact dark tiles | `LogoMark` fallback — and the file is untracked in Git |
+| `public/content/brand/lamar-logo-dark.png` | dark-ink lockup for light surfaces | `gym.config.ts` → `brand.logoOnLight`, read by `Logo surface="light"` |
+| `public/content/brand/lamar-mark.png` | standalone LF symbol for compact dark tiles | `LogoMark` fallback via `BUNDLED_MARK` in `ui/Logo` |
 | `public/content/logo.png` | square monogram: favicon, metadata, light tiles | `brand.favicon` |
 
 `Logo` and `LogoMark` read the config/CMS brand fields (`brand.logo`, `brand.logoOnLight`,
@@ -219,10 +219,12 @@ What this audit closed, and what it deliberately left for the brand owner:
   `e2e/brand-identity.spec.ts` asserts the head links a manifest, that every icon the manifest
   declares is actually served as a PNG, and that the tab icon and Apple touch icon are the one
   configured `brand.favicon`.
-- **Open — needs a Git decision.** `public/content/brand/` is untracked. `Logo.tsx` falls back to
-  `lamar-mark.png` in committed source, so a fresh clone renders a broken mark until those two
-  files are added. `lamar-logo-dark.png` is referenced by nothing in source and the seed sets
-  `brand.logoOnLight: null`, so its intended appearance is unconfirmed; it was left alone.
+- **Closed — brand files are tracked.** `public/content/brand/lamar-mark.png` and
+  `lamar-logo-dark.png` were untracked while `Logo.tsx` fell back to the mark in committed source,
+  so a fresh clone rendered a broken compact mark. Both are now in Git, so the fallback and the
+  light-surface lockup resolve on a clean checkout. `lamar-logo-dark.png` is wired through
+  `gym.config.ts` → `brand.logoOnLight` and read by `Logo surface="light"`; the demo seed sets that
+  field to `null`, which is what made it look unreferenced.
 - **Open — no social sharing image.** `pageMetadata` already emits `openGraph` and `twitter` cards
   on every marketing route from `seo.ogImage`, so the metadata side is done. What is missing is
   the artwork: the only file the seed points at is a 1792×1024 SAMPLE render, while
