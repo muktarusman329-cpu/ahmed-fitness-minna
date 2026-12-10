@@ -1,0 +1,176 @@
+version: 1
+
+project:
+  name: ahmed-fitness-minna
+  baseUrl: http://localhost:3000
+  outputDir: .design-qa
+  appCommand: npm run dev
+  appReadyUrl: http://localhost:3000
+  appReadyTimeoutMs: 120000
+
+code:
+  include:
+    - src/**/*.{ts,tsx,css}
+
+components:
+  # Single source of truth for shared UI. There is no third-party component library.
+  libraryImportPatterns:
+    - "@/components/ui/"
+    - "@/components/media/"
+  allowedRawElementFiles:
+    - "src/components/ui/**"
+    - "src/components/media/**"
+    - "src/components/skeletons/**"
+  # Raw elements elsewhere are not silently allowed: DESIGN.md keeps the reviewed list of named
+  # exceptions (honeypots, file pickers, OTP digits, dismiss scrims, geometry-owning chrome). An
+  # audit hit there needs a matching entry in that paragraph, not a new glob here.
+  rawElementPolicy:
+    button: prefer-design-system
+    input: prefer-design-system
+    select: prefer-design-system
+    textarea: prefer-design-system
+    dialog: prefer-design-system
+    table: allow
+  # Machine-readable mirror of the "Accepted exceptions to rule 1" paragraph in DESIGN.md.
+  # scripts/design-audit.mjs skips a raw hit only when the file matches and, when given,
+  # `match` appears in that element's opening tag. Adding an entry here means adding the
+  # matching sentence to DESIGN.md — the prose stays the reviewed record.
+  rawElementExceptions:
+    - file: "src/components/forms/LeadForm.tsx"
+      match: "website"
+      reason: "aria-hidden honeypot (DESIGN.md rule 1 exceptions)"
+    - file: "src/components/forms/NewsletterForm.tsx"
+      match: "website"
+      reason: "aria-hidden honeypot (DESIGN.md rule 1 exceptions)"
+    - file: "src/components/forms/NewsletterForm.tsx"
+      match: "consent"
+      reason: "checkbox inside its labelling label"
+    - file: "src/components/auth/EmailCodeForm.tsx"
+      reason: "six single-character OTP digit inputs"
+    - file: "src/components/auth/AuthForms.tsx"
+      match: "auth-password-toggle"
+      reason: "absolutely positioned inside its auth-field"
+    - file: "src/components/auth/AuthForms.tsx"
+      match: "auth-oauth-button"
+      reason: "submits a native POST to the OAuth endpoint"
+    - file: "src/components/auth/GoogleAuthButton.tsx"
+      reason: "submits a native POST to the OAuth endpoint"
+    - file: "src/components/admin/GlobalSearch.tsx"
+      reason: "combobox/listbox pair plus admin-search__option results"
+    - file: "src/components/home/HeroCarousel.tsx"
+      match: "hero__dot"
+      reason: "carousel indicator dots"
+    - file: "src/components/motion/BackToTop.tsx"
+      reason: "fixed-position control that owns its geometry"
+    - file: "src/components/gallery/GalleryGrid.tsx"
+      reason: "gallery tile and lightbox chrome owns its geometry"
+    - file: "src/components/auth/DashboardShell.tsx"
+      reason: "admin topbar/sidebar chrome owns its geometry"
+    - file: "src/components/workspace/RoleWorkspaceShell.tsx"
+      reason: "scrim/menu pair owns its geometry"
+    - file: "src/components/workspace/WorkspaceSidebar.tsx"
+      reason: "close/signout/collapse controls own their geometry"
+    - file: "src/components/member/MemberWorkspaceShell.tsx"
+      reason: "scrim/menu pair owns its geometry"
+    - file: "src/components/admin/GymSettingsForm.tsx"
+      match: 'type="file"'
+      reason: "file picker driven by a styled button"
+    - file: "src/components/admin/GymSettingsForm.tsx"
+      match: 'type="checkbox"'
+      reason: "checkbox inside its labelling label"
+    - file: "src/components/admin/StaffManagementPanel.tsx"
+      match: 'type="checkbox"'
+      reason: "permission checkbox inside its labelling label"
+    - file: "src/components/admin/TrainerManagementPanel.tsx"
+      reason: "type=hidden payload, file picker and labelling checkbox"
+    - file: "src/components/people/MemberProfileForm.tsx"
+      reason: "type=hidden payload and file picker"
+    - file: "src/components/people/ProfilePictureCard.tsx"
+      match: 'type="file"'
+      reason: "--cm-pick camera file picker"
+    - file: "src/components/membership/MembershipPlansPanel.tsx"
+      match: 'type="checkbox"'
+      reason: "weekday checkbox inside its labelling label"
+    - file: "src/components/schedule/ScheduleExplorer.tsx"
+      match: 'type="checkbox"'
+      reason: "filter checkbox inside its labelling label"
+    - file: "src/app/(admin)/**"
+      match: 'type="hidden"'
+      reason: "type=hidden payloads in server-rendered filter forms"
+
+design:
+  designMd: DESIGN.md
+
+icons:
+  # src/components/ui/Icons.tsx is the only place a glyph is drawn. The other files hold the
+  # three drawings that are not interface icons: a plotted chart, a third-party brand mark and
+  # the fallback shown when an image fails. DESIGN.md rule 8 keeps the matching prose.
+  moduleFiles:
+    - "src/components/ui/Icons.tsx"
+    - "src/components/admin/AnalyticsChart.tsx"
+    - "src/components/auth/GoogleAuthButton.tsx"
+    - "src/components/media/SmartImage.tsx"
+  # ICON_SIZES in Icons.tsx: micro/caption/control/nav/feature/display/hero. Any numeric
+  # `size={…}` on an *Icon/*Glyph fails, so these are the step names' px, quoted in the finding.
+  sizes:
+    - 14
+    - 16
+    - 18
+    - 20
+    - 24
+    - 32
+    - 48
+
+debt:
+  # Status hues that exist only as literals; everything else must be a token.
+  allowedColorValues:
+    - "#15552b"
+    - "#684400"
+    - "#7f2222"
+    - "#8d2424"
+    - "#f7e7e7"
+    - "#f5e4e4"
+    - "#fff3d4"
+    - "#eaeaea"
+    - "#f0d9a3"
+    - "#f4c76b"
+    - "#a2a2a2"
+
+screens:
+  - name: Home
+    route: /
+    viewports:
+      - { width: 1440, height: 900 }
+      - { width: 390, height: 844 }
+  - name: Join
+    route: /join
+    viewports:
+      - { width: 1440, height: 900 }
+      - { width: 390, height: 844 }
+  - name: Pricing
+    route: /pricing
+    viewports:
+      - { width: 1440, height: 900 }
+      - { width: 390, height: 844 }
+  - name: Schedule
+    route: /schedule
+    viewports:
+      - { width: 1440, height: 900 }
+      - { width: 390, height: 844 }
+  - name: FAQ
+    route: /faq
+    viewports:
+      - { width: 1440, height: 900 }
+      - { width: 390, height: 844 }
+  - name: Gallery
+    route: /gallery
+    viewports:
+      - { width: 1440, height: 900 }
+      - { width: 390, height: 844 }
+  - name: UI gallery
+    route: /ui-gallery
+    viewports:
+      - { width: 1440, height: 900 }
+      - { width: 390, height: 844 }
+  # Authenticated surfaces (admin, trainer, reception, member) are covered by the
+  # Playwright specs under e2e/, which sign in through Better Auth first.

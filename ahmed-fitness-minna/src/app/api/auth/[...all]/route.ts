@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { toNextJsHandler } from "better-auth/next-js";
 import { getAuth } from "@/lib/auth";
+import {
+  EMAIL_OTP_MAX_SENDS_PER_CHALLENGE,
+  EMAIL_OTP_RESEND_COOLDOWN_SECONDS,
+} from "@/lib/auth-config";
+import { isAuthEmailConfigured } from "@/lib/auth-email";
 import { getClientIp } from "@/lib/proxy-config";
 import { readJsonBodyWithLimit } from "@/lib/request-body";
 import {
@@ -15,7 +20,11 @@ import {
   recordSecurityAudit,
 } from "@/server/security-audit";
 import { checkSharedRateLimit } from "@/server/shared-rate-limit";
-import type { AuditAction } from "@/server/identity";
+import { getRoleAssignment, type AuditAction, type AuthRole } from "@/server/identity";
+import {
+  canUseEmailOtp,
+  resolveTwoFactorChallengeUserId,
+} from "@/server/two-factor-policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,6 +45,16 @@ const RESET_COMPLETE_WINDOW_MS = 15 * 60 * 1000;
 const MFA_IP_LIMIT = 60;
 const MFA_GLOBAL_LIMIT = 200;
 const MFA_WINDOW_MS = 10 * 60 * 1000;
+const VERIFY_LINK_IP_LIMIT = 30;
+const VERIFY_LINK_WINDOW_MS = 10 * 60 * 1000;
+const SEND_LINK_EMAIL_LIMIT = 5;
+const SEND_LINK_IP_LIMIT = 20;
+const SEND_LINK_GLOBAL_LIMIT = 200;
+const SEND_LINK_WINDOW_MS = 60 * 60 * 1000;
+const OTP_SEND_IP_LIMIT = 20;
+const OTP_VERIFY_IP_LIMIT = 30;
+const OTP_VERIFY_ACCOUNT_LIMIT = 10;
+const OTP_WINDOW_MS = 10 * 60 * 1000;
 
 type LimitResult =
   | { kind: "ok" }
@@ -134,12 +153,19 @@ function withRequestId(response: Response, requestId: string): Response {
 }
 
 function throttledResponse(retryAfterSeconds: number): NextResponse {
+  const seconds = Math.max(1, retryAfterSeconds);
   return NextResponse.json(
-    { message: "Too many attempts. Please try again later." },
+    {
+      code: "RATE_LIMITED",
+      message: "Too many attempts. Please try again later.",
+      // The email-code screen counts down from this so a pressed resend button
+      // never shows a shorter wait than the server will actually enforce.
+      retryAfterSeconds: seconds,
+    },
     {
       status: 429,
       headers: {
-        "Retry-After": String(Math.max(1, retryAfterSeconds)),
+        "Retry-After": String(seconds),
         "Cache-Control": "no-store",
       },
     },
@@ -433,8 +459,326 @@ async function handleMfa(
   return withRequestId(response, requestId);
 }
 
+function refusedResponse(status: number, code: string, message: string): NextResponse {
+  return NextResponse.json(
+    { code, message },
+    { status, headers: { "Cache-Control": "no-store" } },
+  );
+}
+
+/**
+ * A pending sign-in has no session, so the account behind a two-factor request
+ * comes from the session when one exists and from the signed challenge cookie
+ * otherwise. A null result means nothing trustworthy identified the caller, and
+ * Better Auth's own rejection applies. A resolved account with no readable role
+ * is refused rather than guessed at: an email code is the weaker factor.
+ */
+async function secondFactorSubject(
+  operationRequest: Request,
+): Promise<{ userId: string; role: AuthRole | null } | null> {
+  const session = await getAuth()
+    .api.getSession({ headers: operationRequest.headers })
+    .catch((error: unknown) => {
+      console.error(
+        "Two-factor session lookup failed:",
+        error instanceof Error ? error.name : "UnknownError",
+      );
+      return null;
+    });
+  const userId =
+    session?.user.id ??
+    (await resolveTwoFactorChallengeUserId(operationRequest.headers).catch(
+      (error: unknown) => {
+        console.error(
+          "Two-factor challenge lookup failed:",
+          error instanceof Error ? error.name : "UnknownError",
+        );
+        return null;
+      },
+    ));
+  if (!userId) return null;
+  const assignment = await getRoleAssignment(userId).catch((error: unknown) => {
+    console.error(
+      "Two-factor role lookup failed:",
+      error instanceof Error ? error.name : "UnknownError",
+    );
+    return null;
+  });
+  return { userId, role: assignment?.role ?? null };
+}
+
+async function handleTwoFactorEnable(
+  operationRequest: Request,
+  payload: Record<string, unknown> | null,
+  requestId: string,
+): Promise<Response> {
+  if (payload?.method === "otp") {
+    if (!isAuthEmailConfigured()) {
+      await audit("auth.otp.blocked", "blocked", operationRequest, requestId);
+      return refusedResponse(
+        503,
+        "OTP_NOT_CONFIGURED",
+        "Email sign-in codes are unavailable right now. Use an authenticator app instead.",
+      );
+    }
+    const subject = await secondFactorSubject(operationRequest);
+    if (subject && !canUseEmailOtp(subject.role)) {
+      await audit("auth.otp.blocked", "blocked", operationRequest, requestId, {
+        actorUserId: subject.userId,
+      });
+      return refusedResponse(
+        403,
+        "MFA_METHOD_NOT_ALLOWED",
+        "This account must use an authenticator app as its second factor.",
+      );
+    }
+  }
+  return handleMfa("two-factor/enable", operationRequest, requestId);
+}
+
+async function handleEmailOtpSend(
+  operationRequest: Request,
+  requestId: string,
+): Promise<Response> {
+  if (!isAuthEmailConfigured()) {
+    await audit("auth.otp.blocked", "blocked", operationRequest, requestId);
+    return refusedResponse(
+      503,
+      "OTP_NOT_CONFIGURED",
+      "Email sign-in codes are unavailable right now. Use an authenticator app instead.",
+    );
+  }
+
+  const subject = await secondFactorSubject(operationRequest);
+  if (subject && !canUseEmailOtp(subject.role)) {
+    await audit("auth.otp.blocked", "blocked", operationRequest, requestId, {
+      actorUserId: subject.userId,
+    });
+    return refusedResponse(
+      403,
+      "MFA_METHOD_NOT_ALLOWED",
+      "This account must use an authenticator app as its second factor.",
+    );
+  }
+
+  const address = requestAddress(operationRequest);
+  if (address !== "unattributed") {
+    const ipLimit = await consume(
+      "auth-otp-send-ip",
+      address,
+      OTP_SEND_IP_LIMIT,
+      OTP_WINDOW_MS,
+    );
+    if (ipLimit.kind === "blocked") {
+      await audit("auth.otp.rate_limited", "blocked", operationRequest, requestId, {
+        actorUserId: subject?.userId ?? null,
+      });
+      return throttledResponse(ipLimit.retryAfterSeconds);
+    }
+    if (ipLimit.kind === "unavailable") return unavailableResponse();
+  }
+
+  // The cooldown is checked before the delivery budget so a held-down resend
+  // button cannot spend the challenge's whole allowance.
+  if (subject) {
+    const cooldown = await consume(
+      "auth-otp-send-cooldown",
+      subject.userId,
+      1,
+      EMAIL_OTP_RESEND_COOLDOWN_SECONDS * 1000,
+    );
+    if (cooldown.kind === "blocked") {
+      await audit("auth.otp.rate_limited", "blocked", operationRequest, requestId, {
+        actorUserId: subject.userId,
+      });
+      return throttledResponse(Math.max(cooldown.retryAfterSeconds, 1));
+    }
+    if (cooldown.kind === "unavailable") return unavailableResponse();
+
+    const budget = await consume(
+      "auth-otp-send-budget",
+      subject.userId,
+      EMAIL_OTP_MAX_SENDS_PER_CHALLENGE,
+      OTP_WINDOW_MS,
+    );
+    if (budget.kind === "blocked") {
+      await audit("auth.otp.rate_limited", "blocked", operationRequest, requestId, {
+        actorUserId: subject.userId,
+      });
+      return throttledResponse(budget.retryAfterSeconds);
+    }
+    if (budget.kind === "unavailable") return unavailableResponse();
+  }
+
+  const response = await toNextJsHandler(getAuth()).POST(operationRequest);
+  await audit(
+    response.ok ? "auth.otp.sent" : "auth.otp.failed",
+    response.ok ? "success" : "failure",
+    operationRequest,
+    requestId,
+    { actorUserId: subject?.userId ?? null },
+  );
+  return withRequestId(response, requestId);
+}
+
+async function handleEmailOtpVerify(
+  operationRequest: Request,
+  requestId: string,
+): Promise<Response> {
+  const subject = await secondFactorSubject(operationRequest);
+  if (subject && !canUseEmailOtp(subject.role)) {
+    await audit("auth.otp.blocked", "blocked", operationRequest, requestId, {
+      actorUserId: subject.userId,
+    });
+    return refusedResponse(
+      403,
+      "MFA_METHOD_NOT_ALLOWED",
+      "This account must use an authenticator app as its second factor.",
+    );
+  }
+
+  const address = requestAddress(operationRequest);
+  if (address !== "unattributed") {
+    const ipLimit = await consume(
+      "auth-otp-verify-ip",
+      address,
+      OTP_VERIFY_IP_LIMIT,
+      OTP_WINDOW_MS,
+    );
+    if (ipLimit.kind === "blocked") {
+      await audit("auth.otp.rate_limited", "blocked", operationRequest, requestId, {
+        actorUserId: subject?.userId ?? null,
+      });
+      return throttledResponse(ipLimit.retryAfterSeconds);
+    }
+    if (ipLimit.kind === "unavailable") return unavailableResponse();
+  }
+
+  if (subject) {
+    const accountLimit = await consume(
+      "auth-otp-verify-account",
+      subject.userId,
+      OTP_VERIFY_ACCOUNT_LIMIT,
+      OTP_WINDOW_MS,
+    );
+    if (accountLimit.kind === "blocked") {
+      await audit("auth.otp.rate_limited", "blocked", operationRequest, requestId, {
+        actorUserId: subject.userId,
+      });
+      return throttledResponse(accountLimit.retryAfterSeconds);
+    }
+    if (accountLimit.kind === "unavailable") return unavailableResponse();
+  }
+
+  const response = await toNextJsHandler(getAuth()).POST(operationRequest);
+  await audit(
+    response.ok ? "auth.otp.verified" : "auth.otp.failed",
+    response.ok ? "success" : "failure",
+    operationRequest,
+    requestId,
+    { actorUserId: subject?.userId ?? null },
+  );
+  return withRequestId(response, requestId);
+}
+
+async function handleVerificationLink(
+  operationRequest: Request,
+  requestId: string,
+): Promise<Response> {
+  const address = requestAddress(operationRequest);
+  if (address !== "unattributed") {
+    const limit = await consume(
+      "auth-verify-link-get-ip",
+      address,
+      VERIFY_LINK_IP_LIMIT,
+      VERIFY_LINK_WINDOW_MS,
+    );
+    if (limit.kind === "blocked") {
+      await audit("auth.email-verification.rate_limited", "blocked", operationRequest, requestId);
+      return throttledResponse(limit.retryAfterSeconds);
+    }
+    if (limit.kind === "unavailable") return unavailableResponse();
+  }
+
+  const response = await toNextJsHandler(getAuth()).GET(operationRequest);
+  const body = await responseJson(response);
+  if (responseErrorCode(body) === "TOKEN_ALREADY_USED") {
+    await audit("auth.email-verification.link.reused", "blocked", operationRequest, requestId);
+    return withRequestId(response, requestId);
+  }
+  // A `callbackURL` makes the endpoint answer with a redirect, and Better Auth
+  // carries a failure in the redirect target instead of the status code.
+  const location = response.headers.get("location") ?? "";
+  const succeeded = response.ok || (response.status >= 300 && response.status < 400 && !location.includes("error="));
+  await audit(
+    succeeded ? "auth.email-verification.link.succeeded" : "auth.email-verification.link.failed",
+    succeeded ? "success" : "failure",
+    operationRequest,
+    requestId,
+  );
+  return withRequestId(response, requestId);
+}
+
+async function handleSendVerificationEmail(
+  operationRequest: Request,
+  payload: Record<string, unknown> | null,
+  requestId: string,
+): Promise<Response> {
+  const email = payloadEmail(payload);
+  const identifierHash = email ? hashAuditIdentifier(email) : undefined;
+
+  if (email) {
+    const emailLimit = await consume(
+      "auth-verify-link-email",
+      email,
+      SEND_LINK_EMAIL_LIMIT,
+      SEND_LINK_WINDOW_MS,
+    );
+    if (emailLimit.kind === "blocked") {
+      await audit("auth.email-verification.rate_limited", "blocked", operationRequest, requestId, {
+        identifierHash,
+      });
+      return throttledResponse(emailLimit.retryAfterSeconds);
+    }
+    if (emailLimit.kind === "unavailable") return unavailableResponse();
+  }
+
+  const address = requestAddress(operationRequest);
+  const attributed = address !== "unattributed";
+  const ipLimit = await consume(
+    attributed ? "auth-verify-link-ip" : "auth-verify-link-global",
+    attributed ? address : "global",
+    attributed ? SEND_LINK_IP_LIMIT : SEND_LINK_GLOBAL_LIMIT,
+    SEND_LINK_WINDOW_MS,
+  );
+  if (ipLimit.kind === "blocked") {
+    await audit("auth.email-verification.rate_limited", "blocked", operationRequest, requestId, {
+      identifierHash,
+    });
+    return throttledResponse(ipLimit.retryAfterSeconds);
+  }
+  if (ipLimit.kind === "unavailable") return unavailableResponse();
+
+  const response = await toNextJsHandler(getAuth()).POST(operationRequest);
+  await audit(
+    response.ok
+      ? "auth.email-verification.link.requested"
+      : "auth.email-verification.link.failed",
+    response.ok ? "success" : "failure",
+    operationRequest,
+    requestId,
+    { identifierHash },
+  );
+  return withRequestId(response, requestId);
+}
+
 export async function GET(request: Request) {
-  return toNextJsHandler(getAuth()).GET(request);
+  const requestId = createRequestId();
+  const operation = operationFromRequest(request);
+  if (operation === "verify-email") {
+    return handleVerificationLink(request, requestId);
+  }
+  return withRequestId(await toNextJsHandler(getAuth()).GET(request), requestId);
 }
 
 export async function POST(request: Request) {
@@ -462,6 +806,18 @@ export async function POST(request: Request) {
   }
   if (operation === "change-password") {
     return handlePasswordChange(request, requestId);
+  }
+  if (operation === "send-verification-email") {
+    return handleSendVerificationEmail(request, payload, requestId);
+  }
+  if (operation === "two-factor/send-otp") {
+    return handleEmailOtpSend(request, requestId);
+  }
+  if (operation === "two-factor/verify-otp") {
+    return handleEmailOtpVerify(request, requestId);
+  }
+  if (operation === "two-factor/enable") {
+    return handleTwoFactorEnable(request, payload, requestId);
   }
   if (operation.startsWith("two-factor/")) {
     return handleMfa(operation, request, requestId);

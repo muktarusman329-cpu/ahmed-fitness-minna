@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 
 export default function AdminMemberProfileError({
@@ -24,9 +25,7 @@ export default function AdminMemberProfileError({
           members list.
         </p>
         <div className="status-actions">
-          <button type="button" className="btn btn--primary" onClick={reset}>
-            Try again
-          </button>
+          <Button onClick={reset}>Try again</Button>
           <ButtonLink href="/admin/members" variant="secondary">
             Back to members
           </ButtonLink>

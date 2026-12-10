@@ -17,7 +17,7 @@ export default async function AdminSettingsPage() {
         <WebsiteSettingsHeader
           eyebrow="Website workspace"
           title="Website control centre"
-          description="Review the identity, content and publishing state of the public AHMED FITNESS website. Changes save directly to the shared website record."
+          description="Review the identity, content and publishing state of the public LAMAR FITNESS website. Changes save directly to the shared website record."
           revision={snapshot.revision}
           updatedAt={snapshot.updatedAt}
         />

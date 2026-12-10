@@ -2,7 +2,16 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { MenuIcon } from "@/components/ui/Icons";
+import {
+  CheckCircleIcon,
+  CreditCardIcon,
+  DumbbellIcon,
+  LayoutGridIcon,
+  LockIcon,
+  MenuIcon,
+  UserIcon,
+} from "@/components/ui/Icons";
+import { ProfileMenu } from "@/components/workspace/ProfileMenu";
 import {
   WorkspaceSidebar,
   WorkspaceSidebarCollapseButton,
@@ -10,6 +19,7 @@ import {
   type WorkspaceSidebarNavItem,
 } from "@/components/workspace/WorkspaceSidebar";
 import { authClient } from "@/lib/auth-client";
+import { useToast } from "@/components/ui/ToastProvider";
 import type { GymConfig } from "@/config/schema";
 import type { AuthActor } from "@/server/authz";
 
@@ -36,12 +46,19 @@ export function MemberWorkspaceShell({
   children,
 }: Props) {
   const router = useRouter();
+  const { showToast } = useToast();
   const pathname = usePathname();
   const state = useWorkspaceSidebar({ accountId: actor.userId, variant: "member" });
 
   async function signOut() {
-    await authClient.signOut();
-    router.replace("/login");
+    try {
+      const result = await authClient.signOut();
+      if (result.error) throw new Error("Sign out could not be completed.");
+      showToast({ title: "Signed out", variant: "success" });
+      router.replace("/login");
+    } catch {
+      showToast({ title: "Sign out failed", description: "Check your connection and try again.", variant: "error" });
+    }
   }
 
   function isActive(href: string) {
@@ -92,10 +109,19 @@ export function MemberWorkspaceShell({
             aria-expanded={state.navigationOpen}
             onClick={state.openNavigation}
           >
-            <MenuIcon size={21} />
+            <MenuIcon size="feature" />
           </button>
-          <span className="member-workspace__mobile-brand">AHMED FITNESS</span>
-          <span className="member-workspace__topbar-member">{actor.name}</span>
+          <span className="member-workspace__mobile-brand">{brand.name}</span>
+          <ProfileMenu
+            name={actor.name}
+            email={actor.email}
+            image={actor.image}
+            links={[
+              { href: "/account/profile", label: "View profile" },
+              { href: "/account/security", label: "Settings" },
+            ]}
+            onSignOut={signOut}
+          />
         </header>
 
         <div className="member-workspace__content">{children}</div>
@@ -104,32 +130,20 @@ export function MemberWorkspaceShell({
   );
 }
 
+const MEMBER_NAV_ICONS = {
+  overview: LayoutGridIcon,
+  membership: CreditCardIcon,
+  training: DumbbellIcon,
+  access: CheckCircleIcon,
+  profile: UserIcon,
+  security: LockIcon,
+} as const;
+
 function MemberNavigationIcon({
   name,
 }: {
   name: (typeof navigation)[number]["icon"];
 }) {
-  const paths: Record<typeof name, ReactNode> = {
-    overview: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
-    membership: <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></>,
-    training: <><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11" /></>,
-    access: <><circle cx="12" cy="12" r="9" /><path d="m8 12 2.5 2.5L16 9" /></>,
-    profile: <><circle cx="12" cy="8" r="4" /><path d="M5 21a7 7 0 0 1 14 0" /></>,
-    security: <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4M12 15v2" /></>,
-  };
-  return (
-    <svg
-      aria-hidden="true"
-      width="19"
-      height="19"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {paths[name]}
-    </svg>
-  );
+  const Icon = MEMBER_NAV_ICONS[name];
+  return <Icon size="nav" />;
 }

@@ -7,6 +7,7 @@ import {
   type WebsiteSettingsPage,
 } from "@/config/website-settings-pages";
 import { SettingsGlyph } from "@/components/admin/SettingsGlyph";
+import { ArrowRightIcon, ArrowUpRightIcon } from "@/components/ui/Icons";
 
 const savedDateFormatter = new Intl.DateTimeFormat("en-NG", {
   dateStyle: "medium",
@@ -53,9 +54,7 @@ export function WebsiteSettingsHeader({
         <span className="cms-settings__saved">{formatSavedAt(updatedAt)}</span>
         <Link className="cms-settings__site-link" href="/">
           View live site
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M7 17 17 7M9 7h8v8" />
-          </svg>
+          <ArrowUpRightIcon size="micro" />
         </Link>
       </div>
     </header>
@@ -97,7 +96,17 @@ function describeCategory(settings: GymSettings, pageId: WebsiteSettingsCategory
             settings.faqs.length > 0 ||
             settings.gallery.length > 0),
       ),
-      summary: `${settings.features.length} features · ${settings.faqs.length} FAQs · ${settings.gallery.length} images`,
+      summary: `${settings.features.length} features · ${settings.faqs.length} FAQs · ${
+        (settings.hero.poster ? 1 : 0) + settings.hero.slides.length
+      } hero images`,
+    },
+    footer: {
+      configured: Boolean(
+        settings.footer.cta.headline.trim() && settings.footer.statement.trim(),
+      ),
+      summary: `${settings.footer.cta.image ? "Banner image set" : "No banner image"} · ${
+        settings.footer.statement ? "Statement set" : "No statement"
+      }`,
     },
     contact: {
       configured: Boolean(
@@ -161,6 +170,8 @@ export function WebsiteSettingsOverview({
     (settings.about.image ? 1 : 0) +
     (settings.about.secondaryImage ? 1 : 0) +
     (settings.hero.poster ? 1 : 0) +
+    settings.hero.slides.length +
+    (settings.footer.cta.image ? 1 : 0) +
     (settings.seo.ogImage ? 1 : 0) +
     (settings.contact.backgroundImage ? 1 : 0);
 
@@ -227,7 +238,7 @@ export function WebsiteSettingsOverview({
           {categories.map(({ page, configured, summary }) => (
             <Link className="cms-category" href={page.href} key={page.id}>
               <span className="cms-category__icon" aria-hidden="true">
-                <SettingsGlyph name={page.icon} size={19} />
+                <SettingsGlyph name={page.icon} size="control" />
               </span>
               <span className="cms-category__copy">
                 <span className="cms-category__title">
@@ -239,7 +250,7 @@ export function WebsiteSettingsOverview({
                 <small>{page.description}</small>
                 <span className="cms-category__summary">{summary}</span>
               </span>
-              <span className="cms-category__arrow" aria-hidden="true">→</span>
+              <span className="cms-category__arrow" aria-hidden="true"><ArrowRightIcon size="micro" /></span>
             </Link>
           ))}
         </div>
@@ -249,7 +260,7 @@ export function WebsiteSettingsOverview({
         <section className="cms-panel" aria-labelledby="cms-publishing-title">
           <div className="cms-panel__head">
             <span className="cms-panel__icon" aria-hidden="true">
-              <SettingsGlyph name="overview" size={18} />
+              <SettingsGlyph name="overview" size="control" />
             </span>
             <div>
               <p className="cms-settings__kicker">Publishing model</p>
@@ -272,14 +283,14 @@ export function WebsiteSettingsOverview({
           </dl>
           <Link className="cms-panel__link" href="/admin/settings/general">
             Review core identity
-            <span aria-hidden="true">→</span>
+            <span aria-hidden="true"><ArrowRightIcon size="micro" /></span>
           </Link>
         </section>
 
         <section className="cms-panel" aria-labelledby="cms-inventory-title">
           <div className="cms-panel__head">
             <span className="cms-panel__icon" aria-hidden="true">
-              <SettingsGlyph name="layout" size={18} />
+              <SettingsGlyph name="layout" size="control" />
             </span>
             <div>
               <p className="cms-settings__kicker">Recorded content</p>
@@ -296,7 +307,7 @@ export function WebsiteSettingsOverview({
           </div>
           <Link className="cms-panel__link" href="/admin/settings/homepage">
             Open homepage content
-            <span aria-hidden="true">→</span>
+            <span aria-hidden="true"><ArrowRightIcon size="micro" /></span>
           </Link>
         </section>
       </div>

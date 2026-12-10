@@ -27,7 +27,10 @@ type ConfigurationEnv = {
   SMTP_PORT?: string;
   SMTP_USER?: string;
   SMTP_PASSWORD?: string;
+  SMTP_PASS?: string;
   SMTP_FROM?: string;
+  SMTP_FROM_EMAIL?: string;
+  SMTP_FROM_NAME?: string;
 };
 
 /**
@@ -105,8 +108,8 @@ export function assertProductionConfiguration(
   const smtpHost = env.SMTP_HOST?.trim();
   const smtpPort = Number(env.SMTP_PORT);
   const smtpUser = env.SMTP_USER?.trim();
-  const smtpPassword = env.SMTP_PASSWORD;
-  const smtpFrom = env.SMTP_FROM?.trim();
+  const smtpPassword = env.SMTP_PASSWORD || env.SMTP_PASS;
+  const smtpFrom = env.SMTP_FROM?.trim() || env.SMTP_FROM_EMAIL?.trim();
   if (!smtpHost) problems.push("SMTP_HOST is required in production for email verification.");
   if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) {
     problems.push("SMTP_PORT must be a valid TCP port in production.");

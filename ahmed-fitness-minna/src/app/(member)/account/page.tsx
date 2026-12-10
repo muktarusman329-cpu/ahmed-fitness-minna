@@ -1,5 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import {
+  ArrowRightIcon,
+  CalendarCheckIcon,
+  CalendarIcon,
+  CheckCircleIcon,
+  CreditCardIcon,
+  LockIcon,
+  UserIcon,
+} from "@/components/ui/Icons";
 import { MemberPageHeading } from "@/components/workspace/PageHeading";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { requirePageRole } from "@/server/authz";
@@ -10,6 +19,7 @@ import {
   getMemberMembershipPass,
 } from "@/server/attendance-service";
 import { isEmailVerificationEnabled } from "@/lib/auth-config";
+import { formatNaira } from "@/lib/format";
 import { settleData } from "@/server/resilience";
 
 function formatDate(value: string): string {
@@ -17,14 +27,6 @@ function formatDate(value: string): string {
     dateStyle: "long",
     timeZone: "Africa/Lagos",
   }).format(new Date(value));
-}
-
-function formatNaira(amount: number): string {
-  return new Intl.NumberFormat("en-NG", {
-    style: "currency",
-    currency: "NGN",
-    maximumFractionDigits: 0,
-  }).format(amount);
 }
 
 export default async function AccountPage() {
@@ -172,7 +174,7 @@ export default async function AccountPage() {
                     : "Explore plans available from your gym."}
             </p>
             <Link href="/membership" className="member-overview-card__link">
-              Membership details <span aria-hidden="true">→</span>
+              Membership details <span aria-hidden="true"><ArrowRightIcon size="micro" /></span>
             </Link>
           </article>
 
@@ -202,7 +204,7 @@ export default async function AccountPage() {
                     : "Choose a plan to get started."}
             </p>
             <Link href="/membership" className="member-overview-card__link">
-              View plans <span aria-hidden="true">→</span>
+              View plans <span aria-hidden="true"><ArrowRightIcon size="micro" /></span>
             </Link>
           </article>
 
@@ -222,7 +224,7 @@ export default async function AccountPage() {
                   : "Your successful check-ins will appear here."}
             </p>
             <Link href="/account/access" className="member-overview-card__link">
-              Access & attendance <span aria-hidden="true">→</span>
+              Access & attendance <span aria-hidden="true"><ArrowRightIcon size="micro" /></span>
             </Link>
           </article>
 
@@ -248,7 +250,7 @@ export default async function AccountPage() {
                   : "Verified payments will appear here."}
             </p>
             <Link href="/membership#payment-history-title" className="member-overview-card__link">
-              Payment history <span aria-hidden="true">→</span>
+              Payment history <span aria-hidden="true"><ArrowRightIcon size="micro" /></span>
             </Link>
           </article>
         </section>
@@ -277,7 +279,7 @@ export default async function AccountPage() {
           </span>
           <Link className="member-access-strip__link" href="/account/access">
             {passActive === null ? "View access" : passActive ? "Manage pass" : "Create pass"}{" "}
-            <span aria-hidden="true">→</span>
+            <span aria-hidden="true"><ArrowRightIcon size="micro" /></span>
           </Link>
         </section>
 
@@ -318,34 +320,23 @@ function QuickAction({
         <strong>{title}</strong>
         <small>{detail}</small>
       </span>
-      <span className="member-overview-action__arrow" aria-hidden="true">→</span>
+      <span className="member-overview-action__arrow" aria-hidden="true"><ArrowRightIcon size="micro" /></span>
     </Link>
   );
 }
 
-function OverviewIcon({ name }: { name: "membership" | "calendar" | "attendance" | "payment" | "access" | "profile" | "security" }) {
-  const paths = {
-    membership: <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></>,
-    calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
-    attendance: <><circle cx="12" cy="12" r="9" /><path d="m8 12 2.5 2.5L16 9" /></>,
-    payment: <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></>,
-    access: <><circle cx="12" cy="12" r="9" /><path d="m8 12 2.5 2.5L16 9" /></>,
-    profile: <><circle cx="12" cy="8" r="4" /><path d="M5 21a7 7 0 0 1 14 0" /></>,
-    security: <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4M12 15v2" /></>,
-  };
-  return (
-    <svg
-      aria-hidden="true"
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {paths[name]}
-    </svg>
-  );
+/** Every glyph here is a member-portal destination; the drawings come from ui/Icons. */
+const OVERVIEW_ICONS = {
+  membership: CreditCardIcon,
+  payment: CreditCardIcon,
+  calendar: CalendarIcon,
+  attendance: CalendarCheckIcon,
+  access: CheckCircleIcon,
+  profile: UserIcon,
+  security: LockIcon,
+} as const;
+
+function OverviewIcon({ name }: { name: keyof typeof OVERVIEW_ICONS }) {
+  const Icon = OVERVIEW_ICONS[name];
+  return <Icon size="nav" />;
 }

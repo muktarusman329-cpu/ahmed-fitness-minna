@@ -11,7 +11,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     // Real-database files each start a MongoDB instance; running them at the
     // same time exceeds the disk headroom on constrained machines.
     fileParallelism: false,

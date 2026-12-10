@@ -46,6 +46,7 @@ export const gymSettingsSchema = z
       shortName: z.string().trim().min(1).max(50),
       tagline: z.string().trim().min(1).max(160),
       logo: optionalLocalImageSchema,
+      logoOnLight: optionalLocalImageSchema.optional(),
       favicon: publicImagePath,
     }),
     colors: z.object({
@@ -80,12 +81,32 @@ export const gymSettingsSchema = z
       }),
     ).max(20),
     hero: z.object({
+      eyebrow: z.string().trim().max(60).default(""),
       headline: z.string().trim().max(160),
       subtext: z.string().trim().max(2000),
       primaryCta: z.string().trim().max(80),
       secondaryCta: z.string().trim().max(80),
       poster: optionalLocalImageSchema,
+      slides: z.array(localImageAssetSchema).max(8).default([]),
+      rotationSeconds: z.number().int().min(3).max(20).default(6),
     }),
+    footer: z
+      .object({
+        statement: z.string().trim().max(200).default(""),
+        blurb: z.string().trim().max(500).default(""),
+        cta: z.object({
+          image: optionalLocalImageSchema.default(null),
+          headline: z.string().trim().max(160).default(""),
+          subtext: z.string().trim().max(1000).default(""),
+          ctaLabel: z.string().trim().max(80).default(""),
+          ctaHref: z.string().trim().regex(/^\/(?!\/)/).max(200).default("/join"),
+        }),
+      })
+      .default({
+        statement: "",
+        blurb: "",
+        cta: { image: null, headline: "", subtext: "", ctaLabel: "", ctaHref: "/join" },
+      }),
     features: z.array(
       z.object({
         title: z.string().trim().min(1).max(100),
@@ -110,6 +131,7 @@ export const gymSettingsSchema = z
     gallery: z.array(
       z.object({
         id: z.string().trim().min(1).max(120),
+        label: z.string().trim().max(80).default(""),
         image: localImageAssetSchema,
       }),
     ).max(100),
@@ -152,6 +174,7 @@ export function settingsFromConfig(config: GymConfig): GymSettings {
     socials: config.socials,
     navigation: config.navigation,
     hero: config.hero,
+    footer: config.footer,
     features: config.features,
     about: config.about,
     faqs: config.faqs,
@@ -172,6 +195,7 @@ export function applyGymSettings(config: GymConfig, settings: GymSettings): GymC
     socials: settings.socials,
     navigation: settings.navigation,
     hero: settings.hero,
+    footer: settings.footer,
     features: settings.features,
     about: settings.about,
     faqs: settings.faqs,

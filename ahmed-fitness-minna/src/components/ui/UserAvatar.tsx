@@ -5,11 +5,15 @@ type Props = {
   image?: string | null;
   className?: string;
   altText?: string;
+  /** Self-sufficient sizing; omit where the surface already sets the dimensions. */
+  size?: "sm" | "md" | "lg";
 };
 
-export function UserAvatar({ name, image, className, altText }: Props) {
+export function UserAvatar({ name, image, className, altText, size }: Props) {
   const src = safeAvatarImage(image);
-  const classes = ["user-avatar", className].filter(Boolean).join(" ");
+  const classes = ["user-avatar", size ? `user-avatar--${size}` : null, className]
+    .filter(Boolean)
+    .join(" ");
 
   if (src) {
     return (

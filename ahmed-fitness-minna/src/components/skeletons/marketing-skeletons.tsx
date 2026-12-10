@@ -124,7 +124,7 @@ function SessionListSkeleton({ rows = 4 }: { rows?: number }) {
 
 export function HomeSkeleton() {
   return (
-    <SkeletonRegion name="marketing-home" label="Loading the AHMED FITNESS home page">
+    <SkeletonRegion name="marketing-home" label="Loading the LAMAR FITNESS home page">
       <section className="hero">
         <div className="container hero__grid">
           <div className="hero__copy">

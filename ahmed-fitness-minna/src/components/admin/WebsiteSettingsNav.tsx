@@ -7,6 +7,7 @@ import {
   type WebsiteSettingsPageId,
 } from "@/config/website-settings-pages";
 import { SettingsGlyph } from "@/components/admin/SettingsGlyph";
+import { ChevronRightIcon } from "@/components/ui/Icons";
 
 export function WebsiteSettingsNav({
   active,
@@ -45,16 +46,14 @@ export function WebsiteSettingsNav({
                   aria-current={isActive ? "page" : undefined}
                 >
                   <span className="cms-nav__icon" aria-hidden="true">
-                    <SettingsGlyph name={page.icon} size={18} />
+                    <SettingsGlyph name={page.icon} size="control" />
                   </span>
                   <span className="cms-nav__copy">
                     <strong>{page.label}</strong>
                     <small>{page.description}</small>
                   </span>
                   <span className="cms-nav__chevron" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="m9 6 6 6-6 6" />
-                    </svg>
+                    <ChevronRightIcon size="micro" />
                   </span>
                 </Link>
               );

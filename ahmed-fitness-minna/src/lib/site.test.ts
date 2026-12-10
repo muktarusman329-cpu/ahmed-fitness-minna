@@ -26,8 +26,8 @@ describe("getSiteUrl", () => {
 
 describe("getWhatsAppHref", () => {
   it("keeps digits and encodes the message", () => {
-    expect(getWhatsAppHref("+234 801 234 5678", "Hello AHMED FITNESS")).toBe(
-      "https://wa.me/2348012345678?text=Hello%20AHMED%20FITNESS",
+    expect(getWhatsAppHref("+234 801 234 5678", "Hello LAMAR FITNESS")).toBe(
+      "https://wa.me/2348012345678?text=Hello%20LAMAR%20FITNESS",
     );
   });
 

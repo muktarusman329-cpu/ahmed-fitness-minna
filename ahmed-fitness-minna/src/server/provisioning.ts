@@ -1,10 +1,22 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
+import type { Db } from "mongodb";
 import { getAuth, getAuthBaseURL } from "@/lib/auth";
 import { assertEmailDeliveryConfigured } from "@/lib/auth-email";
+import {
+  ACCOUNT_SOURCE_HEADER,
+  PROVISIONED_ACCOUNT_SOURCE,
+} from "@/lib/account-source";
 import { getDb } from "@/lib/mongodb";
+import { runServerProvisionedSignUp } from "@/lib/provisioning-scope";
+import { createBootstrapPassword } from "@/server/bootstrap-credential";
+import {
+  getStaffInvitation,
+  recordStaffInvitation,
+  type StaffInvitationSummary,
+} from "@/server/staff-invitations";
 import {
   assignRole,
+  authUserIdFilter,
   GYM_ID,
   getRoleAssignment,
   writeAuditEntry,
@@ -12,6 +24,57 @@ import {
   type AuthRole,
   type AuditAction,
 } from "@/server/identity";
+
+/**
+ * One message per invitation: the pending record is written first because it is
+ * what makes the library's reset mail read as the gym's activation mail, the
+ * same Owner-tagged call then delivers it, and the audit entry follows a send
+ * that actually happened. Resending reuses this path so an Owner never has to
+ * learn a second mechanism.
+ *
+ * The library hands its mailer to a task it logs but never rethrows, so a
+ * mail-server outage would otherwise reach the Owner as a success. The send hook
+ * records the outcome on the invitation row, and this function refuses to report
+ * an invitation the mail service never accepted.
+ */
+export async function sendStaffActivationInvitation({
+  userId,
+  email,
+  role,
+  actorUserId,
+  db,
+}: {
+  userId: string;
+  email: string;
+  role: AuthRole;
+  actorUserId: string;
+  db: Db;
+}): Promise<StaffInvitationSummary> {
+  const invitation = await recordStaffInvitation({ userId, email, role, actorUserId, db });
+  await getAuth().api.requestPasswordReset({
+    body: { email, redirectTo: new URL("/activate", getAuthBaseURL()).toString() },
+    // Marks this auth call as Owner-initiated so the account does not also
+    // receive the self-service verification email.
+    headers: new Headers({
+      [ACCOUNT_SOURCE_HEADER]: PROVISIONED_ACCOUNT_SOURCE,
+    }),
+  });
+  const delivered = await getStaffInvitation(userId, db);
+  if (delivered?.delivery === "failed") {
+    throw new Error("The activation email could not be delivered.");
+  }
+  await writeAuditEntry(
+    {
+      actorUserId,
+      targetUserId: userId,
+      action: invitation.resendCount > 1 ? "staff.invitation.resent" : "staff.invitation.sent",
+      requestedRole: role,
+      outcome: "success",
+    },
+    db,
+  );
+  return invitation;
+}
 
 type ProvisionInput = {
   name: string;
@@ -85,14 +148,25 @@ export async function provisionUser({
         throw new Error("An account already exists for this email address.");
       }
     } else {
-      const result = await getAuth().api.signUpEmail({
-        body: {
-          name: name.trim(),
-          email: normalizedEmail,
-          password: randomBytes(48).toString("base64url"),
-        },
-      });
+      const result = await runServerProvisionedSignUp(() =>
+        getAuth().api.signUpEmail({
+          body: {
+            name: name.trim(),
+            email: normalizedEmail,
+            password: createBootstrapPassword(),
+          },
+          // Tells the user-create hook this invitation mail is enough.
+          headers: new Headers({
+            [ACCOUNT_SOURCE_HEADER]: PROVISIONED_ACCOUNT_SOURCE,
+          }),
+        }),
+      );
       provisionedUserId = result.user.id;
+      // The account cannot log in until its own password exists, so the session
+      // sign-up created for it has no legitimate holder.
+      await db
+        .collection("session")
+        .deleteMany({ userId: authUserIdFilter(provisionedUserId) });
       const storedUser = await userCollection.findOne(
         { email: normalizedEmail },
         { projection: { _id: 1 } },
@@ -113,14 +187,12 @@ export async function provisionUser({
       await assignRole(provisionedUserId, role, requestedPermissions, actorUserId, db);
     }
 
-    await getAuth().api.requestPasswordReset({
-      body: {
-        email: normalizedEmail,
-        redirectTo: new URL(
-          "/reset-password",
-          getAuthBaseURL(),
-        ).toString(),
-      },
+    await sendStaffActivationInvitation({
+      userId: provisionedUserId,
+      email: normalizedEmail,
+      role,
+      actorUserId,
+      db,
     });
 
     await writeAuditEntry(

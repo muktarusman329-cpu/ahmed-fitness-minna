@@ -4,39 +4,22 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CloseIcon, MenuIcon, MessageIcon } from "@/components/ui/Icons";
 import { Logo } from "@/components/ui/Logo";
+import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { Dialog } from "@/components/ui/Dialog";
 import { Magnetic } from "@/components/motion/Magnetic";
 import type { GymConfig } from "@/config/schema";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 export function SiteHeader({ brand, navigation, whatsappHref, showJoin }: SiteHeaderProps) {
   const pathname = usePathname();
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const previousOverflow = useRef("");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
-  const openMenu = () => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    previousOverflow.current = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    dialog.showModal();
-  };
-
-  const closeMenu = () => dialogRef.current?.close();
+  const closeMenu = () => setMenuOpen(false);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const onClose = () => {
-      document.body.style.overflow = previousOverflow.current;
-    };
-    dialog.addEventListener("close", onClose);
-    return () => dialog.removeEventListener("close", onClose);
-  }, []);
-
-  useEffect(() => {
-    dialogRef.current?.close();
+    setMenuOpen(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -99,47 +82,48 @@ export function SiteHeader({ brand, navigation, whatsappHref, showJoin }: SiteHe
               target="_blank"
               rel="noopener noreferrer"
             >
-              <MessageIcon size={18} aria-hidden="true" />
+              <MessageIcon size="control" aria-hidden="true" />
               <span>WhatsApp</span>
             </a>
           ) : null}
           {showJoin ? (
             <Magnetic>
-              <ButtonLink href="/join" className="btn--compact">
+              <ButtonLink href="/join" size="compact">
                 Join
               </ButtonLink>
             </Magnetic>
           ) : null}
-          <button
-            type="button"
+          <Button
+            variant="ghost"
             className="menu-toggle"
-            onClick={openMenu}
+            onClick={() => setMenuOpen(true)}
             aria-haspopup="dialog"
+            aria-expanded={menuOpen}
             aria-label="Open menu"
           >
-            <MenuIcon size={22} aria-hidden="true" />
-          </button>
+            <MenuIcon size="feature" aria-hidden="true" />
+          </Button>
         </div>
       </div>
 
-      <dialog
-        ref={dialogRef}
+      <Dialog
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
         className="mobile-menu"
-        aria-label="Site menu"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) closeMenu();
-        }}
+        ariaLabel="Site menu"
       >
         <div className="mobile-menu__top">
           <Logo brand={brand} />
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="icon"
             className="icon-button"
             onClick={closeMenu}
             aria-label="Close menu"
           >
-            <CloseIcon size={22} aria-hidden="true" />
-          </button>
+            <CloseIcon size="feature" aria-hidden="true" />
+          </Button>
         </div>
         <nav className="mobile-menu__nav" aria-label="Mobile">
           <ul>
@@ -158,7 +142,7 @@ export function SiteHeader({ brand, navigation, whatsappHref, showJoin }: SiteHe
         </nav>
         <div className="mobile-menu__actions">
           {showJoin ? (
-            <ButtonLink href="/join" className="btn" onClick={closeMenu}>
+            <ButtonLink href="/join" onClick={closeMenu}>
               Join
             </ButtonLink>
           ) : null}
@@ -170,12 +154,12 @@ export function SiteHeader({ brand, navigation, whatsappHref, showJoin }: SiteHe
               rel="noopener noreferrer"
               onClick={closeMenu}
             >
-              <MessageIcon size={18} aria-hidden="true" />
+              <MessageIcon size="control" aria-hidden="true" />
               Message us on WhatsApp
             </ButtonLink>
           ) : null}
         </div>
-      </dialog>
+      </Dialog>
     </header>
   );
 }

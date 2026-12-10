@@ -155,6 +155,25 @@ export function ResetPasswordSkeleton() {
   );
 }
 
+export function ActivateAccountSkeleton() {
+  return (
+    <AuthCardSkeleton name="auth-activate" label="Loading account activation">
+      <SkStack gap={9}>
+        <SkLine className="sk-line--sm" style={{ width: 126 }} />
+        <SkBlock className="sk-input" style={{ height: 52 }} />
+        <SkLine className="sk-line--sm" style={{ width: "78%" }} />
+        <SkLine className="sk-line--sm" style={{ width: "58%" }} />
+      </SkStack>
+      <SkStack gap={9}>
+        <SkLine className="sk-line--sm" style={{ width: 110 }} />
+        <SkBlock className="sk-input" style={{ height: 52 }} />
+      </SkStack>
+      <AuthSubmit />
+      <AuthSwitchSkeleton />
+    </AuthCardSkeleton>
+  );
+}
+
 export function VerifyEmailSkeleton() {
   return (
     <AuthCardSkeleton name="auth-verify-email" label="Loading email verification">

@@ -5,25 +5,26 @@ export const DEMO_SEED_TAG = "ahmed-fitness-demo-seed";
 
 export const demoGymConfig = {
   brand: {
-    name: "AHMED FITNESS — SAMPLE",
-    shortName: "AHMED",
+    name: "LAMAR FITNESS — SAMPLE",
+    shortName: "LAMAR",
     tagline: "SAMPLE CONTENT · Train. Transform. Thrive.",
     logo: {
       src: "/content/logo-full.png",
-      alt: "AHMED FITNESS sample site logo",
-      width: 2000,
-      height: 700,
+      alt: "LAMAR FITNESS sample site logo",
+      width: 1916,
+      height: 474,
     },
+    logoOnLight: null,
     favicon: "/content/logo.png",
   },
   colors: {
-    primary: "#1C1C1C",
-    accent: "#FF6B3D",
+    primary: "#0A0A0A",
+    accent: "#E02020",
   },
   contact: {
     phone: "080 0000 0000 (sample)",
     whatsappNumber: "2348000000000",
-    email: "hello@sample.ahmedfitness.example",
+    email: "hello@sample.lamarfitness.example",
     address: "SAMPLE CONTENT — 1 Demo Close, Minna, Niger State",
     mapsUrl: "",
   },
@@ -33,7 +34,7 @@ export const demoGymConfig = {
     { day: "Sunday", opens: "08:00", closes: "14:00" },
   ],
   socials: [
-    { label: "Instagram (sample)", href: "https://example.com/ahmed-fitness-sample" },
+    { label: "Instagram (sample)", href: "https://example.com/lamar-fitness-sample" },
   ],
   navigation: [
     { label: "Programs", href: "/programs" },
@@ -46,16 +47,50 @@ export const demoGymConfig = {
     { label: "Contact", href: "/contact" },
   ],
   hero: {
+    eyebrow: "SAMPLE CONTENT · Built for strength",
     headline: "SAMPLE: Stronger starts here.",
     subtext:
       "SAMPLE CONTENT — this demo site shows how the full website looks with programs, coaches, plans, classes and enquiries filled in. Replace every sample value before launch.",
     primaryCta: "Send a sample enquiry",
     secondaryCta: "View sample plans",
     poster: {
-      src: "/demo-assets/brand/hero.png",
-      alt: "Sample gym interior with violet and cyan lighting",
+      src: "/content/hero/ahmed-hero-squat.webp",
+      alt: "Sample gym photo of a coach spotting an athlete during a barbell squat",
       width: 1792,
       height: 1024,
+    },
+    slides: [
+      {
+        src: "/content/hero/ahmed-hero-deadlift.webp",
+        alt: "Sample gym photo of an athlete completing a barbell deadlift",
+        width: 1792,
+        height: 1024,
+      },
+      {
+        src: "/content/hero/ahmed-hero-coaching.webp",
+        alt: "Sample gym photo of a trainer coaching a member",
+        width: 1792,
+        height: 1024,
+      },
+    ],
+    rotationSeconds: 6,
+  },
+  footer: {
+    statement: "SAMPLE: Build your strength. Elevate your performance.",
+    blurb:
+      "SAMPLE CONTENT — coaching, programs and equipment built for people who train with intent.",
+    cta: {
+      image: {
+        src: "/content/hero/ahmed-hero-coaching.webp",
+        alt: "Sample gym photo of a trainer coaching a member through a kettlebell session",
+        width: 1792,
+        height: 1024,
+      },
+      headline: "SAMPLE: Your strongest self starts here.",
+      subtext:
+        "SAMPLE CONTENT — discover how premium coaching and equipment can power your workouts, support your goals and elevate your training.",
+      ctaLabel: "Start a sample enquiry",
+      ctaHref: "/join",
     },
   },
   features: [
@@ -279,7 +314,58 @@ export const demoGymConfig = {
   ],
   gallery: [
     {
+      id: "28b5c604-a25e-4a8b-b2d1-cb7ab674518d",
+      label: "",
+      image: {
+        src: "/content/gallery/306174474675481372.jpg",
+        alt: "our coaches in action",
+        width: 736,
+        height: 979,
+      },
+    },
+    {
+      id: "21fbd019-2019-43c5-aea7-3ca88f7bda16",
+      label: "",
+      image: {
+        src: "/content/gallery/830069775083351856.jpg",
+        alt: "our belove coach amara",
+        width: 736,
+        height: 1133,
+      },
+    },
+    {
+      id: "demo-hero-deadlift",
+      label: "Deadlift session",
+      image: {
+        src: "/content/hero/ahmed-hero-deadlift.webp",
+        alt: "Athlete completing a barbell deadlift in a dark gym",
+        width: 1792,
+        height: 1024,
+      },
+    },
+    {
+      id: "demo-hero-coaching",
+      label: "Personal coaching",
+      image: {
+        src: "/content/hero/ahmed-hero-coaching.webp",
+        alt: "Coach guiding a member through a kettlebell swing",
+        width: 1792,
+        height: 1024,
+      },
+    },
+    {
+      id: "demo-hero-squat",
+      label: "Squat technique",
+      image: {
+        src: "/content/hero/ahmed-hero-squat.webp",
+        alt: "Coach spotting an athlete during a barbell back squat",
+        width: 1792,
+        height: 1024,
+      },
+    },
+    {
       id: "sample-gallery-reception",
+      label: "SAMPLE · Reception & lounge",
       image: {
         src: "/demo-assets/gallery/reception.png",
         alt: "Sample gym reception and lounge",
@@ -289,6 +375,7 @@ export const demoGymConfig = {
     },
     {
       id: "sample-gallery-studio",
+      label: "SAMPLE · Group studio",
       image: {
         src: "/demo-assets/gallery/studio.png",
         alt: "Sample group fitness studio",
@@ -298,6 +385,7 @@ export const demoGymConfig = {
     },
     {
       id: "sample-gallery-lockers",
+      label: "SAMPLE · Locker rooms",
       image: {
         src: "/demo-assets/gallery/lockers.png",
         alt: "Sample changing and locker area",
@@ -307,6 +395,7 @@ export const demoGymConfig = {
     },
     {
       id: "sample-gallery-strength",
+      label: "SAMPLE · Strength floor",
       image: {
         src: "/demo-assets/programs/strength.png",
         alt: "Sample strength training floor",
@@ -316,6 +405,7 @@ export const demoGymConfig = {
     },
     {
       id: "sample-gallery-conditioning",
+      label: "SAMPLE · Conditioning zone",
       image: {
         src: "/demo-assets/programs/conditioning.png",
         alt: "Sample conditioning area",
@@ -325,6 +415,7 @@ export const demoGymConfig = {
     },
     {
       id: "sample-gallery-mobility",
+      label: "SAMPLE · Mobility corner",
       image: {
         src: "/demo-assets/programs/mobility.png",
         alt: "Sample mobility and recovery corner",
@@ -376,12 +467,12 @@ export const demoGymConfig = {
     intro:
       "SAMPLE CONTENT — This page demonstrates how the About section looks when the owner supplies real copy.",
     paragraphs: [
-      "SAMPLE PARAGRAPH — Ahmed Fitness is presented here with fictional demo copy. It is not a claim about the real business, its history or its results.",
+      "SAMPLE PARAGRAPH — Lamar Fitness is presented here with fictional demo copy. It is not a claim about the real business, its history or its results.",
       "SAMPLE PARAGRAPH — Replace this text with the gym's real story, values and facilities. Keep claims specific and verifiable.",
     ],
     image: {
       src: "/demo-assets/brand/about.png",
-      alt: "Sample training floor with violet and cyan lighting",
+      alt: "Sample gym training floor",
       width: 1536,
       height: 1024,
     },
@@ -444,12 +535,12 @@ export const demoGymConfig = {
     },
   },
   seo: {
-    title: "AHMED FITNESS — SAMPLE demo site",
+    title: "LAMAR FITNESS — SAMPLE demo site",
     description:
-      "SAMPLE CONTENT: A fully populated local demo of the AHMED FITNESS website. Replace all sample copy, contacts and imagery before launch.",
+      "SAMPLE CONTENT: A fully populated local demo of the LAMAR FITNESS website. Replace all sample copy, contacts and imagery before launch.",
     ogImage: {
       src: "/demo-assets/brand/hero.png",
-      alt: "Sample gym interior with neon lighting",
+      alt: "Sample gym interior",
       width: 1792,
       height: 1024,
     },

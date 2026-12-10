@@ -4,6 +4,14 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { TrainerProfileInput } from "@/config/people-schema";
 import type { TrainerDirectoryEntry } from "@/server/trainer-management";
+import { useToast } from "@/components/ui/ToastProvider";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Feedback } from "@/components/ui/Feedback";
+import { Field } from "@/components/ui/Field";
+import { Select } from "@/components/ui/Select";
+import { Textarea } from "@/components/ui/Textarea";
+import { TextInput } from "@/components/ui/TextInput";
 
 type AvailabilitySlot = TrainerProfileInput["availability"][number];
 type Assignment = { userId: string; fullName: string; memberNumber: string; assignedAt?: string };
@@ -13,6 +21,7 @@ const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 
 function TrainerProfileEditor({ trainer }: { trainer: TrainerDirectoryEntry }) {
   const router = useRouter();
+  const { showToast } = useToast();
   const initial = trainer.profile;
   const [availability, setAvailability] = useState<AvailabilitySlot[]>(initial?.availability ?? []);
   const [busy, setBusy] = useState(false);
@@ -41,8 +50,11 @@ function TrainerProfileEditor({ trainer }: { trainer: TrainerDirectoryEntry }) {
       }
       setPhotoPath(result.asset.src);
       setMessage("Photo uploaded. Save the profile to apply it.");
+      showToast({ title: "Trainer photo uploaded", description: "Save the profile to apply it.", variant: "success" });
     } catch (error) {
-      setPhotoError(error instanceof Error ? error.message : "The trainer photo could not be uploaded.");
+      const message = error instanceof Error ? error.message : "The trainer photo could not be uploaded.";
+      setPhotoError(message);
+      showToast({ title: "Trainer photo could not be uploaded", description: message, variant: "error" });
     } finally {
       setPhotoUploading(false);
     }
@@ -97,10 +109,13 @@ function TrainerProfileEditor({ trainer }: { trainer: TrainerDirectoryEntry }) {
         throw new Error(errorMessage);
       }
       setMessage("Trainer profile saved.");
+      showToast({ title: "Trainer profile saved", variant: "success" });
       router.refresh();
     } catch (error) {
+      const message = error instanceof Error ? error.message : "Trainer profile could not be saved.";
       setFailed(true);
-      setMessage(error instanceof Error ? error.message : "Trainer profile could not be saved.");
+      setMessage(message);
+      showToast({ title: "Trainer profile could not be saved", description: message, variant: "error" });
     } finally {
       setBusy(false);
     }
@@ -108,26 +123,29 @@ function TrainerProfileEditor({ trainer }: { trainer: TrainerDirectoryEntry }) {
 
   return (
     <form className="people-form" onSubmit={save}>
-      <label className="people-field">
-        <span>Professional title</span>
-        <input className="auth-input" name="title" defaultValue={initial?.title ?? ""} maxLength={120} />
-      </label>
-      <label className="people-field">
-        <span>Professional biography</span>
-        <textarea className="auth-input settings-textarea" name="bio" defaultValue={initial?.bio ?? ""} maxLength={1200} />
-      </label>
-      <label className="people-field">
-        <span>Phone number</span>
-        <input className="auth-input" name="phone" type="tel" defaultValue={initial?.phone ?? ""} maxLength={32} />
-      </label>
-      <label className="people-field">
-        <span>Qualifications <small>Separate entries with commas</small></span>
-        <input className="auth-input" name="qualifications" defaultValue={initial?.qualifications.join(", ") ?? ""} maxLength={1200} />
-      </label>
-      <label className="people-field">
-        <span>Specialties <small>Separate entries with commas</small></span>
-        <input className="auth-input" name="specialties" defaultValue={initial?.specialties.join(", ") ?? ""} maxLength={800} />
-      </label>
+      <Field id="trainer-title" label="Professional title">
+        <TextInput id="trainer-title" name="title" defaultValue={initial?.title ?? ""} maxLength={120} />
+      </Field>
+      <Field id="trainer-bio" label="Professional biography">
+        <Textarea id="trainer-bio" name="bio" defaultValue={initial?.bio ?? ""} maxLength={1200} />
+      </Field>
+      <Field id="trainer-phone" label="Phone number">
+        <TextInput id="trainer-phone" name="phone" type="tel" defaultValue={initial?.phone ?? ""} maxLength={32} />
+      </Field>
+      <Field
+        id="trainer-qualifications"
+        label="Qualifications"
+        hint="Separate entries with commas"
+      >
+        <TextInput id="trainer-qualifications" name="qualifications" defaultValue={initial?.qualifications.join(", ") ?? ""} maxLength={1200} />
+      </Field>
+      <Field
+        id="trainer-specialties"
+        label="Specialties"
+        hint="Separate entries with commas"
+      >
+        <TextInput id="trainer-specialties" name="specialties" defaultValue={initial?.specialties.join(", ") ?? ""} maxLength={800} />
+      </Field>
       <div className="people-field">
         <span>Profile photo <small>Public</small></span>
         {photoPath ? (
@@ -156,59 +174,68 @@ function TrainerProfileEditor({ trainer }: { trainer: TrainerDirectoryEntry }) {
           {photoUploading ? "Uploading…" : photoPath ? "Replace photo" : "Upload photo"}
         </label>
         <small>Trainer photos are public marketing imagery.</small>
-        {photoError ? <small role="alert">{photoError}</small> : null}
+        {photoError ? <Feedback tone="error">{photoError}</Feedback> : null}
       </div>
       <fieldset className="people-subfieldset">
         <legend>Availability</legend>
         <p className="people-hint">Add the weekly time slots when this trainer is available.</p>
         {availability.map((slot, index) => (
           <div className="people-availability-slot" key={`${index}-${slot.dayOfWeek}`}>
-            <label className="people-field">
-              <span>Day</span>
-              <select
-                className="auth-input"
+            <Field
+              id={`trainer-slot-${index}-day`}
+              label="Day"
+            >
+              <Select
+                id={`trainer-slot-${index}-day`}
                 value={slot.dayOfWeek}
                 onChange={(event) => updateSlot(index, { dayOfWeek: Number(event.target.value) })}
               >
                 {days.map((day, dayIndex) => <option value={dayIndex} key={day}>{day}</option>)}
-              </select>
-            </label>
-            <label className="people-field">
-              <span>Start</span>
-              <input className="auth-input" type="time" value={slot.start} onChange={(event) => updateSlot(index, { start: event.target.value })} required />
-            </label>
-            <label className="people-field">
-              <span>End</span>
-              <input className="auth-input" type="time" value={slot.end} onChange={(event) => updateSlot(index, { end: event.target.value })} required />
-            </label>
-            <button className="settings-remove" type="button" onClick={() => setAvailability((current) => current.filter((_, slotIndex) => slotIndex !== index))}>
+              </Select>
+            </Field>
+            <Field
+              id={`trainer-slot-${index}-start`}
+              label="Start"
+              required
+            >
+              <TextInput id={`trainer-slot-${index}-start`} type="time" value={slot.start} onChange={(event) => updateSlot(index, { start: event.target.value })} required />
+            </Field>
+            <Field
+              id={`trainer-slot-${index}-end`}
+              label="End"
+              required
+            >
+              <TextInput id={`trainer-slot-${index}-end`} type="time" value={slot.end} onChange={(event) => updateSlot(index, { end: event.target.value })} required />
+            </Field>
+            <Button variant="danger" type="button" onClick={() => setAvailability((current) => current.filter((_, slotIndex) => slotIndex !== index))}>
               Remove slot
-            </button>
+            </Button>
           </div>
         ))}
-        <button
-          className="settings-secondary"
+        <Button
+          variant="secondary"
           type="button"
           onClick={() => setAvailability((current) => [...current, { dayOfWeek: 1, start: "09:00", end: "17:00" }])}
         >
           Add availability slot
-        </button>
+        </Button>
       </fieldset>
       <label className="people-check">
         <input type="checkbox" name="active" defaultChecked={initial?.active ?? true} />
         <span>Trainer profile active</span>
       </label>
-      <button className="settings-save" type="submit" disabled={busy}>
-        {busy ? "Saving…" : initial ? "Save trainer profile" : "Create trainer profile"}
-      </button>
+      <Button type="submit" loading={busy}>
+        {initial ? "Save trainer profile" : "Create trainer profile"}
+      </Button>
       {message ? (
-        <p className={failed ? "settings-feedback settings-feedback--error" : "settings-feedback"} role="status">{message}</p>
+        <Feedback tone={failed ? "error" : "info"}>{message}</Feedback>
       ) : null}
     </form>
   );
 }
 
 function TrainerAssignmentEditor({ trainer }: { trainer: TrainerDirectoryEntry }) {
+  const { showToast } = useToast();
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [selectedMember, setSelectedMember] = useState("");
@@ -254,9 +281,12 @@ function TrainerAssignmentEditor({ trainer }: { trainer: TrainerDirectoryEntry }
       if (!response.ok) throw new Error("Member could not be assigned to this trainer.");
       await load();
       setMessage("Member assigned.");
+      showToast({ title: "Member assigned", description: "The trainer can now view this member.", variant: "success" });
     } catch (error) {
+      const message = error instanceof Error ? error.message : "Member assignment failed.";
       setFailed(true);
-      setMessage(error instanceof Error ? error.message : "Member assignment failed.");
+      setMessage(message);
+      showToast({ title: "Member could not be assigned", description: message, variant: "error" });
     } finally {
       setBusy(false);
     }
@@ -274,9 +304,12 @@ function TrainerAssignmentEditor({ trainer }: { trainer: TrainerDirectoryEntry }
       if (!response.ok) throw new Error("Member assignment could not be removed.");
       await load();
       setMessage("Member removed from this trainer.");
+      showToast({ title: "Member assignment removed", variant: "success" });
     } catch (error) {
+      const message = error instanceof Error ? error.message : "Assignment removal failed.";
       setFailed(true);
-      setMessage(error instanceof Error ? error.message : "Assignment removal failed.");
+      setMessage(message);
+      showToast({ title: "Assignment could not be removed", description: message, variant: "error" });
     } finally {
       setBusy(false);
     }
@@ -291,27 +324,25 @@ function TrainerAssignmentEditor({ trainer }: { trainer: TrainerDirectoryEntry }
       </summary>
       <div className="people-assignment__content">
         <form className="people-search people-search--compact" onSubmit={(event) => { event.preventDefault(); void load(); }}>
-          <label className="people-field">
-            <span>Find unassigned members</span>
-            <input className="auth-input" value={search} maxLength={120} onChange={(event) => setSearch(event.target.value)} />
-          </label>
-          <button className="settings-secondary" type="submit" disabled={busy}>Search members</button>
+          <Field id="trainer-member-search" label="Find unassigned members">
+            <TextInput id="trainer-member-search" value={search} maxLength={120} onChange={(event) => setSearch(event.target.value)} />
+          </Field>
+          <Button variant="secondary" type="submit" loading={busy}>Search members</Button>
         </form>
         <div className="people-assignment__add">
-          <label className="people-field">
-            <span>Available member</span>
-            <select className="auth-input" value={selectedMember} onChange={(event) => setSelectedMember(event.target.value)}>
+          <Field id="trainer-assign-member" label="Available member" className="people-field">
+            <Select id="trainer-assign-member" value={selectedMember} onChange={(event) => setSelectedMember(event.target.value)}>
               <option value="">Select a member</option>
               {candidates.map((candidate) => (
                 <option key={candidate.userId} value={candidate.userId}>
                   {candidate.fullName}{candidate.memberNumber ? ` · ${candidate.memberNumber}` : ""}
                 </option>
               ))}
-            </select>
-          </label>
-          <button className="settings-secondary" type="button" onClick={addAssignment} disabled={busy || !selectedMember}>
+            </Select>
+          </Field>
+          <Button variant="secondary" type="button" onClick={addAssignment} disabled={busy || !selectedMember}>
             Assign member
-          </button>
+          </Button>
         </div>
         {!busy && !failed && candidates.length === 0 ? (
           <p className="people-hint">No unassigned members match that search.</p>
@@ -323,17 +354,17 @@ function TrainerAssignmentEditor({ trainer }: { trainer: TrainerDirectoryEntry }
             assignments.map((entry) => (
               <li key={entry.userId}>
                 <span><strong>{entry.fullName}</strong>{entry.memberNumber ? ` · ${entry.memberNumber}` : ""}</span>
-                <button className="settings-remove" type="button" disabled={busy} onClick={() => removeAssignment(entry.userId)}>
+                <Button variant="danger" type="button" disabled={busy} onClick={() => removeAssignment(entry.userId)}>
                   Remove
-                </button>
+                </Button>
               </li>
             ))
           )}
         </ul>
         {message ? (
-          <p className={failed ? "people-hint settings-feedback--error" : "people-hint"} role={failed ? "alert" : "status"}>
+          <Feedback tone={failed ? "error" : "info"}>
             {message}
-          </p>
+          </Feedback>
         ) : null}
         {busy ? <p className="people-hint" role="status">Updating assignments…</p> : null}
       </div>
@@ -357,7 +388,9 @@ export function TrainerManagementPanel({
           <p className="dashboard-empty__index">TRAINER RECORDS</p>
           <h2>Trainer profiles</h2>
         </div>
-        <span className="people-count">{trainers.length} accounts</span>
+        <span className="people-count">
+          {trainers.length} account{trainers.length === 1 ? "" : "s"}
+        </span>
       </div>
       {trainers.length ? (
         <div className="people-staff-list">
@@ -373,10 +406,17 @@ export function TrainerManagementPanel({
                 </span>
               </div>
               <p className="people-hint">
-                {trainer.hasProfile ? `${trainer.assignedMemberCount} assigned members` : "Trainer profile not configured."}
+                {trainer.hasProfile
+                  ? `${trainer.assignedMemberCount} assigned member${trainer.assignedMemberCount === 1 ? "" : "s"}`
+                  : "Trainer profile not configured."}
               </p>
               {canManageProfiles ? (
-                <TrainerProfileEditor trainer={trainer} />
+                <details className="people-assignment admin-edit-disclosure">
+                  <summary>{trainer.hasProfile ? "Edit trainer profile" : "Create trainer profile"}</summary>
+                  <div className="people-assignment__content">
+                    <TrainerProfileEditor trainer={trainer} />
+                  </div>
+                </details>
               ) : trainer.profile ? (
                 <div className="people-profile-summary">
                   <h4>{trainer.profile.title || "Trainer profile"}</h4>
@@ -395,10 +435,12 @@ export function TrainerManagementPanel({
           ))}
         </div>
       ) : (
-        <div className="people-empty">
-          <h3>No trainer staff accounts are available.</h3>
-          <p>Invite an authenticated Trainer from the staff management page before creating a profile.</p>
-        </div>
+        <EmptyState
+          variant="inset" size="compact"
+          headingLevel={3}
+          title="No trainer staff accounts are available."
+          body="Invite an authenticated Trainer from the staff management page before creating a profile."
+        />
       )}
     </section>
   );

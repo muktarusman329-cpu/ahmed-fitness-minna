@@ -2,20 +2,26 @@ import type { GymConfig } from "./src/config/schema";
 
 export const rawConfig = {
   brand: {
-    name: "AHMED FITNESS",
-    shortName: "AHMED",
+    name: "LAMAR FITNESS",
+    shortName: "LAMAR",
     tagline: "TRAIN. TRANSFORM. THRIVE.",
     logo: {
       src: "/content/logo-full.png",
-      alt: "AHMED FITNESS — Train. Transform. Thrive.",
-      width: 2000,
-      height: 700,
+      alt: "LAMAR FITNESS — Train. Transform. Thrive.",
+      width: 1916,
+      height: 474,
+    },
+    logoOnLight: {
+      src: "/content/brand/lamar-logo-dark.png",
+      alt: "LAMAR FITNESS",
+      width: 1952,
+      height: 490,
     },
     favicon: "/content/logo.png",
   },
   colors: {
-    primary: "#1C1C1C",
-    accent: "#FF6B3D",
+    primary: "#0A0A0A",
+    accent: "#E02020",
   },
   contact: {
     phone: "",
@@ -37,11 +43,49 @@ export const rawConfig = {
     { label: "Contact", href: "/contact" },
   ],
   hero: {
-    headline: "AHMED FITNESS",
-    subtext: "",
-    primaryCta: "",
-    secondaryCta: "",
-    poster: null,
+    eyebrow: "Built for strength",
+    headline: "Build Your Strongest Self.",
+    subtext: "Premium coaching and equipment designed for powerful workouts in the gym and at home.",
+    primaryCta: "Join now",
+    secondaryCta: "Explore programs",
+    poster: {
+      src: "/content/hero/ahmed-hero-squat.webp",
+      alt: "Coach spotting an athlete during a barbell back squat in the LAMAR FITNESS gym",
+      width: 1792,
+      height: 1024,
+    },
+    slides: [
+      {
+        src: "/content/hero/ahmed-hero-deadlift.webp",
+        alt: "Athlete completing a heavy barbell deadlift under warm gym lighting",
+        width: 1792,
+        height: 1024,
+      },
+      {
+        src: "/content/hero/ahmed-hero-coaching.webp",
+        alt: "Trainer coaching a member through a kettlebell workout",
+        width: 1792,
+        height: 1024,
+      },
+    ],
+    rotationSeconds: 6,
+  },
+  footer: {
+    statement: "Build Your Strength. Elevate Your Performance.",
+    blurb: "Coaching, programs and equipment built for people who train with intent.",
+    cta: {
+      image: {
+        src: "/content/hero/ahmed-hero-coaching.webp",
+        alt: "Trainer guiding a member through a kettlebell session at LAMAR FITNESS",
+        width: 1792,
+        height: 1024,
+      },
+      headline: "Your Strongest Self Starts Here.",
+      subtext:
+        "Discover premium coaching and equipment designed to power your workouts, support your goals, and elevate your training.",
+      ctaLabel: "Join now",
+      ctaHref: "/join",
+    },
   },
   features: [],
   plans: [],
@@ -64,7 +108,7 @@ export const rawConfig = {
   },
   legal: {},
   seo: {
-    title: "AHMED FITNESS",
+    title: "LAMAR FITNESS",
     description: "TRAIN. TRANSFORM. THRIVE.",
     ogImage: null,
   },

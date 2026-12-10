@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { avatarInitials, safeAvatarImage } from "@/lib/avatar";
+import { useToast } from "@/components/ui/ToastProvider";
+import { Button } from "@/components/ui/Button";
+import { Feedback } from "@/components/ui/Feedback";
 
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
@@ -32,6 +35,7 @@ export function ProfilePictureCard({
   maxBytes,
 }: Props) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [image, setImage] = useState<string | null>(safeAvatarImage(initialImage));
   const [preview, setPreview] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -40,6 +44,9 @@ export function ProfilePictureCard({
   const [failed, setFailed] = useState(false);
   const requestRef = useRef<XMLHttpRequest | null>(null);
   const previewRef = useRef<string | null>(null);
+  const progressTimerRef = useRef<number | null>(null);
+  const progressDoneTimerRef = useRef<number | null>(null);
+  const progressTargetRef = useRef(0);
 
   useEffect(() => {
     setImage(safeAvatarImage(initialImage));
@@ -49,6 +56,8 @@ export function ProfilePictureCard({
     return () => {
       requestRef.current?.abort();
       if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+      if (progressTimerRef.current !== null) window.clearInterval(progressTimerRef.current);
+      if (progressDoneTimerRef.current !== null) window.clearTimeout(progressDoneTimerRef.current);
     };
   }, []);
 
@@ -56,6 +65,44 @@ export function ProfilePictureCard({
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
     previewRef.current = null;
     setPreview(null);
+  }
+
+  function clearProgressTimers() {
+    if (progressTimerRef.current !== null) {
+      window.clearInterval(progressTimerRef.current);
+      progressTimerRef.current = null;
+    }
+    if (progressDoneTimerRef.current !== null) {
+      window.clearTimeout(progressDoneTimerRef.current);
+      progressDoneTimerRef.current = null;
+    }
+  }
+
+  function startEstimatedProgress() {
+    clearProgressTimers();
+    progressTargetRef.current = 0;
+    setProgress(0);
+    progressTimerRef.current = window.setInterval(() => {
+      setProgress((current) => {
+        if (current === null) return current;
+        const target = Math.min(progressTargetRef.current, 100);
+        if (current < target) {
+          const step = Math.min(12, Math.max(2, Math.ceil((target - current) / 4)));
+          return Math.min(target, current + step);
+        }
+        if (target >= 100) return 100;
+        return current < 92 ? Math.min(92, current + 1) : current;
+      });
+    }, 45);
+  }
+
+  function finishProgress() {
+    progressTargetRef.current = 100;
+    if (progressDoneTimerRef.current !== null) window.clearTimeout(progressDoneTimerRef.current);
+    progressDoneTimerRef.current = window.setTimeout(() => {
+      clearProgressTimers();
+      setProgress(null);
+    }, 800);
   }
 
   function feedback(text: string, isError: boolean) {
@@ -80,7 +127,7 @@ export function ProfilePictureCard({
     previewRef.current = objectUrl;
     setPreview(objectUrl);
     setBusy(true);
-    setProgress(0);
+    startEstimatedProgress();
     feedback("", false);
 
     const body = new FormData();
@@ -89,12 +136,13 @@ export function ProfilePictureCard({
     requestRef.current = xhr;
     xhr.open("POST", "/api/account/avatar");
     xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable) {
-        setProgress(Math.round((event.loaded / event.total) * 100));
-      }
+      if (!event.lengthComputable) return;
+      const transferred = Math.min(99, Math.round((event.loaded / event.total) * 100));
+      progressTargetRef.current = Math.max(progressTargetRef.current, transferred);
     };
     xhr.onerror = () => {
       requestRef.current = null;
+      clearProgressTimers();
       setBusy(false);
       setProgress(null);
       clearPreview();
@@ -102,6 +150,7 @@ export function ProfilePictureCard({
     };
     xhr.onabort = () => {
       requestRef.current = null;
+      clearProgressTimers();
       setBusy(false);
       setProgress(null);
       clearPreview();
@@ -109,7 +158,6 @@ export function ProfilePictureCard({
     xhr.onload = () => {
       requestRef.current = null;
       setBusy(false);
-      setProgress(null);
       let result: UploadResponse | null = null;
       try {
         result = JSON.parse(xhr.responseText) as UploadResponse;
@@ -117,14 +165,20 @@ export function ProfilePictureCard({
         result = null;
       }
       if (xhr.status >= 200 && xhr.status < 300 && result?.ok && result.asset?.src) {
+        finishProgress();
         setImage(result.asset.src);
         clearPreview();
         feedback("Profile picture updated.", false);
+        showToast({ title: "Profile picture updated", variant: "success" });
         router.refresh();
         return;
       }
+      clearProgressTimers();
+      setProgress(null);
       clearPreview();
-      feedback(result?.message || "The profile picture could not be uploaded.", true);
+      const message = result?.message || "The profile picture could not be uploaded.";
+      feedback(message, true);
+      showToast({ title: "Profile picture could not be uploaded", description: message, variant: "error" });
     };
     xhr.send(body);
   }
@@ -137,6 +191,7 @@ export function ProfilePictureCard({
 
   async function remove() {
     requestRef.current?.abort();
+    clearProgressTimers();
     setBusy(true);
     setProgress(null);
     feedback("", false);
@@ -149,12 +204,12 @@ export function ProfilePictureCard({
       clearPreview();
       setImage(null);
       feedback("Profile picture removed. The default avatar is now shown.", false);
+      showToast({ title: "Profile picture removed", description: "Your default avatar is now shown.", variant: "success" });
       router.refresh();
     } catch (error) {
-      feedback(
-        error instanceof Error ? error.message : "The profile picture could not be removed.",
-        true,
-      );
+      const message = error instanceof Error ? error.message : "The profile picture could not be removed.";
+      feedback(message, true);
+      showToast({ title: "Profile picture could not be removed", description: message, variant: "error" });
     } finally {
       setBusy(false);
     }
@@ -195,16 +250,20 @@ export function ProfilePictureCard({
             {busy && progress !== null ? "Uploading…" : displayImage ? "Change picture" : "Upload picture"}
           </label>
           {displayImage ? (
-            <button
-              className="settings-secondary"
-              type="button"
-              disabled={busy}
-              onClick={() => void remove()}
-            >
+            <Button variant="secondary" disabled={busy} onClick={() => void remove()}>
               Remove picture
-            </button>
+            </Button>
           ) : null}
         </div>
+        {preview ? (
+          <figure className="profile-picture-card__preview">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={preview} alt="Preview of the profile picture you are uploading" />
+            <figcaption>
+              {progress !== null ? `Uploading… ${progress}%` : "Preview of your new picture"}
+            </figcaption>
+          </figure>
+        ) : null}
         {progress !== null ? (
           <div className="profile-picture-card__progress">
             <progress max={100} value={progress} aria-label="Profile picture upload progress" />
@@ -215,16 +274,7 @@ export function ProfilePictureCard({
           JPEG, PNG or WebP up to {formatMegabytes(maxBytes)}. A local preview appears while
           uploading.
         </small>
-        {message ? (
-          <p
-            className={
-              failed ? "settings-feedback settings-feedback--error" : "settings-feedback"
-            }
-            role={failed ? "alert" : "status"}
-          >
-            {message}
-          </p>
-        ) : null}
+        {message ? <Feedback tone={failed ? "error" : "info"}>{message}</Feedback> : null}
       </div>
     </section>
   );

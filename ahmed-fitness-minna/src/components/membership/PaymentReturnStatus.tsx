@@ -1,8 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/components/ui/ToastProvider";
+import { Button } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/ButtonLink";
+import { StatusIcon } from "@/components/ui/Icons";
 
 type Props = { reference: string | null };
 type PaymentStatus = "idle" | "checking" | "pending" | "succeeded" | "failed";
@@ -21,6 +24,7 @@ function responseMessage(value: unknown): string | null {
 
 export function PaymentReturnStatus({ reference }: Props) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [status, setStatus] = useState<PaymentStatus>("idle");
   const [message, setMessage] = useState("");
   const autoCheckStarted = useRef(false);
@@ -53,17 +57,22 @@ export function PaymentReturnStatus({ reference }: Props) {
       setStatus(nextStatus);
       if (nextStatus === "succeeded") {
         setMessage("Payment verified. Your membership is active.");
+        showToast({ title: "Payment verified", description: "Your membership is active.", variant: "success" });
         router.refresh();
       } else if (nextStatus === "pending") {
         setMessage("Payment is still processing. You can safely check again shortly.");
+        showToast({ title: "Payment is still processing", description: "Check again shortly. Membership access starts after confirmation.", variant: "warning" });
       } else {
         setMessage("Payment was not completed. No membership access has been activated.");
+        showToast({ title: "Payment not completed", description: "No membership access has been activated.", variant: "error" });
       }
     } catch (error) {
       setStatus("failed");
-      setMessage(error instanceof Error ? error.message : "Payment status could not be verified.");
+      const message = error instanceof Error ? error.message : "Payment status could not be verified.";
+      setMessage(message);
+      showToast({ title: "Payment status could not be verified", description: message, variant: "error" });
     }
-  }, [reference, router]);
+  }, [reference, router, showToast]);
 
   useEffect(() => {
     if (autoCheckStarted.current) return;
@@ -85,7 +94,11 @@ export function PaymentReturnStatus({ reference }: Props) {
     <div className={`member-payment-return is-${status}`}>
       <section className="member-payment-return__card" aria-labelledby="membership-return-title" aria-busy={checking}>
         <span className="member-payment-return__icon" aria-hidden="true">
-          {checking ? <span className="member-payment-return__spinner" /> : status === "succeeded" ? "✓" : status === "pending" ? "…" : "!"}
+          {checking ? (
+            <span className="member-payment-return__spinner" />
+          ) : (
+            <StatusIcon tone={status === "succeeded" ? "success" : status === "pending" ? "info" : "error"} size="feature" />
+          )}
         </span>
         <p className="member-kicker">PAYMENT CONFIRMATION</p>
         <h2 id="membership-return-title">{title}</h2>
@@ -96,19 +109,15 @@ export function PaymentReturnStatus({ reference }: Props) {
         </p>
         <div className="member-payment-return__actions">
           {status === "idle" ? (
-            <button className="member-portal-button member-portal-button--primary" type="button" onClick={() => void verify()}>
-              Verify payment
-            </button>
+            <Button onClick={() => void verify()}>Verify payment</Button>
           ) : null}
           {status === "pending" || status === "failed" ? (
-            <button className="member-portal-button member-portal-button--primary" type="button" onClick={() => void verify()}>
-              Check payment again
-            </button>
+            <Button onClick={() => void verify()}>Check payment again</Button>
           ) : null}
           {status !== "checking" ? (
-            <Link className="member-portal-button member-portal-button--secondary" href="/membership">
+            <ButtonLink href="/membership" variant="secondary">
               Return to membership
-            </Link>
+            </ButtonLink>
           ) : null}
         </div>
         {status === "checking" ? <p className="member-payment-return__status" role="status">Checking secure payment status…</p> : null}

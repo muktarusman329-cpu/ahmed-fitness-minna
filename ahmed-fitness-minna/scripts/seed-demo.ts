@@ -1,5 +1,6 @@
 import { loadEnvConfig } from "@next/env";
 import { ObjectId } from "mongodb";
+import { getPasswordValidationError } from "../src/lib/password-policy";
 import { demoGymConfig, demoPlans, demoSiteContent, DEMO_SEED_TAG } from "./demo-content";
 
 loadEnvConfig(process.cwd());
@@ -151,8 +152,10 @@ async function main() {
   const ownerPassword = process.env.DEMO_OWNER_PASSWORD;
   const ownerName = process.env.DEMO_OWNER_NAME?.trim() || "Sample Owner";
   if (ownerEmail && ownerPassword) {
-    if (ownerPassword.length < 12) {
-      throw new Error("DEMO_OWNER_PASSWORD must be at least 12 characters.");
+    const ownerPolicy = getPasswordValidationError(ownerPassword);
+    if (ownerPolicy) {
+      // Without this the only clue is Better Auth's generic rejection further down.
+      throw new Error(`DEMO_OWNER_PASSWORD is not usable: ${ownerPolicy}`);
     }
 
     const { getAuth } = await import("../src/lib/auth");
@@ -189,6 +192,68 @@ async function main() {
     }
   }
 
+  // The authenticated end-to-end suites need real sessions: without them they can only self-skip.
+  // Opt-in, so a plain `npm run demo:seed` never creates logins, and unreachable outside a local
+  // `*_demo` database because resolveDemoConnection() rejects anything else.
+  const accountMessage: string[] = [];
+  if (process.env.DEMO_ACCOUNTS === "1") {
+    const accountPassword = process.env.DEMO_ACCOUNT_PASSWORD ?? "";
+    const accountPolicy = accountPassword
+      ? getPasswordValidationError(accountPassword)
+      : "no value was provided.";
+    if (accountPolicy) {
+      throw new Error(`DEMO_ACCOUNTS=1 needs a usable DEMO_ACCOUNT_PASSWORD: ${accountPolicy}`);
+    }
+
+    const { getAuth } = await import("../src/lib/auth");
+    const auth = getAuth();
+    const users = db.collection("user");
+    // assignRole() keeps one role per user, so each role needs its own account.
+    const accounts: { role: (typeof identity.AUTH_ROLES)[number]; email: string; name: string }[] = [
+      {
+        role: "Member",
+        email:
+          process.env.DEMO_MEMBER_EMAIL?.trim().toLowerCase() ||
+          "demo.member@sample.ahmedfitness.example",
+        name: "Sample Member",
+      },
+      {
+        role: "Trainer",
+        email:
+          process.env.DEMO_TRAINER_EMAIL?.trim().toLowerCase() ||
+          "demo.trainer@sample.ahmedfitness.example",
+        name: "Sample Trainer",
+      },
+      {
+        role: "Reception",
+        email:
+          process.env.DEMO_RECEPTION_EMAIL?.trim().toLowerCase() ||
+          "demo.reception@sample.ahmedfitness.example",
+        name: "Sample Reception",
+      },
+    ];
+
+    for (const account of accounts) {
+      const existing = await users.findOne({ email: account.email });
+      let userId = existing ? String(existing._id) : null;
+      if (!existing) {
+        const result = await auth.api.signUpEmail({
+          body: { name: account.name, email: account.email, password: accountPassword },
+        });
+        userId = result.user.id;
+      }
+      if (!userId) {
+        throw new Error(`The demo ${account.role} account could not be created.`);
+      }
+      await users.updateOne(
+        { email: account.email },
+        { $set: { emailVerified: true, updatedAt: now } },
+      );
+      await identity.assignRole(userId, account.role, [], null, db);
+      accountMessage.push(`Demo ${account.role} account: ${account.email}`);
+    }
+  }
+
   console.info(`Demo seed completed in database "${connection.dbName}".`);
   console.info(`  Website settings revision: ${(await settingsCollection.findOne({ _id: identity.GYM_ID }))?.revision ?? 0}`);
   console.info(`  Programs: ${demoSiteContent.programs.length}`);
@@ -197,6 +262,10 @@ async function main() {
   console.info(`  Membership plans: ${demoPlans.length}`);
   console.info(`  Gallery images: ${demoGymConfig.gallery.length}`);
   console.info(`  ${ownerMessage}`);
+  for (const line of accountMessage) {
+    // The password is deliberately not echoed: seed output is pasted into issues and logs.
+    console.info(`  ${line}`);
+  }
   if (!ownerEmail || !ownerPassword) {
     console.info(
       "  Set DEMO_OWNER_EMAIL and DEMO_OWNER_PASSWORD (12+ characters) to create a demo Owner for the admin pages.",

@@ -1,11 +1,12 @@
 # AHMED FITNESS — Frontend Completion Report
 
 Living document maintained during the full frontend completion, functionality and reliability mission.
-Last updated: 2026-12-05.
+Last updated: 2026-12-08.
 
 Operational notes for this environment:
 
 - Dev server: `npx next dev -p 3000` on `http://localhost:3000`. Better Auth requires this exact origin (`BETTER_AUTH_URL`).
+- Phase 15 (toast) verification ran against the isolated demo mirror on `http://localhost:3100` with `PLAYWRIGHT_EXTERNAL_SERVER=1`, because Better Auth rejects the `127.0.0.1` origin and the repository `.env` targets the remote Atlas cluster.
 - Demo database: MongoDB replica set `mongodb://127.0.0.1:27018/ahmed_fitness_demo?replicaSet=rs0`.
 - Demo accounts used for verification: `member.verify.1796394558@example.com`, `trainer.verify.1796394558@example.com` (password `Long-secure-Password1!`).
 - All changes remain uncommitted by instruction. A parallel session's security-hardening work in the same tree was preserved untouched; that session has since committed it on branch `phase4/access-and-safety` (`4f2fe2b`, `adf20c4`, `59324c7`). This mission's edits were carried across the branch switch intact (verified: `src/server/resilience.ts`, `settleData` usage, `.dash-notice`).
@@ -351,3 +352,59 @@ Headless Chromium sweep at 1440×900, 768×1024 and 390×844 across 10 public ro
 - Demo e2e seeding only creates an Owner + content; member/trainer sidebar verification used manually created demo accounts and was executed as a scripted Playwright check (not committed, to avoid introducing credential-bound tests).
 - Local `next start` cannot run without full production configuration (HTTPS origin, trusted proxy hops, SMTP) by design; production smoke testing must happen in a properly configured environment.
 - The remaining e2e failures are the six unconfigured-DB content-state tests (the former brand-contrast axe failures are fixed — accessibility spec 17/17); no app-code regression is open.
+
+
+## Phase 15 - platform toast notifications (COMPLETE, verified)
+
+### Architecture and library decision
+
+- `package.json` contains no toast package (checked for `react-hot-toast`, `sonner`, `notistack`, `react-toastify`). The existing in-house implementation in [src/components/ui/ToastProvider.tsx](../src/components/ui/ToastProvider.tsx) already met the brief, so it was extended rather than replaced. One system, one provider, no second library.
+- The single `ToastProvider` mounts in the root `src/app/layout.tsx` above every route group, so public pages and all authenticated workspaces share one queue and one notification region. It survives client-side route transitions, and the committed mount point means no layout remounting was introduced by this phase.
+- Reusable API: `const { showToast } = useToast()` then `showToast({ title, description?, variant?, duration?, action? })`. Variants are `success` / `error` / `warning` / `info` with default lifetimes 4200 / 7000 / 6000 / 4500 ms; `duration: 0` pins a notification until it is dismissed; `action` renders an inline button. The legacy `showToast(message, tone)` form still works. Identical title+description+variant events are suppressed inside 1.2 s and the stack is capped at three cards.
+- 26 client components now call `useToast()` (101 `showToast` call sites), so every notification uses the same helper instead of ad-hoc alert markup.
+- Brand styling stays on the existing palette: `#FF6B3D` accent border for success, `#1C1C1C` card on `#FFFFFF`/`#F0EEEB` surfaces, `#F4C76B` warning and `#B7C7D8` info indicators. The card grid is icon / copy / optional action / 44 px dismiss, the region is bottom-right on desktop and lifted above the mobile control area with safe-area insets, focus-visible rings are `2px solid #ffb59d`, and `prefers-reduced-motion` removes the entrance animation entirely.
+
+### Coverage by workflow
+
+| Area | Outcomes announced |
+| --- | --- |
+| Authentication ([AuthForms.tsx](../src/components/auth/AuthForms.tsx), [GoogleAuthButton.tsx](../src/components/auth/GoogleAuthButton.tsx), [DashboardShell.tsx](../src/components/auth/DashboardShell.tsx)) | sign-in success/failure, registration, password reset request, password change, email verification resend, MFA setup/verification/rejection, sign-out, session loss, Google OAuth start and same-tab callback result. Messages name the outcome only — never the typed email, password, token or upstream reason string. |
+| Membership and payments ([MemberMembershipPanel.tsx](../src/components/membership/MemberMembershipPanel.tsx), [MembershipPlansPanel.tsx](../src/components/membership/MembershipPlansPanel.tsx), [PaymentReturnStatus.tsx](../src/components/membership/PaymentReturnStatus.tsx)) | plan initiation, cancellation, and the return screen status. Success is announced only after `POST /api/member/membership/verify` reports `succeeded`; `pending` is a warning and `failed` an error. Paystack verification and webhook logic were not touched. |
+| Attendance / Reception ([AttendanceWorkspacePanel.tsx](../src/components/attendance/AttendanceWorkspacePanel.tsx), [MemberAttendancePanel.tsx](../src/components/attendance/MemberAttendancePanel.tsx)) | QR and manual check-in success, duplicate check-in, expired / cancelled / suspended / not-started / restricted memberships, member-not-found and invalid passes, scanner start failures, and a stale-directory warning after a verification. Every verdict maps through an exported pure function so the reason text is controlled client-side. |
+| Owner / Administrator ([AdminSubscriptionsTable.tsx](../src/components/membership/AdminSubscriptionsTable.tsx), [MemberInviteForm.tsx](../src/components/admin/MemberInviteForm.tsx), [MemberStatusControl.tsx](../src/components/admin/MemberStatusControl.tsx), [StaffManagementPanel.tsx](../src/components/admin/StaffManagementPanel.tsx), [TrainerManagementPanel.tsx](../src/components/admin/TrainerManagementPanel.tsx), [GymSettingsForm.tsx](../src/components/admin/GymSettingsForm.tsx), [WebsiteSettingsWorkspace.tsx](../src/components/admin/WebsiteSettingsWorkspace.tsx)) | subscription suspend / reactivate (success) and cancel (warning), member invitations and status changes, staff and trainer create/update/delete, gym and website settings saves, plus the server message on any failure. |
+| Member workspace ([MemberProfileForm.tsx](../src/components/people/MemberProfileForm.tsx), [ProfilePictureCard.tsx](../src/components/people/ProfilePictureCard.tsx)) | profile saved, avatar uploaded / removed / rejected (size, type, storage and network failures). |
+| Trainer workspace ([TrainerPlansPanel.tsx](../src/components/training/TrainerPlansPanel.tsx), [TrainerProgressPanel.tsx](../src/components/training/TrainerProgressPanel.tsx), [TrainerSchedulePanel.tsx](../src/components/training/TrainerSchedulePanel.tsx)) | plan published / archived / deleted, progress note saved, schedule slot changes. |
+| Public website ([NewsletterForm.tsx](../src/components/forms/NewsletterForm.tsx), [NewsletterConfirmForm.tsx](../src/components/forms/NewsletterConfirmForm.tsx), [NewsletterUnsubscribeForm.tsx](../src/components/forms/NewsletterUnsubscribeForm.tsx), [LeadForm.tsx](../src/components/forms/LeadForm.tsx)) | subscribe request, double-opt-in confirmation, unsubscribe, enquiry sent vs already-known enquiry. |
+
+### Behaviour and anti-spam rules applied
+
+- Loading states remain on the controls (disabled buttons, progress bars, skeleton screens); no toast is ever left spinning, so no permanent loading notification is possible.
+- Field-level validation stays inline next to the field. A toast is raised only for the request-level outcome, so a form with three invalid fields produces zero toasts.
+- The Reception scan workflow keeps its persistent `.reception-feedback` verdict as the record of the check and adds a short auto-dismissing toast; the form is cleared and the next scan needs no dismissal. Background directory loads stay silent — the list-refresh warning fires only after a verification or an explicit Retry, never on a debounced or initial load.
+- Inline contextual feedback was deliberately retained beside the new global announcements (contact enquiry next-step panel, profile/settings detail text, server error lists) because the two surfaces have different jobs: persistent recovery versus transient acknowledgement.
+- Workspace shells announce session/sign-out outcomes only; ordinary navigation, filtering, pagination and search never raise a notification.
+
+### Accessibility
+
+- One `role="region"` / `aria-label="Notifications"` live area per document (`aria-live="polite"`, `aria-atomic="false"`). Error cards use `role="alert"`, every other variant `role="status"`.
+- The role on the region was added during this pass: the bare `div` carrying `aria-label` failed axe's `aria-prohibited-attr` rule on every route, which the focused toast spec did not cover.
+- Each card exposes a real `<button aria-label="Dismiss notification">` with a 44 px target, is reachable by Tab, and dismisses with Enter/Space; focus-visible styling matches the brand ring. Text labels accompany every icon so colour is never the only signal, and axe over the visible region reports zero violations.
+
+### Tests executed
+
+- Unit: [ToastProvider.test.ts](../src/components/ui/ToastProvider.test.ts) (5) covers all four variants, the optional action, region semantics, duplicate suppression and single-item dismissal; [attendance-toasts.test.ts](../src/components/attendance/attendance-toasts.test.ts) (7) covers check-in verdict mapping, member-number context, the no-raw-server-reason rule, scanner-vs-verdict separation and the silent-background-load contract; [admin-subscription-toasts.test.ts](../src/components/membership/admin-subscription-toasts.test.ts) (4) covers suspend/reactivate/cancel and the failure message.
+- Playwright [e2e/toasts.spec.ts](../e2e/toasts.spec.ts) (15 tests) covers: newsletter success surviving a client navigation and keyboard dismissal; exactly one accessible error per failed request; the 390×844 safe-area bounds plus `animation-name: none` under reduced motion; a single correctly labelled region on `/`, `/pricing`, `/login` and after SPA navigation; mocked 401 sign-in and 403 registration failures that must not repeat the typed password, the server reason, or authenticate the visitor; the neutral `role="status"` password-reset acknowledgement; two distinct stacked failures dismissed independently; enquiry failure vs duplicate enquiry; the emailed double-opt-in confirmation; auto-dismiss within 12 s; and an axe scan restricted to `.toast-region`.
+- The authenticated block signs real demo sessions in and mocks only the network response: the payment return must show a warning while the provider says `pending` and only flip to success after the verify endpoint returns `succeeded`; the avatar upload must announce the 413 rejection without a false success; the reception check-in must announce and still allow an immediate second scan.
+- Verified on 2026-12-08 against the isolated demo database: `tsc --noEmit` PASS; `eslint .` PASS with no errors or warnings; Vitest 62 files / 538 tests PASS; toast spec 14 PASS + 1 environment skip; accessibility spec 17/17 PASS; `auth.spec.ts` 16/16 PASS; `next build` PASS (exit 0, every route emitted as dynamic `ƒ`, so no demo content is baked into the bundle).
+- Two incidental repairs came out of this sweep. The three `getByRole("status")` assertions in `e2e/auth.spec.ts` became strict-mode collisions once auth flows also raise a toast, so they now target the form's own `p.auth-feedback:not(.auth-feedback--error)` element. The homepage gallery tile carried an `aria-label` that omitted its visible "View gallery" text, which axe reports as `label-content-name-mismatch` on `/`; the redundant label was removed so the accessible name is computed from the tile content.
+- Also corrected in this pass: `e2e/auth.spec.ts` still expected the retired "Use at least 8 characters." copy while the committed password policy requires 12, so that assertion now matches the policy the app enforces.
+
+### Remaining notification coverage limits
+
+- The Reception toast assertions self-skip on this demo database because no Reception account is seeded; the same mapping functions are unit-covered and the component path is shared with the admin attendance view.
+- Google OAuth callback behaviour uses a short-lived same-tab session marker; the live Google consent redirect still needs one manual browser run.
+- Lead exports remain a direct download endpoint and reports are server-generated files, so there is no upload/export UI to wire into the toast API; no fake notification was invented for them.
+- The project has no Manager role or workspace, and the member `/account/security` page is informational (no mutating action to announce).
+- Not notification issues, but recorded so the sweep is reproducible: `e2e/lead-form.spec.ts` "does not display an enquiry form before it is configured" and `e2e/gallery.spec.ts` "does not display unassigned images in the public gallery" assert the unconfigured-content state and therefore fail against the seeded demo database, and the anonymous-sweep tests (`e2e/attendance.spec.ts:27`, `e2e/shell-persistence.spec.ts`) can exceed their timeouts while the dev server cold-compiles many workspace routes at once — each passes on a warm rerun.
+
+The toast implementation is ready for the separately requested final security audit. That audit has not been started.

@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/components/ui/ToastProvider";
+import { Button } from "@/components/ui/Button";
+import { Feedback } from "@/components/ui/Feedback";
 
 export function MemberStatusControl({
   userId,
@@ -11,6 +14,7 @@ export function MemberStatusControl({
   status: "active" | "suspended" | "unverified";
 }) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
@@ -39,11 +43,15 @@ export function MemberStatusControl({
             : "Member account status could not be changed.";
         throw new Error(errorMessage);
       }
-      setMessage(nextStatus === "active" ? "Member reactivated." : "Member suspended.");
+      const successMessage = nextStatus === "active" ? "Member reactivated." : "Member suspended.";
+      setMessage(successMessage);
+      showToast({ title: successMessage, variant: "success" });
       router.refresh();
     } catch (error) {
+      const message = error instanceof Error ? error.message : "Member status update failed.";
       setFailed(true);
-      setMessage(error instanceof Error ? error.message : "Member status update failed.");
+      setMessage(message);
+      showToast({ title: "Member status could not be updated", description: message, variant: "error" });
     } finally {
       setBusy(false);
     }
@@ -51,18 +59,18 @@ export function MemberStatusControl({
 
   return (
     <div className="people-action">
-      <button
-        className={suspended ? "settings-secondary" : "settings-remove"}
+      <Button
+        variant={suspended ? "secondary" : "danger"}
         type="button"
-        disabled={busy}
+        loading={busy}
         onClick={updateStatus}
       >
-        {busy ? "Updating…" : suspended ? "Reactivate member" : "Suspend member"}
-      </button>
+        {suspended ? "Reactivate member" : "Suspend member"}
+      </Button>
       {message ? (
-        <p className={failed ? "people-hint settings-feedback--error" : "people-hint"} role={failed ? "alert" : "status"}>
+        <Feedback tone={failed ? "error" : "info"}>
           {message}
-        </p>
+        </Feedback>
       ) : null}
     </div>
   );

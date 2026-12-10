@@ -13,6 +13,7 @@ const fixtures = vi.hoisted(() => ({
     suspendedAt?: Date;
   },
   snapshot: null as null | { settings: unknown; revision: number; updatedAt: string | null },
+  secondFactorMethod: "totp" as "totp" | "otp" | null,
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -32,6 +33,14 @@ vi.mock("@/server/identity", async (importOriginal) => {
     writeAuditEntry: vi.fn(async () => undefined),
   };
 });
+
+// A privileged session's second factor comes from the authenticator enrolment,
+// so the policy read is stubbed alongside the session it describes.
+vi.mock("@/server/two-factor-policy", () => ({
+  resolveSecondFactorMethod: async () => fixtures.secondFactorMethod,
+  canUseEmailOtp: (role: "Owner" | "Administrator" | null | undefined) =>
+    role !== "Owner" && role !== "Administrator",
+}));
 
 vi.mock("@/server/shared-rate-limit", () => ({
   checkSharedRateLimit: vi.fn(async () => ({ allowed: true, retryAfterSeconds: 0 })),
@@ -93,6 +102,7 @@ beforeEach(() => {
   fixtures.user = null;
   fixtures.assignment = null;
   fixtures.snapshot = { settings: initialSettings, revision: 0, updatedAt: null };
+  fixtures.secondFactorMethod = "totp";
   process.env.BETTER_AUTH_URL = "";
   process.env.NEXT_PUBLIC_SITE_URL = "https://localhost:3000";
   process.env.AUTH_MFA_ENFORCEMENT_ENABLED = "true";
@@ -174,6 +184,18 @@ describe("admin settings API authorization and persistence", () => {
     const missingMfa = await PATCH(patchRequest(initialSettings));
     expect(missingMfa.status).toBe(403);
     expect((await missingMfa.json()).message).toBe("Complete multi-factor authentication setup first.");
+  });
+
+  it("refuses a privileged account whose only second factor is an emailed code", async () => {
+    assignRole("Owner");
+    fixtures.secondFactorMethod = "otp";
+
+    const response = await GET(new Request("http://127.0.0.1:3000/api/admin/settings"));
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).message).toBe(
+      "Complete multi-factor authentication setup first.",
+    );
   });
 
   it("allows an Owner without MFA when development enforcement is disabled", async () => {

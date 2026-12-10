@@ -11,7 +11,7 @@ export function FaqList({ faqs }: { faqs: GymConfig["faqs"] }) {
         <details key={faq.question} className="faq-item">
           <summary>
             <span>{faq.question}</span>
-            <ChevronDownIcon size={20} aria-hidden="true" className="faq-item__icon" />
+            <ChevronDownIcon size="nav" aria-hidden="true" className="faq-item__icon" />
           </summary>
           <p>{faq.answer}</p>
         </details>

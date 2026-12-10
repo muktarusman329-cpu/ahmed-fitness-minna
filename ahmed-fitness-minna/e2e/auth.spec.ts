@@ -20,10 +20,14 @@ test.describe("identity pages", () => {
     ).toBeVisible();
   });
 
-  test("does not require email verification to open the login flow", async ({ page }) => {
+  test("opens the login form for an account that has not verified its address", async ({ page }) => {
     await page.goto("/login");
 
-    await expect(page.getByRole("link", { name: "Resend a verification link" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
+    await expect(page.getByRole("link", { name: "Resend a verification link" })).toHaveAttribute(
+      "href",
+      "/verify-email",
+    );
   });
 
   test("public signup sends no role and redirects without email verification", async ({ page }) => {
@@ -96,7 +100,7 @@ test.describe("identity pages", () => {
     await expect(page.getByText("Weak")).toBeVisible();
     await page.getByRole("button", { name: "Create member account" }).click();
 
-    await expect(page.getByText("Use at least 8 characters.")).toBeVisible();
+    await expect(page.getByText(/Use at least 12 characters/)).toBeVisible();
     expect(submitted).toBe(false);
   });
 
@@ -198,7 +202,7 @@ test.describe("identity pages", () => {
       newPassword: "Long-secure-Password1!",
       token: "test-token",
     });
-    await expect(page.getByRole("status")).toContainText("Your password has been updated.");
+    await expect(page.locator("p.auth-feedback:not(.auth-feedback--error)")).toContainText("Your password has been updated.");
   });
 
   test("unverified account can use the login flow and password visibility control", async ({ page }) => {
@@ -268,7 +272,7 @@ test.describe("identity pages", () => {
     await page.getByLabel("Email address").fill("member@example.com");
     await page.getByRole("button", { name: "Send reset link" }).click();
 
-    await expect(page.getByRole("status")).toContainText(
+    await expect(page.locator("p.auth-feedback:not(.auth-feedback--error)")).toContainText(
       "If an account matches that address, a password reset email has been sent.",
     );
   });
@@ -286,7 +290,7 @@ test.describe("identity pages", () => {
     await page.getByLabel("Email address").fill("member@example.com");
     await page.getByRole("button", { name: "Resend verification email" }).click();
 
-    await expect(page.getByRole("status")).toContainText("If the address needs verification");
+    await expect(page.locator("p.auth-feedback:not(.auth-feedback--error)")).toContainText("If the address needs verification");
   });
 
   test("prompts for an authenticator code after a two-factor challenge", async ({ page }) => {

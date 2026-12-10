@@ -23,7 +23,7 @@ const routes: PreviewRoute[] = [
   { href: "/schedule", skeleton: "marketing-schedule" },
   { href: "/terms", skeleton: "marketing-terms", sync: true },
   { href: "/trainers", skeleton: "marketing-trainers" },
-  { href: "/trainers/ada", skeleton: "marketing-trainer-detail" },
+  { href: "/trainers/ada-demo", skeleton: "marketing-trainer-detail" },
   { href: "/newsletter/confirm?token=preview", skeleton: "marketing-newsletter-confirm", content: /\/newsletter\/confirm/, sync: true },
   { href: "/newsletter/unsubscribe?token=preview", skeleton: "marketing-newsletter-unsubscribe", content: /\/newsletter\/unsubscribe/, sync: true },
   { href: "/login", skeleton: "auth-login" },
@@ -59,7 +59,7 @@ const routes: PreviewRoute[] = [
   { href: "/trainer/training/plans", skeleton: "trainer-plans", shell: "role", redirect: true },
   { href: "/trainer/training/progress", skeleton: "trainer-progress", shell: "role", redirect: true },
   { href: "/trainer/training/schedule", skeleton: "trainer-schedule", shell: "role", redirect: true },
-  { href: "/reception", skeleton: "reception-desk", shell: "reception", redirect: true },
+  { href: "/reception", skeleton: "reception-checkin", shell: "reception", redirect: true },
   { href: "/reception/profile", skeleton: "reception-profile", shell: "reception", redirect: true },
   { href: "/dashboard", skeleton: "app-fallback", redirect: true },
 ];
@@ -87,7 +87,12 @@ function expectedUrl(route: PreviewRoute) {
   return new RegExp(`${path}(\\?.*)?$`);
 }
 
-test.skip(!enabled, "Set SKELETON_HARNESS=1 against a development server to exercise loading boundaries.");
+// The detail routes below are the slugs seeded by scripts/demo-content.ts, so the
+// harness expects a development server on the isolated demo database.
+test.skip(
+  !enabled,
+  "Set SKELETON_HARNESS=1 against a demo-database development server (npm run e2e:demo -- e2e/loading-skeletons.spec.ts) to exercise loading boundaries.",
+);
 
 async function throttleStreaming(page: Page) {
   const session = await page.context().newCDPSession(page);

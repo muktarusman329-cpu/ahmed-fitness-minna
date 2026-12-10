@@ -2,9 +2,15 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/components/ui/ToastProvider";
+import { Button } from "@/components/ui/Button";
+import { Feedback } from "@/components/ui/Feedback";
+import { Field } from "@/components/ui/Field";
+import { TextInput } from "@/components/ui/TextInput";
 
 export function MemberInviteForm() {
   const router = useRouter();
+  const { showToast } = useToast();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
@@ -56,12 +62,16 @@ export function MemberInviteForm() {
         typeof result.member.memberNumber === "string"
           ? result.member.memberNumber
           : "";
-      setMessage(memberNumber ? `Invitation sent. Member number: ${memberNumber}` : "Invitation sent.");
+      const successMessage = memberNumber ? `Invitation sent. Member number: ${memberNumber}` : "Invitation sent.";
+      setMessage(successMessage);
+      showToast({ title: "Member invitation sent", description: memberNumber ? `Member number: ${memberNumber}` : undefined, variant: "success" });
       form.reset();
       router.refresh();
     } catch (error) {
+      const message = error instanceof Error ? error.message : "Member invitation could not be sent.";
       setFailed(true);
-      setMessage(error instanceof Error ? error.message : "Member invitation could not be sent.");
+      setMessage(message);
+      showToast({ title: "Member invitation could not be sent", description: message, variant: "error" });
     } finally {
       setBusy(false);
     }
@@ -69,28 +79,27 @@ export function MemberInviteForm() {
 
   return (
     <form className="people-form people-form--compact" onSubmit={submit}>
-      <label className="people-field">
-        <span>Full name</span>
-        <input className="auth-input" name="fullName" minLength={2} maxLength={80} required />
-      </label>
-      <label className="people-field">
-        <span>Email address</span>
-        <input className="auth-input" name="email" type="email" maxLength={254} required />
-      </label>
-      <label className="people-field">
-        <span>Phone number <small>Optional</small></span>
-        <input className="auth-input" name="phone" type="tel" maxLength={32} />
-      </label>
+      <Field id="member-invite-name" label="Full name" required>
+        <TextInput id="member-invite-name" name="fullName" minLength={2} maxLength={80} required />
+      </Field>
+      <Field id="member-invite-email" label="Email address" required>
+        <TextInput id="member-invite-email" name="email" type="email" maxLength={254} required />
+      </Field>
+      <Field
+        id="member-invite-phone"
+        label="Phone number"
+        optional
+      >
+        <TextInput id="member-invite-phone" name="phone" type="tel" maxLength={32} />
+      </Field>
       <p className="people-hint">
         The member receives an email to verify the account and set a password. No membership is created.
       </p>
-      <button className="settings-save" type="submit" disabled={busy}>
-        {busy ? "Sending invitation…" : "Invite member"}
-      </button>
+      <Button type="submit" loading={busy}>Invite member</Button>
       {message ? (
-        <p className={failed ? "settings-feedback settings-feedback--error" : "settings-feedback"} role="status">
+        <Feedback tone={failed ? "error" : "info"}>
           {message}
-        </p>
+        </Feedback>
       ) : null}
     </form>
   );

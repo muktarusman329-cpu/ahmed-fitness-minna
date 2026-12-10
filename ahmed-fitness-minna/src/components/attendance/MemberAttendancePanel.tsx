@@ -1,8 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ClockIcon, QrCodeIcon } from "@/components/ui/Icons";
 import { QRCodeSVG } from "qrcode.react";
 import type { AttendanceHistoryEntry } from "@/server/attendance-service";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Feedback } from "@/components/ui/Feedback";
+import { Table } from "@/components/ui/Table";
+import { useToast } from "@/components/ui/ToastProvider";
 
 type Props = { initialHistory: AttendanceHistoryEntry[] };
 
@@ -53,29 +59,15 @@ function formatTime(value: string): string {
   }).format(new Date(value));
 }
 
-function MemberGlyph({ name }: { name: "qr" | "clock" }) {
-  return (
-    <svg
-      aria-hidden="true"
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {name === "qr" ? (
-        <><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 14h2M19 18v3M14 21h2" /></>
-      ) : (
-        <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>
-      )}
-    </svg>
-  );
+const MEMBER_ATTENDANCE_ICONS = { qr: QrCodeIcon, clock: ClockIcon } as const;
+
+function MemberGlyph({ name }: { name: keyof typeof MEMBER_ATTENDANCE_ICONS }) {
+  const Icon = MEMBER_ATTENDANCE_ICONS[name];
+  return <Icon size="nav" />;
 }
 
 export function MemberAttendancePanel({ initialHistory }: Props) {
+  const { showToast } = useToast();
   const [passCode, setPassCode] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
@@ -137,9 +129,12 @@ export function MemberAttendancePanel({ initialHistory }: Props) {
       setUpdatedAt(pass.updatedAt);
       setExpiresAt(pass.expiresAt);
       setMessage(pass.updatedAt ? "Your secure membership pass is ready." : "Your membership pass is ready.");
+      showToast({ title: "Membership pass regenerated", description: "Your previous QR code has been replaced.", variant: "success" });
     } catch (error) {
+      const message = error instanceof Error ? error.message : "Your pass could not be generated.";
       setFailed(true);
-      setMessage(error instanceof Error ? error.message : "Your pass could not be generated.");
+      setMessage(message);
+      showToast({ title: "Membership pass could not be generated", description: message, variant: "error" });
     } finally {
       setBusy(false);
     }
@@ -165,12 +160,9 @@ export function MemberAttendancePanel({ initialHistory }: Props) {
       </header>
 
       {message ? (
-        <p
-          className={`settings-feedback member-pass-message${failed ? " settings-feedback--error" : ""}`}
-          role={failed ? "alert" : "status"}
-        >
+        <Feedback tone={failed ? "error" : "info"} className="member-pass-message">
           {message}
-        </p>
+        </Feedback>
       ) : null}
 
       <div className="attendance-member-pass">
@@ -184,7 +176,7 @@ export function MemberAttendancePanel({ initialHistory }: Props) {
           ) : passCode ? (
             <>
               <div className="attendance-qr">
-                <QRCodeSVG value={passCode} size={220} level="M" title="AHMED FITNESS membership QR pass" />
+                <QRCodeSVG value={passCode} size={220} level="M" title="LAMAR FITNESS membership QR pass" />
               </div>
               <p className="member-pass-private">
                 Keep this pass private. Reception verifies your current eligibility separately.
@@ -195,11 +187,13 @@ export function MemberAttendancePanel({ initialHistory }: Props) {
               </div>
             </>
           ) : (
-            <div className="member-pass-empty">
-              <span className="member-summary-card__icon" aria-hidden="true"><MemberGlyph name="qr" /></span>
-              <h3>{updatedAt ? "Your previous QR pass is no longer valid." : "No active QR pass."}</h3>
-              <p>Issue a current pass when you are ready to use reception check-in.</p>
-            </div>
+            <EmptyState
+              align="center"
+              headingLevel={3}
+              icon={<MemberGlyph name="qr" />}
+              title={updatedAt ? "Your previous QR pass is no longer valid." : "No active QR pass."}
+              body="Issue a current pass when you are ready to use reception check-in."
+            />
           )}
         </div>
         <div className="attendance-member-pass__actions">
@@ -209,7 +203,8 @@ export function MemberAttendancePanel({ initialHistory }: Props) {
             Your pass contains a revocable random token, not your name, member number or payment
             information. It expires automatically after 90 days.
           </p>
-          <button
+          <Button
+            variant="secondary"
             className="settings-save"
             type="button"
             disabled={busy || loading}
@@ -222,16 +217,16 @@ export function MemberAttendancePanel({ initialHistory }: Props) {
                 : updatedAt
                   ? "Issue a new QR pass"
                   : "Generate QR pass"}
-          </button>
+          </Button>
           {failed && !passCode ? (
-            <button
-              className="settings-secondary"
+            <Button
+              variant="secondary"
               type="button"
               disabled={busy || loading}
               onClick={() => setLoadAttempt((attempt) => attempt + 1)}
             >
               Retry loading pass
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>
@@ -249,27 +244,27 @@ export function MemberAttendancePanel({ initialHistory }: Props) {
           </span>
         </div>
         {initialHistory.length ? (
-          <div className="people-table-wrap" role="region" aria-label="Attendance history table" tabIndex={0}>
-            <table className="people-table member-attendance-table">
-              <thead>
-                <tr><th scope="col">Gym day</th><th scope="col">Checked in</th></tr>
-              </thead>
-              <tbody>
-                {initialHistory.map((entry) => (
-                  <tr key={`${entry.checkInDate}-${entry.checkedInAt}`}>
-                    <td>{entry.checkInDate}</td>
-                    <td>{formatTime(entry.checkedInAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table variant="admin" label="Attendance history table" className="member-attendance-table">
+            <thead>
+              <tr><th scope="col">Gym day</th><th scope="col">Checked in</th></tr>
+            </thead>
+            <tbody>
+              {initialHistory.map((entry) => (
+                <tr key={`${entry.checkInDate}-${entry.checkedInAt}`}>
+                  <td data-label="Gym day">{entry.checkInDate}</td>
+                  <td data-label="Checked in">{formatTime(entry.checkedInAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
         ) : (
-          <div className="member-pass-empty member-pass-empty--history">
-            <span className="member-summary-card__icon" aria-hidden="true"><MemberGlyph name="clock" /></span>
-            <h3>No attendance history.</h3>
-            <p>Successful check-ins will appear here after reception verifies your membership.</p>
-          </div>
+          <EmptyState
+            size="compact"
+            headingLevel={3}
+            icon={<MemberGlyph name="clock" />}
+            title="No attendance history."
+            body="Successful check-ins will appear here after reception verifies your membership."
+          />
         )}
       </div>
     </section>

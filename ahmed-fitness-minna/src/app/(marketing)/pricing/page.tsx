@@ -5,7 +5,6 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { PricingPicker } from "@/components/ui/PricingPicker";
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
-import { createTheme, platePalette } from "@/config/theme";
 import { pageMetadata } from "@/lib/metadata";
 import { toPickerPlans } from "@/lib/plans";
 import { getContent } from "@/server/content";
@@ -26,9 +25,6 @@ export default async function PricingPage() {
   // Published database plans are the only public plan source.
   const pickerPlans = toPickerPlans(plans);
 
-  const theme = createTheme(content.colors);
-  const colors = platePalette(theme);
-
   return (
     <>
       <PageHeader
@@ -36,28 +32,29 @@ export default async function PricingPage() {
         intro="Published membership options."
       />
 
-      <Section>
-        {pickerPlans.length > 0 ? (
-          <>
-            <PricingPicker
-              plans={pickerPlans}
-              colors={colors}
-              title="Choose your membership"
-              description="Compare membership options and find the right fit for your goals."
-              ctaText="Get started with"
-            />
+      {pickerPlans.length > 0 ? (
+        <>
+          <PricingPicker
+            plans={pickerPlans}
+            title={"Choose pricing plans\nthat suit your goals"}
+            description="Compare membership options and find the right fit for your goals."
+            ctaText="Get membership"
+          />
+          <div className="container pricing-page__note">
             <p className="section-footnote">
               Prices are shown in Nigerian naira. Membership purchases are available in the
               member workspace.
             </p>
-          </>
-        ) : (
+          </div>
+        </>
+      ) : (
+        <Section>
           <EmptyState
             title="Membership options not published"
             body="Pricing and plan details have not been configured."
           />
-        )}
-      </Section>
+        </Section>
+      )}
 
       {content.faqs.length > 0 ? (
         <Section labelledBy="pricing-faq-title">

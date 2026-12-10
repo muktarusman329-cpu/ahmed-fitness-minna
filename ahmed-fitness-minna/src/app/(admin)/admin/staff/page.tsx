@@ -27,6 +27,7 @@ export default async function AdminStaffPage() {
         permissionOptions={permissionOptions}
         canInvite={actor.role === "Owner"}
         canManagePermissions={hasPermission(actor, "staff:write")}
+        canManageAccounts={actor.role === "Owner"}
       />
       <section className="people-card">
         <p className="dashboard-empty__index">RECEPTION ROLE</p>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { CloseIcon } from "@/components/ui/Icons";
 import { TrainingProgressCard } from "@/components/training/TrainingCards";
 import {
   TrainingField,
@@ -14,6 +15,12 @@ import {
   TrainingLoading,
   TrainingSectionHeader,
 } from "@/components/training/TrainingStates";
+import { Button } from "@/components/ui/Button";
+import { Feedback } from "@/components/ui/Feedback";
+import { Field } from "@/components/ui/Field";
+import { Select } from "@/components/ui/Select";
+import { TextInput } from "@/components/ui/TextInput";
+import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   trainingDateInputValue,
@@ -150,6 +157,10 @@ export function TrainerProgressPanel() {
   }
 
   const selectedMember = members.items.find((member) => member.userId === memberFilter);
+  const filterHint =
+    !members.loading && !members.error && members.items.length === 0
+      ? "No members are assigned to you yet, so this filter is disabled."
+      : undefined;
 
   return (
     <section className="training-section">
@@ -159,33 +170,37 @@ export function TrainerProgressPanel() {
         description="Log check-ins so members can see the changes behind their effort."
         action={
           <div className="training-section__actions">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               className="training-btn training-btn--secondary"
               onClick={() => records.reload()}
               disabled={records.loading}
             >
               Refresh
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               className="training-btn training-btn--primary"
               aria-expanded={formOpen}
               aria-controls={`${formId}-progress-form`}
               onClick={formOpen ? closeForm : openForm}
+              icon={<TrainingIcon name="progress" size="control" />}
             >
-              <TrainingIcon name="progress" size={17} />
               {formOpen ? "Close form" : "Log progress"}
-            </button>
+            </Button>
           </div>
         }
       />
 
       <div className="training-toolbar">
-        <div className="training-filter">
-          <label htmlFor={`${formId}-member-filter`}>Show records for</label>
-          <select
+        <Field
+          id={`${formId}-member-filter`}
+          label="Show records for"
+          className="training-filter"
+          hint={filterHint}
+        >
+          <Select
             id={`${formId}-member-filter`}
+            hint={filterHint}
             value={memberFilter}
             disabled={members.loading || members.items.length === 0}
             onChange={(event) => setMemberFilter(event.target.value)}
@@ -196,18 +211,15 @@ export function TrainerProgressPanel() {
                 {member.fullName}
               </option>
             ))}
-          </select>
-          {!members.loading && !members.error && members.items.length === 0 ? (
-            <p className="training-filter__hint">
-              No members are assigned to you yet, so this filter is disabled.
-            </p>
-          ) : null}
-        </div>
+          </Select>
+        </Field>
         {members.error ? (
-          <p className="training-inline-error" role="alert">
+          <Feedback tone="error">
             {members.error}{" "}
-            <button type="button" onClick={() => members.reload()}>Retry</button>
-          </p>
+            <Button variant="link" type="button" onClick={() => members.reload()}>
+              Retry
+            </Button>
+          </Feedback>
         ) : null}
       </div>
 
@@ -223,17 +235,17 @@ export function TrainerProgressPanel() {
               <h3>Log a progress check-in</h3>
               <p>Record any measurements you took. Only filled fields are saved.</p>
             </div>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               className="training-icon-btn"
               aria-label="Close progress form"
               onClick={closeForm}
               disabled={saving}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
-            </button>
+              <CloseIcon size="control" />
+            </Button>
           </div>
 
           <div className="training-form__grid">
@@ -247,7 +259,7 @@ export function TrainerProgressPanel() {
               onChange={(value) => setDraft((current) => ({ ...current, memberUserId: value }))}
             />
             <TrainingField label="Check-in date" htmlFor={`${formId}-progress-date`} required>
-              <input
+              <TextInput
                 id={`${formId}-progress-date`}
                 type="date"
                 value={draft.recordedAt}
@@ -255,36 +267,41 @@ export function TrainerProgressPanel() {
                 onChange={(event) => setDraft((current) => ({ ...current, recordedAt: event.target.value }))}
               />
             </TrainingField>
-            {MEASUREMENT_FIELDS.map((field) => (
-              <TrainingField
-                key={field.key}
-                label={`${field.label} (${field.unit})`}
-                htmlFor={`${formId}-progress-${field.htmlId}`}
-                hint={`${field.min}–${field.max} ${field.unit}`}
-              >
-                <input
-                  id={`${formId}-progress-${field.htmlId}`}
-                  type="number"
-                  inputMode="decimal"
-                  min={field.min}
-                  max={field.max}
-                  step={field.step}
-                  value={draft[field.key]}
-                  disabled={saving}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, [field.key]: event.target.value }))
-                  }
-                />
-              </TrainingField>
-            ))}
+            {MEASUREMENT_FIELDS.map((field) => {
+              const hint = `${field.min}–${field.max} ${field.unit}`;
+              return (
+                <TrainingField
+                  key={field.key}
+                  label={`${field.label} (${field.unit})`}
+                  htmlFor={`${formId}-progress-${field.htmlId}`}
+                  hint={hint}
+                >
+                  <TextInput
+                    id={`${formId}-progress-${field.htmlId}`}
+                    hint={hint}
+                    type="number"
+                    inputMode="decimal"
+                    min={field.min}
+                    max={field.max}
+                    step={field.step}
+                    value={draft[field.key]}
+                    disabled={saving}
+                    onChange={(event) =>
+                      setDraft((current) => ({ ...current, [field.key]: event.target.value }))
+                    }
+                  />
+                </TrainingField>
+              );
+            })}
             <TrainingField
               label="Notes"
               htmlFor={`${formId}-progress-notes`}
               className="training-field--full"
               hint="Optional context for this check-in."
             >
-              <textarea
+              <Textarea
                 id={`${formId}-progress-notes`}
+                hint="Optional context for this check-in."
                 rows={3}
                 maxLength={600}
                 value={draft.notes}
@@ -298,17 +315,17 @@ export function TrainerProgressPanel() {
           {formError ? <TrainingFormError message={formError} /> : null}
 
           <div className="training-form__actions">
-            <button type="submit" className="training-btn training-btn--primary" disabled={saving}>
-              {saving ? "Saving record..." : "Save progress record"}
-            </button>
-            <button
-              type="button"
+            <Button type="submit" className="training-btn training-btn--primary" loading={saving}>
+              Save progress record
+            </Button>
+            <Button
+              variant="secondary"
               className="training-btn training-btn--secondary"
               onClick={closeForm}
               disabled={saving}
             >
               Cancel
-            </button>
+            </Button>
           </div>
         </form>
       ) : null}
@@ -328,9 +345,9 @@ export function TrainerProgressPanel() {
           }
           action={
             members.items.length ? (
-              <button type="button" className="training-btn training-btn--primary" onClick={openForm}>
+              <Button className="training-btn training-btn--primary" onClick={openForm}>
                 Log a check-in
-              </button>
+              </Button>
             ) : (
               <p className="training-state__hint">Progress records become available after a member is assigned to you.</p>
             )

@@ -9,7 +9,7 @@ only loads when `NODE_ENV` is not `production`. Nothing in this folder or in
 
 All names, phone numbers, email addresses, addresses, prices, programs, and
 staff biographies are invented **SAMPLE** content written for this repository.
-They are not real AHMED FITNESS information. Trainer names and contact details
+They are not real LAMAR FITNESS information. Trainer names and contact details
 are deliberately fictional.
 
 No testimonials, member counts, awards, reviews, or payment figures are shown.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 
 export default function MemberError({
@@ -23,9 +24,7 @@ export default function MemberError({
           Your account details could not be fetched. Try again, or return to your account.
         </p>
         <div className="status-actions">
-          <button type="button" className="btn btn--primary" onClick={reset}>
-            Try again
-          </button>
+          <Button onClick={reset}>Try again</Button>
           <ButtonLink href="/account" variant="secondary">
             Back to my account
           </ButtonLink>

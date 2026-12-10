@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import {
   formatTrainingDateTime,
   formatTrainingDay,
@@ -149,12 +150,12 @@ export function TrainingSessionCard({
           {formatTrainingDateTime(session.startsAt)} · {session.durationMinutes} min
         </p>
         <p className="training-session__person">
-          <TrainingIcon name="members" size={15} />
+          <TrainingIcon name="members" size="caption" />
           <span>{person.title} · {person.meta}</span>
         </p>
         {session.location ? (
           <p className="training-session__detail">
-            <TrainingIcon name="location" size={15} />
+            <TrainingIcon name="location" size="caption" />
             <span>{session.location}</span>
           </p>
         ) : null}
@@ -224,7 +225,7 @@ export function TrainingProgressCard({
           ))}
         </dl>
       ) : (
-        <p className="training-progress-card__empty">No measurements were recorded.</p>
+        <EmptyState size="compact" variant="plain" headingLevel={4} title="No measurements were recorded." />
       )}
 
       {record.notes ? <p className="training-progress-card__notes">{record.notes}</p> : null}

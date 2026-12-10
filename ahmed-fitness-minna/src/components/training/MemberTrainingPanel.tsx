@@ -1,16 +1,15 @@
 "use client";
 
-import {
-  TrainingPlanCard,
-  TrainingProgressCard,
-  TrainingSessionCard,
-} from "@/components/training/TrainingCards";
+import { TrainingPlanCard, TrainingProgressCard, TrainingSessionCard } from "@/components/training/TrainingCards";
+import { SmartImage } from "@/components/media/SmartImage";
 import {
   TrainingEmptyState,
   TrainingErrorState,
   TrainingLoading,
   TrainingSectionHeader,
 } from "@/components/training/TrainingStates";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
 import {
   type TrainingAppointmentView,
   type TrainingPlanView,
@@ -18,7 +17,11 @@ import {
 } from "@/lib/training";
 import { useTrainingList } from "@/lib/training-client";
 
-export function MemberTrainingPanel() {
+type Props = {
+  heroImage: { src: string; alt: string };
+};
+
+export function MemberTrainingPanel({ heroImage }: Props) {
   const plans = useTrainingList<TrainingPlanView>("/api/member/training/plans");
   const sessions = useTrainingList<TrainingAppointmentView>("/api/member/training/appointments");
   const progress = useTrainingList<TrainingProgressView>("/api/member/training/progress");
@@ -54,17 +57,16 @@ export function MemberTrainingPanel() {
             <li>Progress check-ins</li>
           </ul>
         </div>
-        <span className="training-hero__mark" aria-hidden="true">
-          <svg viewBox="0 0 240 240" fill="none">
-            <circle cx="120" cy="120" r="88" stroke="currentColor" strokeOpacity=".18" />
-            <circle cx="120" cy="120" r="62" stroke="currentColor" strokeOpacity=".12" />
-            <path d="M64 120h112" stroke="currentColor" strokeWidth="7" strokeLinecap="round" />
-            <rect x="48" y="96" width="16" height="48" rx="6" fill="currentColor" />
-            <rect x="176" y="96" width="16" height="48" rx="6" fill="currentColor" />
-            <rect x="68" y="106" width="10" height="28" rx="4" fill="currentColor" opacity=".7" />
-            <rect x="162" y="106" width="10" height="28" rx="4" fill="currentColor" opacity=".7" />
-          </svg>
-        </span>
+        <div className="training-hero__media">
+          <SmartImage
+            src={heroImage.src}
+            alt={heroImage.alt}
+            fill
+            priority
+            sizes="(max-width: 760px) 100vw, 38vw"
+          />
+          <div className="training-hero__veil" aria-hidden="true" />
+        </div>
       </section>
 
       <div className="training-member-grid">
@@ -74,14 +76,16 @@ export function MemberTrainingPanel() {
             title="Workout plans"
             description="The active plan your coach wants you to follow."
             action={
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="compact"
                 className="training-btn training-btn--quiet training-btn--compact"
                 onClick={() => plans.reload()}
                 disabled={plans.loading}
               >
                 Refresh
-              </button>
+              </Button>
             }
           />
           {plans.loading ? (
@@ -122,14 +126,16 @@ export function MemberTrainingPanel() {
             title="Your sessions"
             description="Upcoming one-to-one sessions with your coach."
             action={
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="compact"
                 className="training-btn training-btn--quiet training-btn--compact"
                 onClick={() => sessions.reload()}
                 disabled={sessions.loading}
               >
                 Refresh
-              </button>
+              </Button>
             }
           />
           {sessions.loading ? (
@@ -155,7 +161,7 @@ export function MemberTrainingPanel() {
                   ))}
                 </div>
               ) : (
-                <p className="training-schedule-group__empty">No upcoming sessions right now.</p>
+                <EmptyState size="compact" variant="inset" headingLevel={3} title="No upcoming sessions right now." />
               )}
               {recentSessions.length ? (
                 <div className="training-schedule-group training-schedule-group--recent">
@@ -181,14 +187,16 @@ export function MemberTrainingPanel() {
             title="Progress check-ins"
             description="Measurements your coach recorded during your check-ins."
             action={
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="compact"
                 className="training-btn training-btn--quiet training-btn--compact"
                 onClick={() => progress.reload()}
                 disabled={progress.loading}
               >
                 Refresh
-              </button>
+              </Button>
             }
           />
           {progress.loading ? (

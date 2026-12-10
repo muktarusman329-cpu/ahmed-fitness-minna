@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 
 export default function TrainerError({
@@ -23,9 +24,7 @@ export default function TrainerError({
           Your trainer workspace could not be fetched. Try again, or return to the workspace.
         </p>
         <div className="status-actions">
-          <button type="button" className="btn btn--primary" onClick={reset}>
-            Try again
-          </button>
+          <Button onClick={reset}>Try again</Button>
           <ButtonLink href="/trainer" variant="secondary">
             Back to workspace
           </ButtonLink>

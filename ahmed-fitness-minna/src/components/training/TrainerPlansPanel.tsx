@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { CloseIcon, TrashIcon } from "@/components/ui/Icons";
 import { TrainingPlanCard } from "@/components/training/TrainingCards";
 import {
   TrainingField,
@@ -14,6 +15,12 @@ import {
   TrainingLoading,
   TrainingSectionHeader,
 } from "@/components/training/TrainingStates";
+import { Button } from "@/components/ui/Button";
+import { Feedback } from "@/components/ui/Feedback";
+import { Field } from "@/components/ui/Field";
+import { Select } from "@/components/ui/Select";
+import { TextInput } from "@/components/ui/TextInput";
+import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui/ToastProvider";
 import { sendTrainingMutation, useTrainingList } from "@/lib/training-client";
 import {
@@ -201,6 +208,10 @@ export function TrainerPlansPanel() {
   }
 
   const selectedMember = members.items.find((member) => member.userId === memberFilter);
+  const filterHint =
+    !members.loading && !members.error && members.items.length === 0
+      ? "No members are assigned to you yet, so this filter is disabled."
+      : undefined;
 
   return (
     <section className="training-section">
@@ -210,33 +221,37 @@ export function TrainerPlansPanel() {
         description="Build clear, repeatable programmes for the members assigned to you."
         action={
           <div className="training-section__actions">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               className="training-btn training-btn--secondary"
               onClick={() => plans.reload()}
               disabled={plans.loading}
             >
               Refresh
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               className="training-btn training-btn--primary"
               aria-expanded={formOpen}
               aria-controls={`${formId}-plan-form`}
               onClick={formOpen ? closeForm : openForm}
+              icon={<TrainingIcon name="plan" size="control" />}
             >
-              <TrainingIcon name="plan" size={17} />
               {formOpen ? "Close form" : "Create plan"}
-            </button>
+            </Button>
           </div>
         }
       />
 
       <div className="training-toolbar">
-        <div className="training-filter">
-          <label htmlFor={`${formId}-member-filter`}>Show plans for</label>
-          <select
+        <Field
+          id={`${formId}-member-filter`}
+          label="Show plans for"
+          className="training-filter"
+          hint={filterHint}
+        >
+          <Select
             id={`${formId}-member-filter`}
+            hint={filterHint}
             value={memberFilter}
             disabled={members.loading || members.items.length === 0}
             onChange={(event) => setMemberFilter(event.target.value)}
@@ -247,18 +262,15 @@ export function TrainerPlansPanel() {
                 {member.fullName}
               </option>
             ))}
-          </select>
-          {!members.loading && !members.error && members.items.length === 0 ? (
-            <p className="training-filter__hint">
-              No members are assigned to you yet, so this filter is disabled.
-            </p>
-          ) : null}
-        </div>
+          </Select>
+        </Field>
         {members.error ? (
-          <p className="training-inline-error" role="alert">
+          <Feedback tone="error">
             {members.error}{" "}
-            <button type="button" onClick={() => members.reload()}>Retry</button>
-          </p>
+            <Button variant="link" type="button" onClick={() => members.reload()}>
+              Retry
+            </Button>
+          </Feedback>
         ) : null}
       </div>
 
@@ -274,17 +286,17 @@ export function TrainerPlansPanel() {
               <h3>New workout plan</h3>
               <p>Only members actively assigned to you can be selected.</p>
             </div>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               className="training-icon-btn"
               aria-label="Close workout plan form"
               onClick={closeForm}
               disabled={saving}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
-            </button>
+              <CloseIcon size="control" />
+            </Button>
           </div>
 
           <div className="training-form__grid">
@@ -302,7 +314,7 @@ export function TrainerPlansPanel() {
               htmlFor={`${formId}-plan-title`}
               required
             >
-              <input
+              <TextInput
                 id={`${formId}-plan-title`}
                 value={draft.title}
                 maxLength={120}
@@ -317,8 +329,9 @@ export function TrainerPlansPanel() {
               className="training-field--full"
               hint="What should this plan help the member achieve?"
             >
-              <input
+              <TextInput
                 id={`${formId}-plan-goal`}
+                hint="What should this plan help the member achieve?"
                 value={draft.goal}
                 maxLength={300}
                 disabled={saving}
@@ -327,7 +340,7 @@ export function TrainerPlansPanel() {
               />
             </TrainingField>
             <TrainingField label="Days per week" htmlFor={`${formId}-plan-days`} required>
-              <input
+              <TextInput
                 id={`${formId}-plan-days`}
                 type="number"
                 inputMode="numeric"
@@ -339,7 +352,7 @@ export function TrainerPlansPanel() {
               />
             </TrainingField>
             <TrainingField label="Start date" htmlFor={`${formId}-plan-start`} required>
-              <input
+              <TextInput
                 id={`${formId}-plan-start`}
                 type="date"
                 value={draft.startDate}
@@ -348,8 +361,9 @@ export function TrainerPlansPanel() {
               />
             </TrainingField>
             <TrainingField label="End date" htmlFor={`${formId}-plan-end`} hint="Optional">
-              <input
+              <TextInput
                 id={`${formId}-plan-end`}
+                hint="Optional"
                 type="date"
                 min={draft.startDate || undefined}
                 value={draft.endDate}
@@ -358,7 +372,7 @@ export function TrainerPlansPanel() {
               />
             </TrainingField>
             <TrainingField label="Notes" htmlFor={`${formId}-plan-notes`} className="training-field--full">
-              <textarea
+              <Textarea
                 id={`${formId}-plan-notes`}
                 rows={3}
                 maxLength={1200}
@@ -379,7 +393,7 @@ export function TrainerPlansPanel() {
                   htmlFor={`${formId}-exercise-name-${index}`}
                   required
                 >
-                  <input
+                  <TextInput
                     id={`${formId}-exercise-name-${index}`}
                     value={exercise.name}
                     maxLength={120}
@@ -388,7 +402,7 @@ export function TrainerPlansPanel() {
                   />
                 </TrainingField>
                 <TrainingField label="Sets" htmlFor={`${formId}-exercise-sets-${index}`} required>
-                  <input
+                  <TextInput
                     id={`${formId}-exercise-sets-${index}`}
                     type="number"
                     inputMode="numeric"
@@ -399,7 +413,7 @@ export function TrainerPlansPanel() {
                   />
                 </TrainingField>
                 <TrainingField label="Reps" htmlFor={`${formId}-exercise-reps-${index}`} required>
-                  <input
+                  <TextInput
                     id={`${formId}-exercise-reps-${index}`}
                     value={exercise.reps}
                     maxLength={40}
@@ -408,7 +422,7 @@ export function TrainerPlansPanel() {
                   />
                 </TrainingField>
                 <TrainingField label="Rest (sec)" htmlFor={`${formId}-exercise-rest-${index}`}>
-                  <input
+                  <TextInput
                     id={`${formId}-exercise-rest-${index}`}
                     type="number"
                     inputMode="numeric"
@@ -423,7 +437,7 @@ export function TrainerPlansPanel() {
                   htmlFor={`${formId}-exercise-notes-${index}`}
                   className="training-field--exercise-note"
                 >
-                  <input
+                  <TextInput
                     id={`${formId}-exercise-notes-${index}`}
                     value={exercise.notes}
                     maxLength={300}
@@ -431,8 +445,10 @@ export function TrainerPlansPanel() {
                     onChange={(event) => updateExercise(index, "notes", event.target.value)}
                   />
                 </TrainingField>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   className="training-icon-btn training-exercise-row__remove"
                   aria-label={`Remove exercise ${index + 1}`}
                   disabled={draft.exercises.length === 1}
@@ -443,14 +459,13 @@ export function TrainerPlansPanel() {
                     }))
                   }
                 >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
-                    <path d="M5 7h14M9 7V5h6v2M8 7l1 13h6l1-13M10 11v5M14 11v5" />
-                  </svg>
-                </button>
+                    <TrashIcon size="control" />
+                </Button>
               </div>
             ))}
-            <button
+            <Button
               type="button"
+              variant="secondary"
               className="training-btn training-btn--quiet"
               disabled={draft.exercises.length >= 30}
               onClick={() =>
@@ -461,23 +476,23 @@ export function TrainerPlansPanel() {
               }
             >
               Add another exercise
-            </button>
+            </Button>
           </fieldset>
 
           {formError ? <TrainingFormError message={formError} /> : null}
 
           <div className="training-form__actions">
-            <button type="submit" className="training-btn training-btn--primary" disabled={saving}>
-              {saving ? "Saving plan..." : "Save workout plan"}
-            </button>
-            <button
-              type="button"
+            <Button type="submit" className="training-btn training-btn--primary" loading={saving}>
+              Save workout plan
+            </Button>
+            <Button
+              variant="secondary"
               className="training-btn training-btn--secondary"
               onClick={closeForm}
               disabled={saving}
             >
               Cancel
-            </button>
+            </Button>
           </div>
         </form>
       ) : null}
@@ -497,9 +512,9 @@ export function TrainerPlansPanel() {
           }
           action={
             members.items.length ? (
-              <button type="button" className="training-btn training-btn--primary" onClick={openForm}>
+              <Button className="training-btn training-btn--primary" onClick={openForm}>
                 Create a plan
-              </button>
+              </Button>
             ) : (
               <p className="training-state__hint">Plans become available after a member is assigned to you.</p>
             )
@@ -513,8 +528,9 @@ export function TrainerPlansPanel() {
               plan={plan}
               perspective="trainer"
               action={
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
                   className="training-btn training-btn--quiet"
                   disabled={pendingPlanId === plan.id}
                   onClick={() => void togglePlan(plan)}
@@ -524,7 +540,7 @@ export function TrainerPlansPanel() {
                     : plan.status === "active"
                       ? "Archive plan"
                       : "Reactivate plan"}
-                </button>
+                </Button>
               }
             />
           ))}

@@ -1,5 +1,11 @@
 import "server-only";
-import type { ClientSession, Collection, Db, ObjectId } from "mongodb";
+import {
+  ObjectId,
+  type ClientSession,
+  type Collection,
+  type Db,
+  type Document,
+} from "mongodb";
 import { type AuthPermission } from "@/lib/auth-permissions";
 import { ensureDatabaseIndexGroup } from "@/lib/database-initialization";
 import { getDb } from "@/lib/mongodb";
@@ -61,6 +67,11 @@ export type AuditAction =
   | "staff.permissions.update.attempted"
   | "staff.permissions.update.succeeded"
   | "staff.permissions.update.failed"
+  | "staff.invitation.sent"
+  | "staff.invitation.resent"
+  | "staff.invitation.accepted"
+  | "staff.invitation.blocked"
+  | "staff.account.status.failed"
   | "trainer.profile.create.attempted"
   | "trainer.profile.create.succeeded"
   | "trainer.profile.create.failed"
@@ -114,6 +125,16 @@ export type AuditAction =
   | "auth.mfa.verified"
   | "auth.mfa.disabled"
   | "auth.mfa.failed"
+  | "auth.email-verification.link.requested"
+  | "auth.email-verification.link.failed"
+  | "auth.email-verification.link.succeeded"
+  | "auth.email-verification.link.reused"
+  | "auth.email-verification.rate_limited"
+  | "auth.otp.sent"
+  | "auth.otp.blocked"
+  | "auth.otp.verified"
+  | "auth.otp.failed"
+  | "auth.otp.rate_limited"
   | "auth.password.changed"
   | "auth.password.change.failed"
   | "auth.request.rate_limited"
@@ -223,6 +244,17 @@ export async function isAccountSuspended(
   return assignment?.suspendedAt instanceof Date;
 }
 
+/**
+ * Better Auth's Mongo adapter stores a 24-character id as an ObjectId, while the
+ * rest of the app carries it as a string. A session query written with the
+ * string alone matches nothing, so `deleteMany` reports success and leaves the
+ * document behind — which is how a suspended account could keep using the
+ * session it had before the Owner withdrew its access.
+ */
+export function authUserIdFilter(userId: string): string | Document {
+  return /^[a-f\d]{24}$/i.test(userId) ? { $in: [userId, new ObjectId(userId)] } : userId;
+}
+
 export async function setAccountSuspension(
   userId: string,
   actorUserId: string,
@@ -243,7 +275,7 @@ export async function setAccountSuspension(
       { $set: { suspendedAt: now, suspendedBy: actorUserId, updatedAt: now } },
     );
     if (updated.matchedCount !== 1) throw new Error("The account suspension state could not be saved.");
-    await sessions.deleteMany({ userId });
+    await sessions.deleteMany({ userId: authUserIdFilter(userId) });
     if (!current.suspendedAt) {
       await writeAuditEntry(
         { actorUserId, targetUserId: userId, action: "account.access.suspended" },
@@ -254,7 +286,7 @@ export async function setAccountSuspension(
   }
 
   if (!current.suspendedAt) return;
-  await sessions.deleteMany({ userId });
+  await sessions.deleteMany({ userId: authUserIdFilter(userId) });
   const updated = await assignments.updateOne(
     { gymId: GYM_ID, userId },
     { $unset: { suspendedAt: "", suspendedBy: "" }, $set: { updatedAt: new Date() } },
@@ -359,6 +391,29 @@ export async function getRoleAssignment(
   const database = db ?? (await getDb());
   await ensureIdentityIndexes(database);
   return roleAssignments(database).findOne({ gymId: GYM_ID, userId });
+}
+
+/**
+ * Address and display name for the security notifications that start from an
+ * account id rather than a user record. Returns null when the account has no
+ * usable address so a caller never sends mail to an empty recipient.
+ */
+export async function getUserContact(
+  userId: string,
+  db?: Db,
+): Promise<{ name: string; email: string } | null> {
+  const database = db ?? (await getDb());
+  const user = await database
+    .collection("user")
+    .findOne(
+      {
+        _id: /^[a-f\d]{24}$/i.test(userId) ? new ObjectId(userId) : userId,
+      } as Document,
+      { projection: { name: 1, email: 1 } },
+    );
+  const email = typeof user?.email === "string" ? user.email.trim() : "";
+  if (!email) return null;
+  return { name: typeof user?.name === "string" ? user.name : "", email };
 }
 
 export async function isTrainerAssignedToMember(

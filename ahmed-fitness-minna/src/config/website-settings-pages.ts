@@ -43,6 +43,14 @@ export const websiteSettingsPages = [
     group: "Published content",
   },
   {
+    id: "footer",
+    href: "/admin/settings/footer",
+    label: "Footer & CTA banner",
+    description: "The pre-footer banner, footer statement and newsletter block.",
+    icon: "layout",
+    group: "Published content",
+  },
+  {
     id: "navigation",
     href: "/admin/settings/navigation",
     label: "Site navigation",

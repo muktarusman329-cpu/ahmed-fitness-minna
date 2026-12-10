@@ -317,6 +317,57 @@ export function TrainerProgressSkeleton() {
   );
 }
 
+export function ReceptionCheckInSkeleton() {
+  return (
+    <SkeletonRegion name="reception-checkin" label="Loading the check-in desk">
+      <SkStack gap={18}>
+        <SkStack gap={9}>
+          <SkLine className="sk-line--sm" style={{ width: 132 }} />
+          <SkLine className="sk-line--xl" style={{ width: 250 }} />
+          <SkLine style={{ width: "min(480px, 90%)" }} />
+        </SkStack>
+        <div className="reception-desk">
+          <SkCard className="reception-checkin">
+            <SkRow justify="between">
+              <SkStack gap={9}>
+                <SkLine className="sk-line--sm" style={{ width: 120 }} />
+                <SkLine className="sk-line--lg" style={{ width: 210 }} />
+              </SkStack>
+              <SkPill width={104} />
+            </SkRow>
+            <SkRow>
+              <SkPill width={90} />
+              <SkPill width={84} />
+            </SkRow>
+            <div className="reception-scan-panel">
+              <SkBlock className="sk-block" style={{ height: 330 }} />
+              <SkStack gap={12}>
+                <SkButton width={150} />
+                <SkLine style={{ width: "100%" }} />
+              </SkStack>
+            </div>
+          </SkCard>
+          <SkCard className="reception-activity">
+            <SkRow justify="between">
+              <SkLine className="sk-line--lg" style={{ width: 150 }} />
+              <SkLine className="sk-line--sm" style={{ width: 62 }} />
+            </SkRow>
+            <SkStack gap={13}>
+              {Array.from({ length: 5 }, (_, index) => (
+                <SkRow key={index}>
+                  <SkCircle size={30} />
+                  <SkLine style={{ width: "60%" }} />
+                  <SkLine className="sk-line--sm" style={{ width: 44 }} />
+                </SkRow>
+              ))}
+            </SkStack>
+          </SkCard>
+        </div>
+      </SkStack>
+    </SkeletonRegion>
+  );
+}
+
 export function ReceptionDeskSkeleton() {
   return (
     <SkeletonRegion name="reception-desk" label="Loading the entrance desk">

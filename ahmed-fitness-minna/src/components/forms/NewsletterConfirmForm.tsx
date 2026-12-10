@@ -1,9 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
+import { useToast } from "@/components/ui/ToastProvider";
+import { Button } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/ButtonLink";
+import { Feedback } from "@/components/ui/Feedback";
 
 export function NewsletterConfirmForm({ token }: { token: string }) {
+  const { showToast } = useToast();
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [message, setMessage] = useState("");
 
@@ -22,13 +26,30 @@ export function NewsletterConfirmForm({ token }: { token: string }) {
       if (response.ok && body?.ok) {
         setStatus("success");
         setMessage(body.message ?? "Your subscription is confirmed.");
+        showToast({
+          title: "Subscription confirmed",
+          description: "You will receive occasional gym updates.",
+          variant: "success",
+        });
         return;
       }
+      const failure = body?.message ?? "We could not confirm that subscription.";
       setStatus("error");
-      setMessage(body?.message ?? "We could not confirm that subscription.");
+      setMessage(failure);
+      showToast({
+        title: "Subscription could not be confirmed",
+        description: failure,
+        variant: "error",
+      });
     } catch {
+      const failure = "We could not reach the server. Check your connection and try again.";
       setStatus("error");
-      setMessage("We could not reach the server. Check your connection and try again.");
+      setMessage(failure);
+      showToast({
+        title: "Subscription could not be confirmed",
+        description: failure,
+        variant: "error",
+      });
     }
   }
 
@@ -37,9 +58,9 @@ export function NewsletterConfirmForm({ token }: { token: string }) {
       <div className="form-success" role="status">
         <h3>Subscription confirmed</h3>
         <p>{message}</p>
-        <Link className="btn btn--secondary" href="/">
+        <ButtonLink href="/" variant="secondary">
           Back to the website
-        </Link>
+        </ButtonLink>
       </div>
     );
   }
@@ -47,19 +68,10 @@ export function NewsletterConfirmForm({ token }: { token: string }) {
   return (
     <div className="form-card">
       <p>Confirm that you want to receive occasional updates from the gym.</p>
-      <button
-        className="btn btn--primary"
-        type="button"
-        onClick={confirm}
-        disabled={status === "submitting"}
-      >
+      <Button onClick={confirm} loading={status === "submitting"}>
         {status === "submitting" ? "Confirming…" : "Confirm subscription"}
-      </button>
-      {status === "error" ? (
-        <p className="form-alert" role="alert">
-          {message}
-        </p>
-      ) : null}
+      </Button>
+      {status === "error" ? <Feedback tone="error">{message}</Feedback> : null}
     </div>
   );
 }

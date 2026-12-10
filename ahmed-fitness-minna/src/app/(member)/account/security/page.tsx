@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowRightIcon, LockIcon } from "@/components/ui/Icons";
 import { MemberPageHeading } from "@/components/workspace/PageHeading";
+import { SecondFactorPanel } from "@/components/auth/SecondFactorPanel";
 import { requirePageRole } from "@/server/authz";
 import { getMemberProfileForActor } from "@/server/member-management";
+import { resolveSecondFactorMethod } from "@/server/two-factor-policy";
 import { isAuthEmailConfigured } from "@/lib/auth-email";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +15,7 @@ export default async function MemberSecurityPage() {
   const member = await getMemberProfileForActor(actor, actor.userId);
   if (!member) notFound();
   const emailDeliveryConfigured = isAuthEmailConfigured();
+  const secondFactorMethod = await resolveSecondFactorMethod(actor.userId, actor.twoFactorEnabled);
 
   return (
     <>
@@ -30,7 +34,7 @@ export default async function MemberSecurityPage() {
 
         <section className="member-security-card" aria-labelledby="member-password-title">
           <div className="member-security-card__icon" aria-hidden="true">
-            <SecurityIcon />
+            <LockIcon size="nav" />
           </div>
           <div className="member-security-card__content">
             <p className="member-kicker">PASSWORD</p>
@@ -46,16 +50,21 @@ export default async function MemberSecurityPage() {
               </p>
             ) : null}
             <Link className="member-security-card__link" href="/forgot-password">
-              Open password recovery <span aria-hidden="true">→</span>
+              Open password recovery <span aria-hidden="true"><ArrowRightIcon size="micro" /></span>
             </Link>
           </div>
         </section>
 
+        <SecondFactorPanel
+          method={secondFactorMethod ?? "none"}
+          emailDeliveryConfigured={emailDeliveryConfigured}
+        />
+
         <section className="member-security-note">
           <p className="member-kicker">AUTHENTICATION</p>
           <p>
-            No additional member security controls are available in this workspace. Do not share your
-            password; privileged staff accounts continue to use their existing security requirements.
+            Privileged staff accounts continue to use their existing security requirements. Do not
+            share your password or the codes it unlocks.
           </p>
         </section>
       </div>
@@ -63,21 +72,4 @@ export default async function MemberSecurityPage() {
   );
 }
 
-function SecurityIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      width="22"
-      height="22"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="4" y="11" width="16" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 8 0v4M12 15v2" />
-    </svg>
-  );
-}
+

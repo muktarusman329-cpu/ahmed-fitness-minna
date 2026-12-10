@@ -27,22 +27,24 @@ export default async function MemberProfilePage() {
           initialImage={actor.image}
           maxBytes={getStorageLimits().maxImageBytes}
         />
-        <section className="member-detail-intro">
-          <div>
-            <p className="member-kicker">YOUR INFORMATION</p>
-            <h2>Profile details</h2>
-            <p>Changes are saved to your own member profile.</p>
+        <details className="member-detail-disclosure">
+          <summary>
+            <span>
+              <span className="member-kicker">YOUR INFORMATION</span>
+              <strong>Profile details</strong>
+              <small>Contact and emergency details. Changes are saved to your own member profile.</small>
+            </span>
+          </summary>
+          <div className="member-profile-page-form">
+            <MemberProfileForm
+              member={member}
+              endpoint="/api/member/profile"
+              showPrivateFields
+              allowPhotoUpload={false}
+              heading={null}
+            />
           </div>
-        </section>
-        <section className="member-profile-page-form" aria-label="Edit your profile">
-          <MemberProfileForm
-            member={member}
-            endpoint="/api/member/profile"
-            showPrivateFields
-            allowPhotoUpload={false}
-            heading="Personal information"
-          />
-        </section>
+        </details>
       </div>
     </>
   );

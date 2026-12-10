@@ -8,7 +8,7 @@ describe("persistent gym settings", () => {
   const settings = settingsFromConfig(baseConfig);
 
   it("uses the confirmed config as the initial settings without inventing content", () => {
-    expect(settings.brand.name).toBe("AHMED FITNESS");
+    expect(settings.brand.name).toBe("LAMAR FITNESS");
     expect(settings.contact.phone).toBe("");
     expect("plans" in settings).toBe(false);
     expect(settings.gallery).toEqual([]);

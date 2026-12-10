@@ -1,0 +1,14 @@
+{
+  "updatedAt": "2026-12-09T20:44:43.965Z",
+  "note": "Accepted debt per rule. npm run design:audit exits 1 when a rule exceeds its count here.",
+  "counts": {
+    "raw-interactive-element": 0,
+    "button-class-family": 36,
+    "duplicate-field-component": 0,
+    "hand-wired-describedby": 1,
+    "literal-hex-colour": 568,
+    "empty-state-implementation": 15,
+    "inline-svg-outside-icons": 0,
+    "icon-size-off-scale": 0
+  }
+}

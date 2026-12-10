@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
 import { AdminSubscriptionsTable } from "@/components/membership/AdminSubscriptionsTable";
 import { AdminPageHeading } from "@/components/workspace/PageHeading";
+import { Button } from "@/components/ui/Button";
+import { Field } from "@/components/ui/Field";
+import { Select } from "@/components/ui/Select";
+import { TextInput } from "@/components/ui/TextInput";
 import { subscriptionQuerySchema } from "@/config/membership-schema";
 import { hasPermission } from "@/lib/authorization";
 import { requirePageRole } from "@/server/authz";
@@ -39,13 +43,11 @@ export default async function AdminSubscriptionsPage({
         description="Review genuine member subscription periods and apply authorized status changes."
       />
       <form className="people-search membership-filter" action="/admin/subscriptions" method="get">
-        <label className="people-field">
-          <span>Search members or payment references</span>
-          <input className="auth-input" name="q" defaultValue={query.data.q} maxLength={120} />
-        </label>
-        <label className="people-field">
-          <span>Subscription status</span>
-          <select className="auth-input" name="status" defaultValue={query.data.status}>
+        <Field id="subscription-search" label="Search members or payment references">
+          <TextInput id="subscription-search" name="q" defaultValue={query.data.q} maxLength={120} />
+        </Field>
+        <Field id="subscription-status" label="Subscription status">
+          <Select id="subscription-status" name="status" defaultValue={query.data.status}>
             <option value="all">All statuses</option>
             <option value="pending">Pending</option>
             <option value="active">Active</option>
@@ -53,10 +55,10 @@ export default async function AdminSubscriptionsPage({
             <option value="suspended">Suspended</option>
             <option value="cancelled">Cancelled</option>
             <option value="failed">Failed</option>
-          </select>
-        </label>
+          </Select>
+        </Field>
         <input type="hidden" name="page" value="1" />
-        <button className="settings-secondary" type="submit">Filter subscriptions</button>
+        <Button variant="secondary" type="submit">Filter subscriptions</Button>
       </form>
       <AdminSubscriptionsTable subscriptions={result.subscriptions} />
       {result.total > result.pageSize ? (

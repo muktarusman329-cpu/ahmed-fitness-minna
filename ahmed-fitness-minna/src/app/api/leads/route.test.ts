@@ -30,7 +30,7 @@ vi.mock("@/server/shared-rate-limit", () => ({
 
 vi.mock("@/server/content", () => ({
   getContent: vi.fn(async () => ({
-    brand: { shortName: "AHMED FITNESS" },
+    brand: { shortName: "LAMAR FITNESS" },
     contact: { whatsappNumber: null },
     leadForm: { redirectToWhatsApp: false },
   })),

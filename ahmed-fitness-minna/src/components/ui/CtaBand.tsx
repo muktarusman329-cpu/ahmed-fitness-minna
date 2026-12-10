@@ -1,42 +1,43 @@
-import { ArrowRightIcon } from "@/components/ui/Icons";
 import { ButtonLink } from "@/components/ui/ButtonLink";
-import { Magnetic } from "@/components/motion/Magnetic";
 import { SmartImage } from "@/components/media/SmartImage";
-import { NewsletterForm } from "@/components/forms/NewsletterForm";
+import { getContent } from "@/server/content";
 
-const CTA_PHOTO = {
-  src: "/content/gallery/Athletic Black Man in Sportswear Outdoor Portrait.jpg",
-  alt: "Muscular athlete in black training wear at AHMED FITNESS",
-};
+export async function CtaBand() {
+  const content = await getContent();
+  const { footer } = content;
+  const { cta } = footer;
+  const headline = cta.headline.trim();
+  if (!headline) return null;
 
-export function CtaBand() {
+  const image = cta.image ?? content.hero.poster ?? content.gallery[0]?.image ?? null;
+  const ctaLabel = cta.ctaLabel.trim() || "Join now";
+  const ctaHref = cta.ctaHref || "/join";
+
   return (
-    <section className="cta-band" aria-labelledby="cta-title">
-      <div className="cta-band__media">
-        <SmartImage
-          className="cta-band__photo"
-          src={CTA_PHOTO.src}
-          alt={CTA_PHOTO.alt}
-          fill
-          sizes="100vw"
-        />
-      </div>
-      <div className="container cta-band__inner">
-        <div className="cta-band__copy">
-          <h2 className="cta-band__headline" id="cta-title">
-            Ready to get stronger?
-          </h2>          <p className="cta-band__text">Your next chapter starts with one decision.</p>
-          <div className="cta-band__actions">
-            <Magnetic>
-              <ButtonLink href="/join" variant="primary" className="btn--large">
-                Join AHMED FITNESS
-                <ArrowRightIcon size={18} aria-hidden="true" />
-              </ButtonLink>
-            </Magnetic>
+    <section className="footer-cta" aria-labelledby="footer-cta-title">
+      {image ? (
+        <>
+          <div className="footer-cta__media" aria-hidden="true">
+            <SmartImage
+              className="footer-cta__photo"
+              src={image.src}
+              alt=""
+              fill
+              sizes="100vw"
+            />
           </div>
-          <div className="cta-band__newsletter">
-            <NewsletterForm />
-          </div>
+          <div className="footer-cta__scrim" aria-hidden="true" />
+        </>
+      ) : null}
+      <div className="container footer-cta__inner">
+        <h2 className="footer-cta__headline" id="footer-cta-title">
+          {headline}
+        </h2>
+        {cta.subtext.trim() ? <p className="footer-cta__text">{cta.subtext}</p> : null}
+        <div className="footer-cta__actions">
+          <ButtonLink href={ctaHref} variant="primary">
+            {ctaLabel}
+          </ButtonLink>
         </div>
       </div>
     </section>

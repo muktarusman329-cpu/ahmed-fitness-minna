@@ -7,20 +7,36 @@ export type AuthActor = {
   role: AuthRole;
   permissions: AuthPermission[];
   twoFactorEnabled: boolean;
+  /**
+   * Left undefined where the environment does not enforce verification, so a
+   * gate can never lock an account out over a value it was never given.
+   */
+  emailVerified?: boolean;
+  twoFactorMethod?: "totp" | "otp" | null;
   image?: string | null;
 };
 
 export const STAFF_PROVISIONING_ROLES = ["Administrator", "Trainer", "Reception"] as const;
+
+export function hasVerifiedEmail(
+  actor: AuthActor,
+  emailVerificationEnabled = true,
+): boolean {
+  if (!emailVerificationEnabled) return true;
+  return actor.emailVerified !== false;
+}
 
 export function hasSatisfiedRoleMfa(
   actor: AuthActor,
   mfaEnforcementEnabled = true,
 ): boolean {
   if (!mfaEnforcementEnabled) return true;
-  return (
-    (actor.role !== "Owner" && actor.role !== "Administrator") ||
-    actor.twoFactorEnabled
-  );
+  if (actor.role !== "Owner" && actor.role !== "Administrator") return true;
+  // An email-code enrolment raises `twoFactorEnabled` without ever creating an
+  // authenticator row, and a member promoted to staff arrives here that way.
+  // Privileged access therefore keys off the enrolled method, not the flag.
+  if (actor.twoFactorMethod === undefined) return actor.twoFactorEnabled;
+  return actor.twoFactorMethod === "totp";
 }
 
 export function isAccountSuspended(suspendedAt: unknown): boolean {

@@ -84,8 +84,9 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ ok: true, message: "Staff invitation sent." }, { status: 201 });
   } catch (error) {
-    const isDuplicate =
-      error instanceof Error && error.message === "An account already exists for this email address.";
+    const reason = error instanceof Error ? error.message : "";
+    const isDuplicate = reason === "An account already exists for this email address.";
+    const undelivered = reason.includes("could not be delivered");
     console.error(
       "Staff account provisioning failed:",
       error instanceof Error ? error.name : "UnknownError",
@@ -94,8 +95,10 @@ export async function POST(request: Request) {
       {
         ok: false,
         message: isDuplicate
-          ? error.message
-          : "We could not create the staff account. Check email delivery and try again.",
+          ? reason
+          : undelivered
+            ? "The staff account was created, but the activation email could not be delivered. Send the invitation again from the staff list."
+            : "We could not create the staff account. Check email delivery and try again.",
       },
       { status: isDuplicate ? 409 : 503 },
     );

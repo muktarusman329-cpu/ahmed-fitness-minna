@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties, ReactNode } from "react";
-import "@fontsource-variable/inter";
-import "@fontsource-variable/inter-tight";
+import { fontVariables } from "./fonts";
 import "./globals.css";
 import "./marketing-extras.css";
 import { ToastProvider } from "@/components/ui/ToastProvider";
@@ -9,12 +8,17 @@ import { getContent } from "@/server/content";
 
 export const dynamic = "force-dynamic";
 
-export const viewport: Viewport = {
-  themeColor: "#1C1C1C",
-  colorScheme: "dark",
-  width: "device-width",
-  initialScale: 1,
-};
+// The browser chrome picks up the configured palette, so a gym that changes its primary colour
+// does not keep a near-black bar above a different site.
+export async function generateViewport(): Promise<Viewport> {
+  const content = await getContent();
+  return {
+    themeColor: content.theme.tokens.primary,
+    colorScheme: "dark",
+    width: "device-width",
+    initialScale: 1,
+  };
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   const content = await getContent();
@@ -39,7 +43,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const content = await getContent();
 
   return (
-    <html lang="en-NG" style={content.theme.cssVariables as CSSProperties}>
+    <html lang="en-NG" className={fontVariables} style={content.theme.cssVariables as CSSProperties}>
       <body>
         <ToastProvider>{children}</ToastProvider>
       </body>

@@ -3,16 +3,15 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { MemberMembershipData, MemberSubscriptionView } from "@/server/membership-service";
+import { useToast } from "@/components/ui/ToastProvider";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Feedback } from "@/components/ui/Feedback";
+import { Table } from "@/components/ui/Table";
+import { ArrowRightIcon } from "@/components/ui/Icons";
+import { formatNaira } from "@/lib/format";
 
 type Props = { initialData: MemberMembershipData };
-
-function formatNaira(amount: number): string {
-  return new Intl.NumberFormat("en-NG", {
-    style: "currency",
-    currency: "NGN",
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
 
 function formatDate(value: string | null): string {
   return value
@@ -52,6 +51,7 @@ function currentSubscription(
 
 export function MemberMembershipPanel({ initialData }: Props) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [busyPlanId, setBusyPlanId] = useState("");
   const [busySubscriptionId, setBusySubscriptionId] = useState("");
   const [message, setMessage] = useState("");
@@ -85,10 +85,13 @@ export function MemberMembershipPanel({ initialData }: Props) {
       if (checkoutUrl.origin !== "https://checkout.paystack.com") {
         throw new Error("The payment provider returned an invalid checkout destination.");
       }
+      showToast({ title: "Secure checkout ready", description: "Continue to Paystack to complete your membership payment.", variant: "info" });
       window.location.assign(checkoutUrl.toString());
     } catch (error) {
+      const message = error instanceof Error ? error.message : "Checkout could not be started.";
       setFailed(true);
-      setMessage(error instanceof Error ? error.message : "Checkout could not be started.");
+      setMessage(message);
+      showToast({ title: "Checkout could not start", description: message, variant: "error" });
     } finally {
       setBusyPlanId("");
     }
@@ -109,10 +112,13 @@ export function MemberMembershipPanel({ initialData }: Props) {
       const result: unknown = await response.json();
       if (!response.ok) throw new Error(responseMessage(result) ?? "Subscription could not be cancelled.");
       setMessage("Renewal cancelled. Your current paid access remains available until expiry.");
+      showToast({ title: "Renewal cancelled", description: "Your paid access remains available until expiry.", variant: "success" });
       router.refresh();
     } catch (error) {
+      const message = error instanceof Error ? error.message : "Subscription could not be cancelled.";
       setFailed(true);
-      setMessage(error instanceof Error ? error.message : "Subscription could not be cancelled.");
+      setMessage(message);
+      showToast({ title: "Cancellation could not be completed", description: message, variant: "error" });
     } finally {
       setBusySubscriptionId("");
     }
@@ -122,14 +128,7 @@ export function MemberMembershipPanel({ initialData }: Props) {
 
   return (
     <div className="member-portal">
-      {message ? (
-        <p
-          className={`member-portal-feedback${failed ? " is-error" : ""}`}
-          role={failed ? "alert" : "status"}
-        >
-          {message}
-        </p>
-      ) : null}
+      {message ? <Feedback tone={failed ? "error" : "info"}>{message}</Feedback> : null}
 
       {initialData.pendingCheckout ? (
         <section className="member-portal-notice" aria-labelledby="membership-pending-title">
@@ -140,7 +139,7 @@ export function MemberMembershipPanel({ initialData }: Props) {
             <p>Your membership activates only after the payment provider confirms settlement.</p>
             {initialData.pendingCheckout.authorizationUrl ? (
               <a className="member-portal-link" href={initialData.pendingCheckout.authorizationUrl}>
-                Continue secure checkout <span aria-hidden="true">→</span>
+                Continue secure checkout <span aria-hidden="true"><ArrowRightIcon size="micro" /></span>
               </a>
             ) : (
               <p>Payment setup is still being confirmed. Contact the gym if this remains unchanged.</p>
@@ -182,14 +181,14 @@ export function MemberMembershipPanel({ initialData }: Props) {
               <div><dt>Payment reference</dt><dd>{current.paymentReference}</dd></div>
             </dl>
             {current.status === "active" ? (
-              <button
-                className="member-portal-button member-portal-button--secondary"
-                type="button"
+              <Button
+                variant="secondary"
                 disabled={Boolean(busySubscriptionId)}
+                loading={busySubscriptionId === current.id}
                 onClick={() => void cancel(current)}
               >
                 {busySubscriptionId === current.id ? "Cancelling…" : "Cancel renewal"}
-              </button>
+              </Button>
             ) : null}
           </>
         ) : (
@@ -228,22 +227,23 @@ export function MemberMembershipPanel({ initialData }: Props) {
                 ) : (
                   <p className="member-plan-card__muted">No benefits have been specified for this plan.</p>
                 )}
-                <button
-                  className="member-portal-button member-portal-button--primary"
-                  type="button"
+                <Button
                   disabled={Boolean(busyPlanId) || Boolean(pendingSubscription)}
+                  loading={busyPlanId === plan.id}
                   onClick={() => void purchase(plan.id)}
                 >
                   {busyPlanId === plan.id ? "Preparing secure checkout…" : current ? "Renew / change plan" : "Choose plan"}
-                </button>
+                </Button>
               </article>
             ))}
           </div>
         ) : (
-          <div className="member-portal-empty">
-            <h3>No plans are currently available.</h3>
-            <p>The gym has not published any membership plans yet.</p>
-          </div>
+          <EmptyState
+            variant="inset" size="compact"
+            headingLevel={3}
+            title="No plans are currently available."
+            body="The gym has not published any membership plans yet."
+          />
         )}
       </section>
 
@@ -255,31 +255,31 @@ export function MemberMembershipPanel({ initialData }: Props) {
           </div>
         </div>
         {initialData.subscriptions.length ? (
-          <div className="member-portal-table-wrap">
-            <table className="member-portal-table">
-              <thead>
-                <tr><th scope="col">Plan</th><th scope="col">Status</th><th scope="col">Period</th><th scope="col">Amount</th><th scope="col">Payment reference</th></tr>
-              </thead>
-              <tbody>
-                {initialData.subscriptions.map((subscription) => (
-                  <tr key={subscription.id}>
-                    <td data-label="Plan"><strong>{subscription.planName}</strong></td>
-                    <td data-label="Status">
-                      <span className={`member-record-status is-${subscription.status}`}>{statusLabel(subscription.status)}</span>
-                    </td>
-                    <td data-label="Period">{formatDate(subscription.startsAt)} – {formatDate(subscription.expiresAt)}</td>
-                    <td data-label="Amount">{formatNaira(subscription.amountNaira)}</td>
-                    <td data-label="Payment reference"><span className="member-reference">{subscription.paymentReference}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table label="Subscription history table" variant="member">
+            <thead>
+              <tr><th scope="col">Plan</th><th scope="col">Status</th><th scope="col">Period</th><th scope="col">Amount</th><th scope="col">Payment reference</th></tr>
+            </thead>
+            <tbody>
+              {initialData.subscriptions.map((subscription) => (
+                <tr key={subscription.id}>
+                  <td data-label="Plan"><strong>{subscription.planName}</strong></td>
+                  <td data-label="Status">
+                    <span className={`member-record-status is-${subscription.status}`}>{statusLabel(subscription.status)}</span>
+                  </td>
+                  <td data-label="Period">{formatDate(subscription.startsAt)} – {formatDate(subscription.expiresAt)}</td>
+                  <td data-label="Amount">{formatNaira(subscription.amountNaira)}</td>
+                  <td data-label="Payment reference"><span className="member-reference">{subscription.paymentReference}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
         ) : (
-          <div className="member-portal-empty">
-            <h3>No subscription history.</h3>
-            <p>Verified memberships will appear here.</p>
-          </div>
+          <EmptyState
+            variant="inset" size="compact"
+            headingLevel={3}
+            title="No subscription history."
+            body="Verified memberships will appear here."
+          />
         )}
       </section>
 
@@ -291,30 +291,30 @@ export function MemberMembershipPanel({ initialData }: Props) {
           </div>
         </div>
         {initialData.payments.length ? (
-          <div className="member-portal-table-wrap">
-            <table className="member-portal-table">
-              <thead>
-                <tr><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Amount</th><th scope="col">Reference</th></tr>
-              </thead>
-              <tbody>
-                {initialData.payments.map((payment) => (
-                  <tr key={payment.reference}>
-                    <td data-label="Date">{formatDate(payment.paidAt ?? payment.createdAt)}</td>
-                    <td data-label="Status">
-                      <span className={`member-record-status is-${payment.status}`}>{statusLabel(payment.status)}</span>
-                    </td>
-                    <td data-label="Amount">{formatNaira(payment.amountNaira)}</td>
-                    <td data-label="Reference"><span className="member-reference">{payment.reference}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table label="Payment history table" variant="member">
+            <thead>
+              <tr><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Amount</th><th scope="col">Reference</th></tr>
+            </thead>
+            <tbody>
+              {initialData.payments.map((payment) => (
+                <tr key={payment.reference}>
+                  <td data-label="Date">{formatDate(payment.paidAt ?? payment.createdAt)}</td>
+                  <td data-label="Status">
+                    <span className={`member-record-status is-${payment.status}`}>{statusLabel(payment.status)}</span>
+                  </td>
+                  <td data-label="Amount">{formatNaira(payment.amountNaira)}</td>
+                  <td data-label="Reference"><span className="member-reference">{payment.reference}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
         ) : (
-          <div className="member-portal-empty">
-            <h3>No payment records.</h3>
-            <p>Payments appear only after a real checkout has been initialized.</p>
-          </div>
+          <EmptyState
+            variant="inset" size="compact"
+            headingLevel={3}
+            title="No payment records."
+            body="Payments appear only after a real checkout has been initialized."
+          />
         )}
       </section>
     </div>

@@ -19,7 +19,7 @@ import {
 
 export function RootFallbackSkeleton() {
   return (
-    <SkeletonRegion name="app-fallback" label="Loading AHMED FITNESS">
+    <SkeletonRegion name="app-fallback" label="Loading LAMAR FITNESS">
       <div style={{ padding: "clamp(40px, 7vw, 80px) clamp(20px, 5vw, 64px)" }}>
         <SkStack gap={16}>
           <SkBlock className="sk-block" style={{ width: 160, height: 34 }} />

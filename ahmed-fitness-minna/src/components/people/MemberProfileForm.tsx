@@ -1,15 +1,21 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { MemberProfileView } from "@/server/member-management";
+import { useToast } from "@/components/ui/ToastProvider";
+import { Button } from "@/components/ui/Button";
+import { Field } from "@/components/ui/Field";
+import { Feedback } from "@/components/ui/Feedback";
+import { Textarea } from "@/components/ui/Textarea";
+import { TextInput } from "@/components/ui/TextInput";
 
 type Props = {
   member: MemberProfileView;
   endpoint: string;
   showPrivateFields: boolean;
   allowPhotoUpload?: boolean;
-  heading?: string;
+  heading?: string | null;
 };
 
 function fieldValue(value: string | null | undefined): string {
@@ -23,7 +29,11 @@ export function MemberProfileForm({
   allowPhotoUpload = true,
   heading = "Profile information",
 }: Props) {
+  const headingText = heading === null ? null : heading;
+  const uid = useId();
+  const fieldId = (name: string) => `${uid}-${name}`;
   const router = useRouter();
+  const { showToast } = useToast();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
@@ -50,8 +60,11 @@ export function MemberProfileForm({
       }
       setPhotoPath(result.asset.src);
       setMessage("Photo uploaded. Save the profile to apply it.");
+      showToast({ title: "Profile photo uploaded", description: "Save the profile to apply the new photo.", variant: "success" });
     } catch (error) {
-      setPhotoError(error instanceof Error ? error.message : "The profile photo could not be uploaded.");
+      const message = error instanceof Error ? error.message : "The profile photo could not be uploaded.";
+      setPhotoError(message);
+      showToast({ title: "Profile photo could not be uploaded", description: message, variant: "error" });
     } finally {
       setPhotoUploading(false);
     }
@@ -99,10 +112,13 @@ export function MemberProfileForm({
         throw new Error(errorMessage);
       }
       setMessage("Profile saved.");
+      showToast({ title: "Profile saved", variant: "success" });
       router.refresh();
     } catch (error) {
+      const message = error instanceof Error ? error.message : "Profile could not be saved.";
       setFailed(true);
-      setMessage(error instanceof Error ? error.message : "Profile could not be saved.");
+      setMessage(message);
+      showToast({ title: "Profile could not be saved", description: message, variant: "error" });
     } finally {
       setBusy(false);
     }
@@ -110,7 +126,7 @@ export function MemberProfileForm({
 
   return (
     <form className="people-form" onSubmit={submit}>
-      <h3>{heading}</h3>
+      {headingText ? <h3>{headingText}</h3> : null}
       <p className="people-hint">
         Member number <strong>{member.memberNumber ?? "Assigning…"}</strong>
       </p>
@@ -119,9 +135,9 @@ export function MemberProfileForm({
           Account email <strong>{member.email}</strong>
         </p>
       ) : null}
-      <label className="people-field">
-        <span>Full name</span>
-        <input
+      <Field id={fieldId("full-name")} label="Full name" className="people-field">
+        <TextInput
+          id={fieldId("full-name")}
           className="auth-input"
           name="fullName"
           defaultValue={member.fullName}
@@ -129,67 +145,67 @@ export function MemberProfileForm({
           maxLength={100}
           required
         />
-      </label>
+      </Field>
       {showPrivateFields ? (
         <>
-          <label className="people-field">
-            <span>Phone number</span>
-            <input
+          <Field id={fieldId("phone")} label="Phone number" className="people-field">
+            <TextInput
+              id={fieldId("phone")}
               className="auth-input"
               name="phone"
               type="tel"
               defaultValue={fieldValue(member.phone)}
               maxLength={32}
             />
-          </label>
-          <label className="people-field">
-            <span>Date of birth <small>Optional</small></span>
-            <input
+          </Field>
+          <Field id={fieldId("date-of-birth")} label="Date of birth" optional className="people-field">
+            <TextInput
+              id={fieldId("date-of-birth")}
               className="auth-input"
               name="dateOfBirth"
               type="date"
               defaultValue={fieldValue(member.dateOfBirth)}
             />
-          </label>
-          <label className="people-field">
-            <span>Address <small>Optional</small></span>
-            <textarea
+          </Field>
+          <Field id={fieldId("address")} label="Address" optional className="people-field">
+            <Textarea
+              id={fieldId("address")}
               className="auth-input settings-textarea"
               name="address"
               defaultValue={fieldValue(member.address)}
               maxLength={500}
             />
-          </label>
+          </Field>
           <fieldset className="people-subfieldset">
             <legend>Emergency contact <small>Optional</small></legend>
-            <label className="people-field">
-              <span>Name</span>
-              <input
+            <Field id={fieldId("emergency-name")} label="Name" className="people-field">
+              <TextInput
+                id={fieldId("emergency-name")}
                 className="auth-input"
                 name="emergencyName"
                 defaultValue={member.emergencyContact?.name ?? ""}
                 maxLength={120}
               />
-            </label>
-            <label className="people-field">
-              <span>Relationship</span>
-              <input
+            </Field>
+            <Field id={fieldId("emergency-relationship")} label="Relationship" className="people-field">
+              <TextInput
+                id={fieldId("emergency-relationship")}
                 className="auth-input"
                 name="emergencyRelationship"
                 defaultValue={member.emergencyContact?.relationship ?? ""}
                 maxLength={120}
               />
-            </label>
-            <label className="people-field">
-              <span>Phone number</span>
-              <input
+            </Field>
+            <Field id={fieldId("emergency-phone")} label="Phone number" className="people-field">
+              <TextInput
+                id={fieldId("emergency-phone")}
                 className="auth-input"
                 name="emergencyPhone"
                 type="tel"
                 defaultValue={member.emergencyContact?.phone ?? ""}
                 maxLength={32}
               />
-            </label>
+            </Field>
           </fieldset>
           {allowPhotoUpload ? (
             <div className="people-field">
@@ -224,7 +240,7 @@ export function MemberProfileForm({
               <small>
                 Photos are private: only you and authorised administrators can view them.
               </small>
-              {photoError ? <small role="alert">{photoError}</small> : null}
+              {photoError ? <Feedback tone="error">{photoError}</Feedback> : null}
             </div>
           ) : null}
         </>
@@ -233,14 +249,10 @@ export function MemberProfileForm({
           Additional contact and personal details are hidden without the private-profile permission.
         </p>
       )}
-      <button className="settings-save" type="submit" disabled={busy}>
+      <Button className="settings-save admin-primary-action" type="submit" disabled={busy}>
         {busy ? "Saving…" : "Save profile"}
-      </button>
-      {message ? (
-        <p className={failed ? "settings-feedback settings-feedback--error" : "settings-feedback"} role="status">
-          {message}
-        </p>
-      ) : null}
+      </Button>
+      {message ? <Feedback tone={failed ? "error" : "info"}>{message}</Feedback> : null}
     </form>
   );
 }

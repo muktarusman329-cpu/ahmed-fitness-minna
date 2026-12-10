@@ -10,8 +10,8 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { CloseIcon } from "@/components/ui/Icons";
-import { Logo } from "@/components/ui/Logo";
+import { CloseIcon, LogOutIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "@/components/ui/Icons";
+import { Logo, LogoMark } from "@/components/ui/Logo";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import type { GymConfig } from "@/config/schema";
 import type { AuthActor } from "@/server/authz";
@@ -167,9 +167,9 @@ export function WorkspaceSidebar({
       aria-modal={navigationOpen ? true : undefined}
     >
       <div className={`${prefix}__brand`}>
-        <Logo brand={brand} className={`${prefix}__logo`} />
+        <Logo brand={brand} className={`${prefix}__logo`} surface="light" />
         <span className={`${prefix}__collapsed-brand`} aria-hidden="true">
-          AF
+          <LogoMark brand={brand} />
         </span>
         <button
           className={`${prefix}__close`}
@@ -177,7 +177,7 @@ export function WorkspaceSidebar({
           aria-label="Close navigation"
           onClick={state.closeNavigation}
         >
-          <CloseIcon size={20} />
+          <CloseIcon size="nav" />
         </button>
       </div>
 
@@ -223,7 +223,7 @@ export function WorkspaceSidebar({
           onClick={() => void onSignOut()}
         >
           <span>{/* label */}Sign out</span>
-          <SignOutGlyph />
+          <LogOutIcon size="control" />
         </button>
       </div>
     </aside>
@@ -247,48 +247,13 @@ export function WorkspaceSidebarCollapseButton({
       aria-controls={state.id}
       onClick={state.toggleCollapsed}
     >
-      <svg
-        aria-hidden="true"
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {state.collapsed ? (
-          <>
-            <rect x="3" y="4" width="18" height="16" rx="2" />
-            <path d="M9 4v16M13 9.5l3 2.5-3 2.5" />
-          </>
-        ) : (
-          <>
-            <rect x="3" y="4" width="18" height="16" rx="2" />
-            <path d="M9 4v16M16 9.5 13 12l3 2.5" />
-          </>
-        )}
-      </svg>
+      {state.collapsed ? (
+        <PanelLeftOpenIcon size="control" />
+      ) : (
+        <PanelLeftCloseIcon size="control" />
+      )}
     </button>
   );
 }
 
-function SignOutGlyph() {
-  return (
-    <svg
-      aria-hidden="true"
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
-      <path d="M10 17l5-5-5-5M15 12H3" />
-    </svg>
-  );
-}
+

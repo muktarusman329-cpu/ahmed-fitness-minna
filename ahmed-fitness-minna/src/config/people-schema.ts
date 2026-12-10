@@ -103,4 +103,8 @@ export const staffPermissionsSchema = z
   })
   .strict();
 
+export const staffAccountStatusSchema = z
+  .object({ status: z.enum(["active", "suspended"]) })
+  .strict();
+
 export type ManagedStaffRole = Exclude<AuthRole, "Member" | "Owner">;

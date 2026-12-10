@@ -1,10 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import type { Program, ScheduleSlot, Trainer } from "@/config/schema";
 import { dayNames } from "@/config/days";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Field } from "@/components/ui/Field";
+import { Select } from "@/components/ui/Select";
+import { Tabs, type TabItem } from "@/components/ui/Tabs";
 import { formatClockTime, formatDuration, groupScheduleByDay, uniqueClassTypes } from "@/lib/format";
 
 type DayName = (typeof dayNames)[number];
@@ -61,7 +65,6 @@ export function ScheduleExplorer({ schedule, programs, trainers }: ScheduleExplo
   const [womenOnly, setWomenOnly] = useState(false);
   const [selectedDay, setSelectedDay] = useState<DayName>("Monday");
   const [compact, setCompact] = useState(false);
-  const tabRefs = useRef<Partial<Record<DayName, HTMLButtonElement | null>>>({});
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 760px)");
@@ -100,7 +103,6 @@ export function ScheduleExplorer({ schedule, programs, trainers }: ScheduleExplo
   );
 
   const groups = useMemo(() => groupScheduleByDay(filtered), [filtered]);
-  const selectedGroup = groups.find((group) => group.day === selectedDay);
   const hasFilters = typeFilter !== "all" || womenOnly;
 
   function resetFilters() {
@@ -108,26 +110,56 @@ export function ScheduleExplorer({ schedule, programs, trainers }: ScheduleExplo
     setWomenOnly(false);
   }
 
-  function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    let nextIndex: number | null = null;
-    if (event.key === "ArrowRight") nextIndex = (index + 1) % dayNames.length;
-    if (event.key === "ArrowLeft") nextIndex = (index - 1 + dayNames.length) % dayNames.length;
-    if (event.key === "Home") nextIndex = 0;
-    if (event.key === "End") nextIndex = dayNames.length - 1;
-    if (nextIndex === null) return;
+  const dayTabs: TabItem[] = dayNames.map((day) => {
+    const group = groups.find((entry) => entry.day === day);
+    const sessions = group?.slots ?? [];
 
-    event.preventDefault();
-    const day = dayNames[nextIndex];
-    setSelectedDay(day);
-    requestAnimationFrame(() => tabRefs.current[day]?.focus());
-  }
+    return {
+      id: day,
+      label: (
+        <>
+          {day.slice(0, 3)}
+          <span className="sr-only">{day}</span>
+        </>
+      ),
+      content: (
+        <>
+          <h2>{day}</h2>
+          {sessions.length > 0 ? (
+            <ul className="session-list">
+              {sessions.map((slot) => {
+                const program = programBySlug.get(slot.programSlug);
+                if (!program) return null;
+                return (
+                  <SessionCard
+                    key={slot.id}
+                    slot={slot}
+                    program={program}
+                    trainer={trainerBySlug.get(slot.trainerSlug)}
+                  />
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="empty-line">
+              No sessions match on {day}.{" "}
+              {hasFilters ? (
+                <Button variant="link" type="button" onClick={resetFilters}>
+                  Clear filters
+                </Button>
+              ) : null}
+            </p>
+          )}
+        </>
+      ),
+    };
+  });
 
   return (
     <div className="schedule-explorer">
       <div className="schedule-toolbar">
-        <div className="field field--inline">
-          <label htmlFor={`${uid}-type`}>Class type</label>
-          <select
+        <Field id={`${uid}-type`} label="Class type" className="field--inline">
+          <Select
             id={`${uid}-type`}
             value={typeFilter}
             onChange={(event) => setTypeFilter(event.target.value)}
@@ -138,8 +170,8 @@ export function ScheduleExplorer({ schedule, programs, trainers }: ScheduleExplo
                 {program.title}
               </option>
             ))}
-          </select>
-        </div>
+          </Select>
+        </Field>
 
         <label className="check-field" htmlFor={`${uid}-women`}>
           <input
@@ -156,74 +188,23 @@ export function ScheduleExplorer({ schedule, programs, trainers }: ScheduleExplo
         </p>
 
         {hasFilters ? (
-          <button type="button" className="text-button" onClick={resetFilters}>
+          <Button variant="link" type="button" onClick={resetFilters}>
             Clear filters
-          </button>
+          </Button>
         ) : null}
       </div>
 
       {compact ? (
-        <div className="schedule-compact">
-          <div className="day-tabs" role="tablist" aria-label="Training day">
-            {dayNames.map((day, index) => {
-              const isSelected = day === selectedDay;
-              return (
-                <button
-                  key={day}
-                  ref={(node) => {
-                    tabRefs.current[day] = node;
-                  }}
-                  type="button"
-                  role="tab"
-                  id={`${uid}-tab-${day}`}
-                  aria-selected={isSelected}
-                  aria-controls={`${uid}-panel-${day}`}
-                  tabIndex={isSelected ? 0 : -1}
-                  onClick={() => setSelectedDay(day)}
-                  onKeyDown={(event) => onTabKeyDown(event, index)}
-                >
-                  {day.slice(0, 3)}
-                  <span className="sr-only">{day}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div
-            role="tabpanel"
-            id={`${uid}-panel-${selectedDay}`}
-            aria-labelledby={`${uid}-tab-${selectedDay}`}
-            tabIndex={0}
-            className="schedule-panel"
-          >
-            <h2>{selectedDay}</h2>
-            {selectedGroup && selectedGroup.slots.length > 0 ? (
-              <ul className="session-list">
-                {selectedGroup.slots.map((slot) => {
-                  const program = programBySlug.get(slot.programSlug);
-                  if (!program) return null;
-                  return (
-                    <SessionCard
-                      key={slot.id}
-                      slot={slot}
-                      program={program}
-                      trainer={trainerBySlug.get(slot.trainerSlug)}
-                    />
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="empty-line">
-                No sessions match on {selectedDay}.{" "}
-                {hasFilters ? (
-                  <button type="button" className="text-button" onClick={resetFilters}>
-                    Clear filters
-                  </button>
-                ) : null}
-              </p>
-            )}
-          </div>
-        </div>
+        <Tabs
+          className="schedule-compact"
+          tabsClassName="day-tabs"
+          panelClassName="schedule-panel"
+          tabs={dayTabs}
+          value={selectedDay}
+          onChange={(id) => setSelectedDay(id as DayName)}
+          ariaLabel="Training day"
+          idPrefix={uid}
+        />
       ) : (
         <div className="schedule-week">
           {groups.map((group) => (

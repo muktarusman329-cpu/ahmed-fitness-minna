@@ -3,16 +3,21 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AdminSubscriptionView } from "@/server/membership-service";
+import { useToast, type ToastVariant } from "@/components/ui/ToastProvider";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Feedback } from "@/components/ui/Feedback";
+import { Table } from "@/components/ui/Table";
+import { formatNaira } from "@/lib/format";
 
 type Props = { subscriptions: AdminSubscriptionView[] };
+type SubscriptionAction = "suspend" | "reactivate" | "cancel";
 
-function formatNaira(amount: number): string {
-  return new Intl.NumberFormat("en-NG", {
-    style: "currency",
-    currency: "NGN",
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
+export type SubscriptionToast = {
+  title: string;
+  description?: string;
+  variant: ToastVariant;
+};
 
 function formatDate(value: string | null): string {
   return value
@@ -32,19 +37,34 @@ function responseMessage(value: unknown): string | null {
   return null;
 }
 
-function completedAction(action: "suspend" | "reactivate" | "cancel"): string {
+function completedAction(action: SubscriptionAction): string {
   if (action === "suspend") return "suspended";
   if (action === "reactivate") return "reactivated";
   return "cancelled";
 }
 
+// Cancellation is final for the member, so it is flagged as a warning even
+// though the requested action itself succeeded.
+export function subscriptionActionToast(action: SubscriptionAction, memberName: string): SubscriptionToast {
+  return {
+    title: `Subscription ${completedAction(action)}`,
+    description: memberName ? `${memberName} · Membership records updated.` : "Membership records updated.",
+    variant: action === "cancel" ? "warning" : "success",
+  };
+}
+
+export function subscriptionFailureToast(message: string): SubscriptionToast {
+  return { title: "Subscription could not be updated", description: message, variant: "error" };
+}
+
 export function AdminSubscriptionsTable({ subscriptions }: Props) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [busyId, setBusyId] = useState("");
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
 
-  async function updateStatus(subscription: AdminSubscriptionView, action: "suspend" | "reactivate" | "cancel") {
+  async function updateStatus(subscription: AdminSubscriptionView, action: SubscriptionAction) {
     if (action === "cancel" && !window.confirm("Cancel this subscription? Paid access remains available until its expiry date.")) {
       return;
     }
@@ -63,10 +83,13 @@ export function AdminSubscriptionsTable({ subscriptions }: Props) {
       const result: unknown = await response.json();
       if (!response.ok) throw new Error(responseMessage(result) ?? "Subscription could not be updated.");
       setMessage(`Subscription ${completedAction(action)}.`);
+      showToast(subscriptionActionToast(action, subscription.memberName));
       router.refresh();
     } catch (error) {
+      const message = error instanceof Error ? error.message : "Subscription could not be updated.";
       setFailed(true);
-      setMessage(error instanceof Error ? error.message : "Subscription could not be updated.");
+      setMessage(message);
+      showToast(subscriptionFailureToast(message));
     } finally {
       setBusyId("");
     }
@@ -81,57 +104,61 @@ export function AdminSubscriptionsTable({ subscriptions }: Props) {
         </div>
         <span className="people-count">{subscriptions.length} shown</span>
       </div>
-      {message ? <p className={failed ? "settings-feedback settings-feedback--error" : "settings-feedback"} role="status">{message}</p> : null}
+      {message ? <Feedback tone={failed ? "error" : "info"}>{message}</Feedback> : null}
       {subscriptions.length ? (
-        <div className="people-table-wrap" role="region" aria-label="Membership periods table" tabIndex={0}>
-          <table className="people-table">
-            <thead>
-              <tr>
-                <th scope="col">Member</th>
-                <th scope="col">Plan</th>
-                <th scope="col">Status</th>
-                <th scope="col">Period</th>
-                <th scope="col">Paid</th>
-                <th scope="col">Reference</th>
-                <th scope="col"><span className="sr-only">Actions</span></th>
+        <Table label="Membership periods table" variant="admin">
+          <thead>
+            <tr>
+              <th scope="col">Member</th>
+              <th scope="col">Plan</th>
+              <th scope="col">Status</th>
+              <th scope="col">Period</th>
+              <th scope="col">Paid</th>
+              <th scope="col">Reference</th>
+              <th scope="col"><span className="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {subscriptions.map((subscription) => (
+              <tr key={subscription.id}>
+                <td>
+                  <strong>{subscription.memberName}</strong>
+                  {subscription.memberNumber ? <span>{subscription.memberNumber}</span> : null}
+                  {subscription.memberEmail ? <span>{subscription.memberEmail}</span> : null}
+                </td>
+                <td data-label="Plan">{subscription.planName}</td>
+                <td data-label="Status"><span className={`people-status people-status--${subscription.status}`}>{subscription.status}</span></td>
+                <td data-label="Period">{formatDate(subscription.startsAt)} – {formatDate(subscription.expiresAt)}</td>
+                <td data-label="Paid">{formatNaira(subscription.amountNaira)}</td>
+                <td data-label="Reference">{subscription.paymentReference}</td>
+                <td data-label="Actions">
+                  <div className="membership-row-actions">
+                    {subscription.status === "active" ? (
+                      <>
+                        <Button variant="secondary" disabled={Boolean(busyId)} loading={busyId === subscription.id} onClick={() => void updateStatus(subscription, "suspend")}>
+                          {busyId === subscription.id ? "Updating…" : "Suspend"}
+                        </Button>
+                        <Button variant="danger" disabled={Boolean(busyId)} onClick={() => void updateStatus(subscription, "cancel")}>Cancel</Button>
+                      </>
+                    ) : subscription.status === "suspended" ? (
+                      <Button variant="secondary" disabled={Boolean(busyId)} loading={busyId === subscription.id} onClick={() => void updateStatus(subscription, "reactivate")}>
+                        {busyId === subscription.id ? "Updating…" : "Reactivate"}
+                      </Button>
+                    ) : null}
+                  </div>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {subscriptions.map((subscription) => (
-                <tr key={subscription.id}>
-                  <td>
-                    <strong>{subscription.memberName}</strong>
-                    {subscription.memberNumber ? <span>{subscription.memberNumber}</span> : null}
-                    {subscription.memberEmail ? <span>{subscription.memberEmail}</span> : null}
-                  </td>
-                  <td>{subscription.planName}</td>
-                  <td><span className={`people-status people-status--${subscription.status}`}>{subscription.status}</span></td>
-                  <td>{formatDate(subscription.startsAt)} – {formatDate(subscription.expiresAt)}</td>
-                  <td>{formatNaira(subscription.amountNaira)}</td>
-                  <td>{subscription.paymentReference}</td>
-                  <td>
-                    <div className="membership-row-actions">
-                      {subscription.status === "active" ? (
-                        <>
-                          <button className="settings-secondary" type="button" disabled={Boolean(busyId)} onClick={() => void updateStatus(subscription, "suspend")}>
-                            {busyId === subscription.id ? "Updating…" : "Suspend"}
-                          </button>
-                          <button className="settings-remove" type="button" disabled={Boolean(busyId)} onClick={() => void updateStatus(subscription, "cancel")}>Cancel</button>
-                        </>
-                      ) : subscription.status === "suspended" ? (
-                        <button className="settings-secondary" type="button" disabled={Boolean(busyId)} onClick={() => void updateStatus(subscription, "reactivate")}>
-                          {busyId === subscription.id ? "Updating…" : "Reactivate"}
-                        </button>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </Table>
       ) : (
-        <div className="people-empty"><h3>No subscriptions match this filter.</h3><p>Only persisted membership records appear here.</p></div>
+        <EmptyState
+          variant="inset"
+          size="compact"
+          headingLevel={3}
+          title="No subscriptions match this filter."
+          body="Only persisted membership records appear here."
+        />
       )}
     </section>
   );

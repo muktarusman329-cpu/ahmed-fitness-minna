@@ -42,7 +42,7 @@ export default async function ContactPage() {
 
   return (
     <>
-      <PageHeader title="Contact" intro="Contact information for AHMED FITNESS." />
+      <PageHeader title="Contact" intro="Contact information for LAMAR FITNESS." />
       <Section>
         {hasContactDetails || content.leadForm.enabled ? (
           <div className="contact-layout">
@@ -52,7 +52,7 @@ export default async function ContactPage() {
                 <ul className="contact-list">
                   {content.contact.phone ? (
                     <li>
-                      <PhoneIcon size={18} aria-hidden="true" />
+                      <PhoneIcon size="control" aria-hidden="true" />
                       <div>
                         <span>Phone</span>
                         <a href={`tel:${content.contact.phone.replace(/[^\d+]/g, "")}`}>
@@ -63,7 +63,7 @@ export default async function ContactPage() {
                   ) : null}
                   {whatsappHref ? (
                     <li>
-                      <MessageIcon size={18} aria-hidden="true" />
+                      <MessageIcon size="control" aria-hidden="true" />
                       <div>
                         <span>WhatsApp</span>
                         <a href={whatsappHref} target="_blank" rel="noopener noreferrer">
@@ -74,7 +74,7 @@ export default async function ContactPage() {
                   ) : null}
                   {content.contact.email ? (
                     <li>
-                      <MailIcon size={18} aria-hidden="true" />
+                      <MailIcon size="control" aria-hidden="true" />
                       <div>
                         <span>Email</span>
                         <a href={`mailto:${content.contact.email}`}>{content.contact.email}</a>
@@ -83,7 +83,7 @@ export default async function ContactPage() {
                   ) : null}
                   {content.contact.address ? (
                     <li>
-                      <MapPinIcon size={18} aria-hidden="true" />
+                      <MapPinIcon size="control" aria-hidden="true" />
                       <div>
                         <span>Address</span>
                         <p>{content.contact.address}</p>
@@ -92,7 +92,7 @@ export default async function ContactPage() {
                   ) : null}
                   {content.hours.length > 0 ? (
                     <li>
-                      <ClockIcon size={18} aria-hidden="true" />
+                      <ClockIcon size="control" aria-hidden="true" />
                       <div>
                         <span>Opening hours</span>
                         <dl className="hours-list">
@@ -111,7 +111,7 @@ export default async function ContactPage() {
                 </ul>
                 {content.contact.mapsUrl ? (
                   <ButtonLink href={content.contact.mapsUrl} variant="secondary" newTab>
-                    <MapPinIcon size={17} aria-hidden="true" />
+                    <MapPinIcon size="control" aria-hidden="true" />
                     Directions
                   </ButtonLink>
                 ) : null}

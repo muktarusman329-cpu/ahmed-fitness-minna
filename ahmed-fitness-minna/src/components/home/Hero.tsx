@@ -1,63 +1,44 @@
-import Image from "next/image";
 import { ArrowRightIcon } from "@/components/ui/Icons";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { HeroCarousel } from "@/components/home/HeroCarousel";
 import { Magnetic } from "@/components/motion/Magnetic";
+import { heroSlidesFor } from "@/lib/hero-slides";
 import type { SiteContent } from "@/server/content";
 
-const HERO_ATHLETE = {
-  src: "/content/hero/ahmed-athlete.webp",
-  width: 827,
-  height: 1076,
-  alt: "Muscular bodybuilder in a training vest standing with arms crossed against a dark studio backdrop",
-};
-
 export function Hero({ content }: { content: SiteContent }) {
+  const slides = heroSlidesFor(content.hero.poster, content.hero.slides);
+  const eyebrow = content.hero.eyebrow.trim() || content.brand.tagline;
+  const headline = content.hero.headline.trim() || content.brand.name;
+  const primaryCta = content.hero.primaryCta.trim() || "Join now";
+  const secondaryCta = content.hero.secondaryCta.trim() || "Explore programs";
+
   return (
-    <section className="hero hero--stage" aria-labelledby="hero-title">
+    <section
+      className={`hero hero--stage hero--slider${slides.length ? "" : " hero--no-media"}`}
+      aria-labelledby="hero-title"
+    >
+      <HeroCarousel slides={slides} intervalSeconds={content.hero.rotationSeconds} />
+      <div className="hero__scrim" aria-hidden="true" />
       <div className="hero__inner container">
         <div className="hero__copy">
-          <p className="hero__label">{content.brand.name}</p>
-          <h1 id="hero-title">
-            Train with
-            <br />
-            purpose<span className="hero__dot" aria-hidden="true">.</span>
-          </h1>
-          <p className="hero__subtext">
-            Build strength. Push limits. Become stronger.
-          </p>
+          <p className="hero__label">{eyebrow}</p>
+          <h1 id="hero-title">{headline}</h1>
+          {content.hero.subtext.trim() ? (
+            <p className="hero__subtext">{content.hero.subtext}</p>
+          ) : null}
           <div className="hero__actions">
             <Magnetic>
-              <ButtonLink href="/join" variant="primary" className="btn--large">
-                Join now
-                <ArrowRightIcon size={18} aria-hidden="true" />
+              <ButtonLink href="/join" variant="primary" size="large">
+                {primaryCta}
+                <ArrowRightIcon size="control" aria-hidden="true" />
               </ButtonLink>
             </Magnetic>
-            <ButtonLink
-              href="/programs"
-              variant="secondary"
-              className="btn--large hero__secondary"
-            >
-              Explore programs
+            <ButtonLink href="/programs" variant="secondary" size="large" className="hero__secondary">
+              {secondaryCta}
             </ButtonLink>
           </div>
         </div>
       </div>
-
-      <div className="hero__athlete">
-        <Image
-          className="hero__athlete-img"
-          src={HERO_ATHLETE.src}
-          width={HERO_ATHLETE.width}
-          height={HERO_ATHLETE.height}
-          alt={HERO_ATHLETE.alt}
-          priority
-          fetchPriority="high"
-          quality={88}
-          sizes="(max-width: 900px) 92vw, 760px"
-        />
-      </div>
-
-      <div className="hero__shade" aria-hidden="true" />
     </section>
   );
 }

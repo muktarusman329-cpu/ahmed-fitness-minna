@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { SearchIcon, XIcon } from "@/components/ui/Icons";
+import { Button } from "@/components/ui/Button";
 
 export type SearchDestination = {
   href: string;
@@ -181,7 +182,7 @@ export function GlobalSearch({
   return (
     <div className="admin-search" ref={wrapperRef}>
       <div className={`admin-search__field${open ? " is-open" : ""}`}>
-        <SearchIcon className="admin-search__icon" size={18} aria-hidden="true" />
+        <SearchIcon className="admin-search__icon" size="control" aria-hidden="true" />
         <input
           ref={inputRef}
           type="search"
@@ -204,7 +205,8 @@ export function GlobalSearch({
           onKeyDown={handleInputKeyDown}
         />
         {query ? (
-          <button
+          <Button
+            variant="ghost"
             className="admin-search__clear"
             type="button"
             aria-label="Clear search"
@@ -213,8 +215,8 @@ export function GlobalSearch({
               inputRef.current?.focus();
             }}
           >
-            <XIcon size={15} />
-          </button>
+            <XIcon size="caption" />
+          </Button>
         ) : (
           <kbd className="admin-search__shortcut" aria-hidden="true">{shortcut}</kbd>
         )}

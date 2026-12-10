@@ -10,7 +10,9 @@ export type DatabaseIndexGroup =
   | "leads"
   | "newsletter"
   | "storage"
-  | "shared-rate-limits";
+  | "shared-rate-limits"
+  | "email-verification-links"
+  | "staff-invitations";
 
 type DatabaseIndex = {
   collection: string;
@@ -47,6 +49,8 @@ export const DATABASE_COLLECTIONS = [
   "progressRecords",
   "storageAssets",
   "sharedRateLimits",
+  "emailVerificationLinks",
+  "staffInvitations",
 ] as const;
 
 export const DATABASE_INDEX_INVENTORY: Record<
@@ -378,6 +382,28 @@ export const DATABASE_INDEX_INVENTORY: Record<
       collection: "sharedRateLimits",
       keys: { expiresAt: 1 },
       options: { expireAfterSeconds: 0, name: "sharedRateLimits_expiry" },
+    },
+  ],
+  "email-verification-links": [
+    {
+      collection: "emailVerificationLinks",
+      keys: { expiresAt: 1 },
+      options: { expireAfterSeconds: 0, name: "emailVerificationLinks_expiry" },
+    },
+  ],
+  "staff-invitations": [
+    {
+      collection: "staffInvitations",
+      keys: { gymId: 1, userId: 1 },
+      options: {
+        unique: true,
+        name: "staffInvitations_gym_user_unique",
+      },
+    },
+    {
+      collection: "staffInvitations",
+      keys: { gymId: 1, status: 1, expiresAt: 1 },
+      options: { name: "staffInvitations_gym_status_expiry" },
     },
   ],
 };

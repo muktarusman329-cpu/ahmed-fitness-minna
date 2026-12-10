@@ -70,9 +70,14 @@ test.describe("motion system (public, desktop pointer)", () => {
     for (const state of states) {
       expect(["idle", "loading", "loaded", "error"]).toContain(state);
     }
-    // No cumulative layout shift placeholder: wrappers carry explicit sizing.
-    const heroImg = page.locator(".scene-panel--hero [data-smart-image]");
-    await expect(heroImg).toBeVisible();
+    // The hero owns its media layer: `next/image` with `fill` inside a `.hero__media`
+    // box that already has height, so nothing shifts when the bitmap lands.
+    const heroMedia = page.locator(".hero__media");
+    await expect(heroMedia.first()).toBeVisible();
+    const box = await heroMedia.first().boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.height).toBeGreaterThan(240);
+    await expect(page.locator(".hero__slide-img").first()).toBeVisible();
   });
 
   test("below-fold reveals activate once and content is visible", async ({ page }) => {

@@ -3,46 +3,64 @@ import { SmartImage } from "@/components/media/SmartImage";
 import { ArrowRightIcon } from "@/components/ui/Icons";
 import type { GalleryItem } from "@/config/schema";
 
-export function GalleryPreview({ gallery }: { gallery: GalleryItem[] }) {
+function tileTitle(item: GalleryItem) {
+  const label = item.label?.trim();
+  if (label) return label;
+  const alt = item.image.alt.trim();
+  if (alt) return alt;
+  return item.id.replace(/[-_]/g, " ");
+}
+
+export function GalleryPreview({
+  gallery,
+  eyebrow,
+}: {
+  gallery: GalleryItem[];
+  eyebrow: string;
+}) {
   const items = gallery.slice(0, 5);
   if (items.length === 0) return null;
+  const mosaic = items.length === 5;
 
   return (
-    <div
-      className={`gallery-grid gallery-grid--preview${items.length === 2 ? " gallery-grid--preview--two" : ""}`}
-    >
+    <ul className={`gallery-mosaic${mosaic ? "" : " gallery-mosaic--simple"}`}>
       {items.map((item, index) => {
-        const title = item.id.replace(/[-_]/g, " ");
+        const title = tileTitle(item);
         return (
-          <Link
+          <li
             key={item.id}
-            href="/gallery"
-            className={`gallery-tile gallery-tile--${index + 1}`}
-            aria-label={`${title}.${index === 0 ? " View gallery." : ""} ${item.image.alt}. Open the gallery.`}
+            className={
+              mosaic && index === 0
+                ? "gallery-mosaic__item gallery-mosaic__item--feature"
+                : "gallery-mosaic__item"
+            }
           >
-            <SmartImage
-              src={item.image.src}
-              alt=""
-              width={item.image.width}
-              height={item.image.height}
-              sizes={
-                items.length === 2
-                  ? "(max-width: 640px) 92vw, (max-width: 1000px) 45vw, 48vw"
-                  : "(max-width: 640px) 92vw, (max-width: 1000px) 45vw, 340px"
-              }
-            />
-            <span className="gallery-tile__overlay" aria-hidden="true">
-              <span className="gallery-tile__title">{title}</span>{" "}
-              {index === 0 ? (
-                <span className="gallery-tile__cta">
+            <Link href="/gallery" className="gallery-mosaic__link">
+              <SmartImage
+                src={item.image.src}
+                alt=""
+                fill
+                sizes={
+                  mosaic && index === 0
+                    ? "(max-width: 900px) 92vw, 48vw"
+                    : "(max-width: 900px) 92vw, 24vw"
+                }
+              />
+              <span className="gallery-mosaic__scrim" aria-hidden="true" />
+              <span className="gallery-mosaic__content">
+                {mosaic && index === 0 ? (
+                  <span className="gallery-mosaic__eyebrow">{eyebrow}</span>
+                ) : null}
+                <span className="gallery-mosaic__title">{title}</span>
+                <span className="gallery-mosaic__cta">
                   View gallery
-                  <ArrowRightIcon size={16} />
+                  <ArrowRightIcon size="caption" aria-hidden="true" />
                 </span>
-              ) : null}
-            </span>
-          </Link>
+              </span>
+            </Link>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }

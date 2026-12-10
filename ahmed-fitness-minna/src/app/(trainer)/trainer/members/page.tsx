@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ArrowLeftIcon, ArrowRightIcon, UsersIcon } from "@/components/ui/Icons";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { RolePageHeading } from "@/components/workspace/PageHeading";
 import { requirePageRole } from "@/server/authz";
 import { getTrainerWorkspace } from "@/server/trainer-management";
@@ -32,7 +34,9 @@ export default async function TrainerMembersPage() {
       />
       <div className="trainer-members-page">
         <p className="trainer-members-page__back">
-          <Link href="/trainer">← Back to overview</Link>
+          <Link href="/trainer">
+            <span aria-hidden="true"><ArrowLeftIcon size="micro" /></span> Back to overview
+          </Link>
         </p>
 
         <section className="trainer-members-summary" aria-label="Assignment summary">
@@ -67,22 +71,20 @@ export default async function TrainerMembersPage() {
                   href={`/trainer/members/${encodeURIComponent(member.userId)}`}
                   aria-label={`View profile for ${member.fullName}`}
                 >
-                  View profile <span aria-hidden="true">→</span>
+                  View profile <span aria-hidden="true"><ArrowRightIcon size="micro" /></span>
                 </Link>
               </article>
             ))}
           </div>
         ) : (
-          <section className="trainer-empty trainer-empty--page">
-            <span className="trainer-empty__icon" aria-hidden="true">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="9" cy="8" r="3.5" />
-                <path d="M3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5M18 20a5 5 0 0 0-2-4" />
-              </svg>
-            </span>
-            <h2>No assigned members yet</h2>
-            <p>Once an administrator assigns members to you, their profile links will appear here.</p>
-          </section>
+          <EmptyState
+            align="center"
+            icon={
+              <UsersIcon size="feature" />
+            }
+            title="No assigned members yet"
+            body="Once an administrator assigns members to you, their profile links will appear here."
+          />
         )}
       </div>
     </>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 
 export default function AuthError({
@@ -20,9 +21,9 @@ export default function AuthError({
       <h1 id="auth-error-title" className="auth-title">This account page could not load.</h1>
       <p className="auth-description">Try again, or return to the sign-in page.</p>
       <div className="auth-error__actions">
-        <button type="button" className="auth-submit" onClick={reset}>
+        <Button variant="primary" type="button" className="auth-submit" onClick={reset}>
           Try again
-        </button>
+        </Button>
         <ButtonLink href="/login" variant="secondary">
           Go to sign in
         </ButtonLink>

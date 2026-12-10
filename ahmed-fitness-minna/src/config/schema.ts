@@ -28,7 +28,7 @@ const slug = z
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and hyphens.");
 const hexColor = z
   .string()
-  .regex(/^#[0-9a-fA-F]{6}$/, "Use a six-digit hex colour such as #7C3AED.");
+  .regex(/^#[0-9a-fA-F]{6}$/, "Use a six-digit hex colour such as #E02020.");
 const clockTime = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24-hour time such as 18:30.");
@@ -85,6 +85,7 @@ const testimonialSchema = z.object({
 
 const galleryItemSchema = z.object({
   id: z.string().trim().min(1),
+  label: z.string().trim().max(80).default(""),
   image: imageAssetSchema,
 });
 
@@ -127,6 +128,7 @@ export const gymConfigSchema = z
       shortName: z.string().trim().min(1),
       tagline: z.string().trim().min(1),
       logo: imageAssetSchema.nullable(),
+      logoOnLight: imageAssetSchema.nullable().default(null),
       favicon: z.string().trim().min(1),
     }),
     colors: z.object({
@@ -159,11 +161,25 @@ export const gymConfigSchema = z
       }),
     ),
     hero: z.object({
+      eyebrow: z.string().trim().default(""),
       headline: z.string().trim().default(""),
       subtext: z.string().trim().default(""),
       primaryCta: z.string().trim().default(""),
       secondaryCta: z.string().trim().default(""),
       poster: imageAssetSchema.nullable().default(null),
+      slides: z.array(imageAssetSchema).max(8).default([]),
+      rotationSeconds: z.number().int().min(3).max(20).default(6),
+    }),
+    footer: z.object({
+      statement: z.string().trim().default(""),
+      blurb: z.string().trim().default(""),
+      cta: z.object({
+        image: imageAssetSchema.nullable().default(null),
+        headline: z.string().trim().default(""),
+        subtext: z.string().trim().default(""),
+        ctaLabel: z.string().trim().default(""),
+        ctaHref: z.string().trim().startsWith("/").default("/join"),
+      }),
     }),
     features: z.array(featureSchema),
     plans: z.array(planSchema),

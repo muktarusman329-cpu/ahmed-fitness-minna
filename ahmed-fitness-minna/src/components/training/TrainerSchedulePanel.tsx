@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { CloseIcon } from "@/components/ui/Icons";
 import { TrainingSessionCard } from "@/components/training/TrainingCards";
 import {
   TrainingField,
@@ -14,6 +15,13 @@ import {
   TrainingLoading,
   TrainingSectionHeader,
 } from "@/components/training/TrainingStates";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Feedback } from "@/components/ui/Feedback";
+import { Field } from "@/components/ui/Field";
+import { Select } from "@/components/ui/Select";
+import { TextInput } from "@/components/ui/TextInput";
+import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   trainingSessionInputValue,
@@ -166,6 +174,10 @@ export function TrainerSchedulePanel() {
     .filter((session) => !upcomingIds.has(session.id))
     .sort((left, right) => right.startsAt.localeCompare(left.startsAt));
   const selectedMember = members.items.find((member) => member.userId === memberFilter);
+  const filterHint =
+    !members.loading && !members.error && members.items.length === 0
+      ? "No members are assigned to you yet, so this filter is disabled."
+      : undefined;
 
   function renderSession(session: TrainingAppointmentView) {
     const isPending = pendingSession?.id === session.id;
@@ -177,26 +189,25 @@ export function TrainerSchedulePanel() {
         action={
           session.status === "scheduled" ? (
             <div className="training-session__action-group">
-              <button
-                type="button"
+              <Button
                 className="training-btn training-btn--primary training-btn--compact"
+                size="compact"
                 disabled={isPending}
+                loading={isPending && pendingSession?.status === "completed"}
                 onClick={() => void updateStatus(session, "completed")}
               >
-                {isPending && pendingSession?.status === "completed"
-                  ? "Saving..."
-                  : "Mark completed"}
-              </button>
-              <button
-                type="button"
+                Mark completed
+              </Button>
+              <Button
+                variant="danger"
                 className="training-btn training-btn--danger training-btn--compact"
+                size="compact"
                 disabled={isPending}
+                loading={isPending && pendingSession?.status === "cancelled"}
                 onClick={() => void updateStatus(session, "cancelled")}
               >
-                {isPending && pendingSession?.status === "cancelled"
-                  ? "Cancelling..."
-                  : "Cancel session"}
-              </button>
+                Cancel session
+              </Button>
             </div>
           ) : null
         }
@@ -212,33 +223,37 @@ export function TrainerSchedulePanel() {
         description="Schedule one-to-one training sessions and keep every session's outcome current."
         action={
           <div className="training-section__actions">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               className="training-btn training-btn--secondary"
               onClick={() => sessions.reload()}
               disabled={sessions.loading}
             >
               Refresh
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               className="training-btn training-btn--primary"
               aria-expanded={formOpen}
               aria-controls={`${formId}-session-form`}
               onClick={formOpen ? closeForm : openForm}
+              icon={<TrainingIcon name="calendar" size="control" />}
             >
-              <TrainingIcon name="calendar" size={17} />
               {formOpen ? "Close form" : "Schedule session"}
-            </button>
+            </Button>
           </div>
         }
       />
 
       <div className="training-toolbar">
-        <div className="training-filter">
-          <label htmlFor={`${formId}-member-filter`}>Show sessions for</label>
-          <select
+        <Field
+          id={`${formId}-member-filter`}
+          label="Show sessions for"
+          className="training-filter"
+          hint={filterHint}
+        >
+          <Select
             id={`${formId}-member-filter`}
+            hint={filterHint}
             value={memberFilter}
             disabled={members.loading || members.items.length === 0}
             onChange={(event) => setMemberFilter(event.target.value)}
@@ -249,18 +264,15 @@ export function TrainerSchedulePanel() {
                 {member.fullName}
               </option>
             ))}
-          </select>
-          {!members.loading && !members.error && members.items.length === 0 ? (
-            <p className="training-filter__hint">
-              No members are assigned to you yet, so this filter is disabled.
-            </p>
-          ) : null}
-        </div>
+          </Select>
+        </Field>
         {members.error ? (
-          <p className="training-inline-error" role="alert">
+          <Feedback tone="error">
             {members.error}{" "}
-            <button type="button" onClick={() => members.reload()}>Retry</button>
-          </p>
+            <Button variant="link" type="button" onClick={() => members.reload()}>
+              Retry
+            </Button>
+          </Feedback>
         ) : null}
       </div>
 
@@ -276,17 +288,17 @@ export function TrainerSchedulePanel() {
               <h3>Schedule a training session</h3>
               <p>The session appears on both your schedule and the member&apos;s training page.</p>
             </div>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               className="training-icon-btn"
               aria-label="Close session form"
               onClick={closeForm}
               disabled={saving}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
-            </button>
+              <CloseIcon size="control" />
+            </Button>
           </div>
 
           <div className="training-form__grid">
@@ -300,7 +312,7 @@ export function TrainerSchedulePanel() {
               onChange={(value) => setDraft((current) => ({ ...current, memberUserId: value }))}
             />
             <TrainingField label="Session title" htmlFor={`${formId}-session-title`} required>
-              <input
+              <TextInput
                 id={`${formId}-session-title`}
                 value={draft.title}
                 maxLength={120}
@@ -310,7 +322,7 @@ export function TrainerSchedulePanel() {
               />
             </TrainingField>
             <TrainingField label="Date and time" htmlFor={`${formId}-session-start`} required>
-              <input
+              <TextInput
                 id={`${formId}-session-start`}
                 type="datetime-local"
                 value={draft.startsAt}
@@ -319,7 +331,7 @@ export function TrainerSchedulePanel() {
               />
             </TrainingField>
             <TrainingField label="Duration (minutes)" htmlFor={`${formId}-session-duration`} required>
-              <input
+              <TextInput
                 id={`${formId}-session-duration`}
                 type="number"
                 inputMode="numeric"
@@ -332,8 +344,9 @@ export function TrainerSchedulePanel() {
               />
             </TrainingField>
             <TrainingField label="Location" htmlFor={`${formId}-session-location`} hint="Optional">
-              <input
+              <TextInput
                 id={`${formId}-session-location`}
+                hint="Optional"
                 value={draft.location}
                 maxLength={120}
                 disabled={saving}
@@ -342,7 +355,7 @@ export function TrainerSchedulePanel() {
               />
             </TrainingField>
             <TrainingField label="Session notes" htmlFor={`${formId}-session-notes`} className="training-field--full">
-              <textarea
+              <Textarea
                 id={`${formId}-session-notes`}
                 rows={3}
                 maxLength={600}
@@ -357,17 +370,17 @@ export function TrainerSchedulePanel() {
           {formError ? <TrainingFormError message={formError} /> : null}
 
           <div className="training-form__actions">
-            <button type="submit" className="training-btn training-btn--primary" disabled={saving}>
-              {saving ? "Scheduling..." : "Schedule session"}
-            </button>
-            <button
-              type="button"
+            <Button type="submit" className="training-btn training-btn--primary" loading={saving}>
+              Schedule session
+            </Button>
+            <Button
+              variant="secondary"
               className="training-btn training-btn--secondary"
               onClick={closeForm}
               disabled={saving}
             >
               Cancel
-            </button>
+            </Button>
           </div>
         </form>
       ) : null}
@@ -387,9 +400,9 @@ export function TrainerSchedulePanel() {
           }
           action={
             members.items.length ? (
-              <button type="button" className="training-btn training-btn--primary" onClick={openForm}>
+              <Button className="training-btn training-btn--primary" onClick={openForm}>
                 Schedule a session
-              </button>
+              </Button>
             ) : (
               <p className="training-state__hint">Sessions become available after a member is assigned to you.</p>
             )
@@ -402,7 +415,7 @@ export function TrainerSchedulePanel() {
             {upcoming.length ? (
               <div className="training-session-list">{upcoming.map(renderSession)}</div>
             ) : (
-              <p className="training-schedule-group__empty">No upcoming sessions.</p>
+              <EmptyState size="compact" variant="inset" headingLevel={4} title="No upcoming sessions." />
             )}
           </div>
           {history.length ? (

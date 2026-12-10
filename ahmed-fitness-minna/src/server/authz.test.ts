@@ -5,6 +5,7 @@ import {
   canAccessMemberWith,
   hasPermission,
   hasSatisfiedRoleMfa,
+  hasVerifiedEmail,
   isAccountSuspended,
   STAFF_PROVISIONING_ROLES,
 } from "@/lib/authorization";
@@ -114,5 +115,46 @@ describe("server authorization policies", () => {
     expect(isAccountSuspended(null)).toBe(false);
     expect(isAccountSuspended(new Date())).toBe(true);
     expect(isAccountSuspended("invalid-database-value")).toBe(true);
+  });
+
+  it("refuses an emailed-code enrolment for privileged staff", () => {
+    // A member who enabled email codes and was then promoted still reports
+    // `twoFactorEnabled`, so the enrolled method is what unlocks staff access.
+    expect(
+      hasSatisfiedRoleMfa({
+        ...actor("Owner"),
+        twoFactorEnabled: true,
+        twoFactorMethod: "otp",
+      }),
+    ).toBe(false);
+    expect(
+      hasSatisfiedRoleMfa({
+        ...actor("Administrator"),
+        twoFactorEnabled: true,
+        twoFactorMethod: "otp",
+      }),
+    ).toBe(false);
+    expect(
+      hasSatisfiedRoleMfa({
+        ...actor("Administrator"),
+        twoFactorEnabled: true,
+        twoFactorMethod: "totp",
+      }),
+    ).toBe(true);
+    expect(
+      hasSatisfiedRoleMfa({ ...actor("Member"), twoFactorMethod: "otp" }),
+    ).toBe(true);
+    expect(
+      hasSatisfiedRoleMfa({ ...actor("Owner"), twoFactorEnabled: true }, false),
+    ).toBe(true);
+  });
+
+  it("locks protected access to verified addresses only when verification is on", () => {
+    expect(hasVerifiedEmail({ ...actor("Member"), emailVerified: false })).toBe(false);
+    expect(hasVerifiedEmail({ ...actor("Member"), emailVerified: true })).toBe(true);
+    // An environment that never issued a link cannot hold the account to it.
+    expect(hasVerifiedEmail(actor("Member"), false)).toBe(true);
+    expect(hasVerifiedEmail(actor("Owner"))).toBe(true);
+    expect(hasVerifiedEmail({ ...actor("Owner"), emailVerified: false }, false)).toBe(true);
   });
 });

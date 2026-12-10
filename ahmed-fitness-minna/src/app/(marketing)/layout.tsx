@@ -5,6 +5,7 @@ import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SkipLink } from "@/components/layout/SkipLink";
 import "../homepage.css";
+import "../pricing.css";
 import { BackToTop } from "@/components/motion/BackToTop";
 import { SiteEffects } from "@/components/motion/SiteEffects";
 import { getWhatsAppHref } from "@/lib/site";

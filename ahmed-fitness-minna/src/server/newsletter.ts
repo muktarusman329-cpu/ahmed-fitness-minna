@@ -16,6 +16,8 @@ import {
 import { ensureDatabaseIndexGroup } from "@/lib/database-initialization";
 import { getDb } from "@/lib/mongodb";
 import { GYM_ID } from "@/server/identity";
+import { renderNewsletterConfirmationEmail } from "@/lib/email-templates";
+import { rawConfig } from "../../gym.config";
 
 export type NewsletterSubscriberRecord = {
   _id: import("mongodb").ObjectId;
@@ -73,15 +75,13 @@ async function sendConfirmationEmail(email: string, token: string): Promise<void
   try {
     await sendAuthEmail({
       to: email,
-      subject: "Confirm your newsletter subscription",
-      text: [
-        "Confirm your newsletter subscription using this link:",
-        "",
-        url,
-        "",
-        "The link expires in 48 hours and can only be used once.",
-        "If you did not request this, you can ignore this email.",
-      ].join("\n"),
+      ...renderNewsletterConfirmationEmail(
+        {
+          appName: process.env.GYM_NAME?.trim() || rawConfig.brand.name,
+          siteUrl: getAuthBaseURL(),
+        },
+        { email, url },
+      ),
     });
   } catch (error) {
     // The subscription stays pending so the visitor can request another link.

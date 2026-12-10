@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { Tabs } from "@/components/ui/Tabs";
+import { formatNaira } from "@/lib/format";
 
 export type AnalyticsPoint = { month: string; value: number };
 
@@ -22,7 +24,7 @@ const SERIES: Array<{
     key: "growth",
     label: "Member growth",
     description: "New member accounts over the last six months.",
-    tone: "orange",
+    tone: "accent",
   },
   {
     key: "revenue",
@@ -45,11 +47,7 @@ const compactNumber = new Intl.NumberFormat("en-NG", {
 
 function formatValue(key: SeriesKey, value: number): string {
   if (key === "revenue") {
-    return new Intl.NumberFormat("en-NG", {
-      style: "currency",
-      currency: "NGN",
-      maximumFractionDigits: 0,
-    }).format(value / 100);
+    return formatNaira(value / 100);
   }
   return value.toLocaleString("en-NG");
 }
@@ -89,6 +87,7 @@ function smoothPath(points: ChartPoint[]): string {
 
 export function AnalyticsChart({ data }: { data: AnalyticsData }) {
   const gradientId = useId().replaceAll(":", "");
+  const tabIdPrefix = useId().replaceAll(":", "");
   const plotRef = useRef<HTMLDivElement>(null);
   const [measuredWidth, setMeasuredWidth] = useState(760);
   const [requestedKey, setRequestedKey] = useState<SeriesKey | null>(null);
@@ -161,31 +160,8 @@ export function AnalyticsChart({ data }: { data: AnalyticsData }) {
     .map((point) => `${formatMonth(point.month)}: ${formatValue(activeKey, point.value)}`)
     .join(", ");
 
-  return (
-    <section className="admin-card admin-chart" aria-label="Business analytics">
-      <div className="admin-card__heading admin-chart__heading">
-        <div>
-          <p className="admin-card__kicker">PERFORMANCE</p>
-          <h2>Activity over time</h2>
-          <p className="admin-chart__description">{definition.description}</p>
-        </div>
-        <span className="admin-chart__period">Last 6 months</span>
-      </div>
-
-      <div className="admin-chart__tabs" role="group" aria-label="Choose a metric">
-        {availableSeries.map((series) => (
-          <button
-            key={series.key}
-            type="button"
-            className={`admin-chart__tab${series.key === activeKey ? " is-active" : ""}`}
-            aria-pressed={series.key === activeKey}
-            onClick={() => setRequestedKey(series.key)}
-          >
-            {series.label}
-          </button>
-        ))}
-      </div>
-
+  const chartPanel = (
+    <>
       <div className="admin-chart__summary">
         <div>
           <span className="admin-chart__summary-label">Total for period</span>
@@ -258,6 +234,35 @@ export function AnalyticsChart({ data }: { data: AnalyticsData }) {
           There is no recorded {definition.label.toLowerCase()} for this period yet.
         </p>
       )}
+    </>
+  );
+
+  return (
+    <section className="admin-card admin-chart" aria-label="Business analytics">
+      <div className="admin-card__heading admin-chart__heading">
+        <div>
+          <p className="admin-card__kicker">PERFORMANCE</p>
+          <h2>Activity over time</h2>
+          <p className="admin-chart__description">{definition.description}</p>
+        </div>
+        <span className="admin-chart__period">Last 6 months</span>
+      </div>
+
+      <Tabs
+        tabs={availableSeries.map((series) => ({
+          id: series.key,
+          label: series.label,
+          content: chartPanel,
+        }))}
+        value={activeKey}
+        onChange={(id) => setRequestedKey(id as SeriesKey)}
+        ariaLabel="Choose a metric"
+        idPrefix={tabIdPrefix}
+        tabsClassName="admin-chart__tabs"
+        tabClassName="admin-chart__tab"
+        activeClassName="is-active"
+        panelClassName="admin-chart__panel"
+      />
     </section>
   );
 }

@@ -1,7 +1,15 @@
 import { redirect } from "next/navigation";
 import { paymentQuerySchema } from "@/config/membership-schema";
 import { AdminPageHeading } from "@/components/workspace/PageHeading";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Field } from "@/components/ui/Field";
+import { Select } from "@/components/ui/Select";
+import { Table } from "@/components/ui/Table";
+import { TextInput } from "@/components/ui/TextInput";
 import { hasPermission } from "@/lib/authorization";
+import { formatNaira } from "@/lib/format";
 import { requirePageRole } from "@/server/authz";
 import { getAdminPayments } from "@/server/membership-service";
 
@@ -15,14 +23,6 @@ type SearchParams = {
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
-}
-
-function formatNaira(amount: number): string {
-  return new Intl.NumberFormat("en-NG", {
-    style: "currency",
-    currency: "NGN",
-    maximumFractionDigits: 0,
-  }).format(amount);
 }
 
 function formatDate(value: string | null): string {
@@ -56,23 +56,25 @@ export default async function AdminPaymentsPage({
         description="Server-verified Paystack transactions and their recorded references."
       />
       <form className="people-search membership-filter membership-filter--payments" action="/admin/payments" method="get">
-        <label className="people-field">
-          <span>Search member or reference</span>
-          <input className="auth-input" name="q" defaultValue={query.data.q} maxLength={120} />
-        </label>
-        <label className="people-field">
-          <span>Payment status</span>
-          <select className="auth-input" name="status" defaultValue={query.data.status}>
+        <Field id="payment-search" label="Search member or reference">
+          <TextInput id="payment-search" name="q" defaultValue={query.data.q} maxLength={120} />
+        </Field>
+        <Field id="payment-status" label="Payment status">
+          <Select id="payment-status" name="status" defaultValue={query.data.status}>
             <option value="all">All statuses</option>
             <option value="pending">Pending</option>
             <option value="succeeded">Succeeded</option>
             <option value="failed">Failed</option>
-          </select>
-        </label>
-        <label className="people-field"><span>From</span><input className="auth-input" type="date" name="from" defaultValue={query.data.from} /></label>
-        <label className="people-field"><span>To</span><input className="auth-input" type="date" name="to" defaultValue={query.data.to} /></label>
+          </Select>
+        </Field>
+        <Field id="payment-from" label="From">
+          <TextInput id="payment-from" type="date" name="from" defaultValue={query.data.from} />
+        </Field>
+        <Field id="payment-to" label="To">
+          <TextInput id="payment-to" type="date" name="to" defaultValue={query.data.to} />
+        </Field>
         <input type="hidden" name="page" value="1" />
-        <button className="settings-secondary" type="submit">Filter payments</button>
+        <Button variant="secondary" type="submit">Filter payments</Button>
       </form>
       <section className="people-card" aria-labelledby="admin-payment-table-title">
         <div className="admin-overview__heading">
@@ -80,25 +82,28 @@ export default async function AdminPaymentsPage({
           <span className="people-count">{result.total.toLocaleString("en-NG")} records</span>
         </div>
         {result.payments.length ? (
-          <div className="people-table-wrap" role="region" aria-label="Payment records table" tabIndex={0}>
-            <table className="people-table">
+          <Table label="Payment records table" variant="admin">
               <thead><tr><th scope="col">Member</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Amount</th><th scope="col">Provider reference</th><th scope="col">Subscription</th></tr></thead>
               <tbody>
                 {result.payments.map((payment) => (
                   <tr key={payment.id}>
                     <td><strong>{payment.memberName}</strong>{payment.memberNumber ? <span>{payment.memberNumber}</span> : null}{payment.memberEmail ? <span>{payment.memberEmail}</span> : null}</td>
-                    <td>{formatDate(payment.paidAt ?? payment.createdAt)}</td>
-                    <td><span className={`people-status people-status--${payment.status}`}>{payment.status}</span></td>
-                    <td>{formatNaira(payment.amountNaira)}</td>
-                    <td>{payment.reference}{payment.providerTransactionId ? <span>Provider transaction {payment.providerTransactionId}</span> : null}</td>
-                    <td>{payment.subscriptionId}</td>
+                    <td data-label="Date">{formatDate(payment.paidAt ?? payment.createdAt)}</td>
+                    <td data-label="Status"><Badge tone={payment.status === "succeeded" ? "success" : payment.status === "pending" ? "pending" : "danger"}>{payment.status}</Badge></td>
+                    <td data-label="Amount">{formatNaira(payment.amountNaira)}</td>
+                    <td data-label="Provider reference">{payment.reference}{payment.providerTransactionId ? <span>Provider transaction {payment.providerTransactionId}</span> : null}</td>
+                    <td data-label="Subscription">{payment.subscriptionId}</td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+          </Table>
         ) : (
-          <div className="people-empty"><h3>No payment records match these filters.</h3><p>No sample transactions or revenue totals are displayed.</p></div>
+          <EmptyState
+            size="compact"
+            headingLevel={3}
+            title="No payment records match these filters."
+            body="No sample transactions or revenue totals are displayed."
+          />
         )}
       </section>
       {result.total > result.pageSize ? (

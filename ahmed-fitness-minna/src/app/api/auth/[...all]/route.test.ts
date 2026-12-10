@@ -7,13 +7,30 @@ const mocks = vi.hoisted(() => ({
   recordLoginSuccess: vi.fn(),
   checkSharedRateLimit: vi.fn(),
   recordSecurityAudit: vi.fn(),
+  getSession: vi.fn(),
+  resolveTwoFactorChallengeUserId: vi.fn(),
+  getRoleAssignment: vi.fn(),
+  isAuthEmailConfigured: vi.fn(),
+  canUseEmailOtp: vi.fn((role: string | null) =>
+    role !== "Owner" && role !== "Administrator",
+  ),
 }));
 
 vi.mock("better-auth/next-js", () => ({
   toNextJsHandler: () => ({ GET: mocks.handler, POST: mocks.handler }),
 }));
 vi.mock("@/lib/auth", () => ({
-  getAuth: () => ({}),
+  getAuth: () => ({ api: { getSession: mocks.getSession } }),
+}));
+vi.mock("@/lib/auth-email", () => ({
+  isAuthEmailConfigured: mocks.isAuthEmailConfigured,
+}));
+vi.mock("@/server/identity", () => ({
+  getRoleAssignment: mocks.getRoleAssignment,
+}));
+vi.mock("@/server/two-factor-policy", () => ({
+  canUseEmailOtp: mocks.canUseEmailOtp,
+  resolveTwoFactorChallengeUserId: mocks.resolveTwoFactorChallengeUserId,
 }));
 vi.mock("@/server/login-throttle", () => ({
   normalizeLoginIdentifier: (identifier: string) => identifier.trim().toLowerCase(),
@@ -67,6 +84,13 @@ beforeEach(() => {
   mocks.recordLoginSuccess.mockResolvedValue(undefined);
   mocks.checkSharedRateLimit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
   mocks.recordSecurityAudit.mockResolvedValue(undefined);
+  mocks.getSession.mockResolvedValue(null);
+  mocks.resolveTwoFactorChallengeUserId.mockResolvedValue(null);
+  mocks.getRoleAssignment.mockResolvedValue(null);
+  mocks.isAuthEmailConfigured.mockReturnValue(true);
+  mocks.canUseEmailOtp.mockImplementation(
+    (role: string | null) => role !== "Owner" && role !== "Administrator",
+  );
 });
 
 afterEach(() => {
@@ -306,5 +330,53 @@ describe("auth route: response metadata", () => {
 
     expect(response.status).toBe(413);
     expect(mocks.handler).not.toHaveBeenCalled();
+  });
+});
+
+describe("auth route: Google OAuth delegation", () => {
+  it("delegates OAuth sign-in start without applying email throttles", async () => {
+    const response = await POST(authRequest("sign-in/social", { provider: "google" }));
+
+    expect(mocks.handler).toHaveBeenCalledTimes(1);
+    expect(response.headers.get("x-request-id")).toBe("request-id");
+    expect(mocks.checkSharedRateLimit).not.toHaveBeenCalled();
+    expect(mocks.recordLoginFailure).not.toHaveBeenCalled();
+    expect(mocks.recordLoginSuccess).not.toHaveBeenCalled();
+  });
+
+  it("passes the provider callback through with its redirect untouched", async () => {
+    mocks.handler.mockResolvedValue(
+      new Response(null, {
+        status: 302,
+        headers: { location: "https://gym.example.test/dashboard" },
+      }),
+    );
+
+    const response = await GET(
+      new Request("https://gym.example.test/api/auth/callback/google?code=code-1&state=state-1"),
+    );
+
+    expect(mocks.handler).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("https://gym.example.test/dashboard");
+    expect(mocks.checkSharedRateLimit).not.toHaveBeenCalled();
+  });
+
+  it("preserves a cancelled-login error redirect", async () => {
+    mocks.handler.mockResolvedValue(
+      new Response(null, {
+        status: 302,
+        headers: { location: "https://gym.example.test/login?error=access_denied" },
+      }),
+    );
+
+    const response = await GET(
+      new Request("https://gym.example.test/api/auth/callback/google?state=state-1&error=access_denied"),
+    );
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      "https://gym.example.test/login?error=access_denied",
+    );
   });
 });

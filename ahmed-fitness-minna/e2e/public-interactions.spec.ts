@@ -103,19 +103,45 @@ test.describe("public interactions", () => {
     await expect(next).toHaveAttribute("aria-selected", "true");
   });
 
-  test("pricing plan selection updates the join link", async ({ page }) => {
+  test("every pricing card links to the join route for its own plan", async ({ page }) => {
     await page.goto("/pricing", { waitUntil: "networkidle" });
-    const radios = page.locator('input[name="pricing-plan"]');
-    const cards = page.locator(".pricing-picker__plan");
-    const total = await radios.count();
-    test.skip(total < 2 || (await cards.count()) < 2, "Fewer than two plans configured.");
+    const cards = page.locator(".pricing-plans__card");
+    const total = await cards.count();
+    if (total === 0) {
+      // No published plan is a CMS state: the grid is replaced by the empty state. Assert that
+      // contract, then report the interaction as unexercised instead of passing vacuously.
+      await expect(page.getByRole("heading", { name: "Membership options not published" })).toBeVisible();
+      test.skip(true, "No published membership plans in this database.");
+      return;
+    }
 
-    const secondSlug = await radios.nth(1).getAttribute("value");
-    await cards.nth(1).click();
-    await expect(radios.nth(1)).toBeChecked();
-    await expect(page.locator(".pricing-picker__cta")).toHaveAttribute(
-      "href",
-      new RegExp(`(^|/)join\\?plan=${secondSlug}(&|$)`),
+    await expect(page.locator(".pricing-plans__grid")).toHaveAttribute(
+      "data-count",
+      String(Math.min(total, 4)),
+    );
+
+    const hrefs = new Set<string>();
+    for (let index = 0; index < total; index += 1) {
+      const card = cards.nth(index);
+      const cta = card.locator(".pricing-plans__cta");
+      // textContent, not innerText: the card heading is upper-cased by CSS, and the accessible
+      // name is built from the stored plan name.
+      const planName = (await card.locator("h3").textContent())?.trim() ?? "";
+      expect(planName).not.toBe("");
+
+      const href = await cta.getAttribute("href");
+      // A card that lost its plan would still link to /join, so the identifier is pinned too.
+      expect(href, `card ${index} href`).toMatch(/^\/join\?plan=[0-9a-f]{24}$/);
+      hrefs.add(href ?? "");
+
+      // The shared link label is the same on every card, so the plan name has to travel with it.
+      await expect(cta).toHaveAccessibleName(`Get membership — ${planName}`);
+    }
+    expect(hrefs.size).toBe(total);
+
+    // The feature ribbon is rendered by the card that carries the feature class, never orphaned.
+    expect(await page.locator(".pricing-plans__ribbon").count()).toBe(
+      await page.locator(".pricing-plans__card.is-featured").count(),
     );
   });
 
@@ -137,7 +163,10 @@ test.describe("public interactions", () => {
     test.skip((await form.count()) === 0, "Lead form not present.");
 
     await form.getByRole("button", { name: "Send request" }).click();
-    await expect(form.getByRole("alert")).toContainText("Please correct the highlighted fields.");
+    // Two distinct live regions: the summary panel and the per-field message the wrapping Field
+    // renders for the control. Exactly two also proves the field message is not duplicated.
+    await expect(form.getByRole("alert")).toHaveCount(2);
+    await expect(form.locator(".feedback--error")).toContainText("Please correct the highlighted fields.");
     await expect(form.locator(".field-error")).toContainText("Enter a valid email address.");
     await expect(form.getByRole("button", { name: "Send request" })).toBeEnabled();
   });

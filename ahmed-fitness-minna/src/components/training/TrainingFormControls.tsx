@@ -1,4 +1,7 @@
 import type { ReactNode } from "react";
+import { Field } from "@/components/ui/Field";
+import { Feedback } from "@/components/ui/Feedback";
+import { Select } from "@/components/ui/Select";
 import type { TrainingMemberOption } from "@/lib/training";
 
 export function TrainingField({
@@ -17,14 +20,15 @@ export function TrainingField({
   className?: string;
 }) {
   return (
-    <div className={`training-field${className ? ` ${className}` : ""}`}>
-      <label htmlFor={htmlFor}>
-        {label}
-        {required ? <span aria-hidden="true"> *</span> : null}
-      </label>
+    <Field
+      id={htmlFor}
+      label={label}
+      hint={hint}
+      required={required}
+      className={["training-field", className].filter(Boolean).join(" ")}
+    >
       {children}
-      {hint ? <p className="training-field__hint">{hint}</p> : null}
-    </div>
+    </Field>
   );
 }
 
@@ -48,21 +52,17 @@ export function TrainingMemberSelect({
   required?: boolean;
 }) {
   const empty = !loading && members.length === 0;
+  const hint = loading
+    ? "Loading your assigned members."
+    : empty
+      ? "No members are currently assigned to you."
+      : undefined;
+
   return (
-    <TrainingField
-      label={label}
-      htmlFor={id}
-      required={required}
-      hint={
-        loading
-          ? "Loading your assigned members."
-          : empty
-            ? "No members are currently assigned to you."
-            : undefined
-      }
-    >
-      <select
+    <Field id={id} label={label} required={required} hint={hint} className="training-field">
+      <Select
         id={id}
+        hint={hint}
         value={value}
         disabled={disabled || loading || empty}
         onChange={(event) => onChange(event.target.value)}
@@ -74,19 +74,15 @@ export function TrainingMemberSelect({
             {member.memberNumber ? ` · ${member.memberNumber}` : ""}
           </option>
         ))}
-      </select>
-    </TrainingField>
+      </Select>
+    </Field>
   );
 }
 
 export function TrainingFormError({ message }: { message: string }) {
-  return (
-    <p className="training-form__error" role="alert">
-      {message}
-    </p>
-  );
+  return <Feedback tone="error">{message}</Feedback>;
 }
 
 export function TrainingFormNotice({ children }: { children: ReactNode }) {
-  return <div className="training-form__notice">{children}</div>;
+  return <Feedback tone="info">{children}</Feedback>;
 }

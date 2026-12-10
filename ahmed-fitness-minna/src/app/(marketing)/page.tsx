@@ -11,7 +11,7 @@ import { Hero } from "@/components/home/Hero";
 import { SchedulePreview } from "@/components/home/SchedulePreview";
 import { Testimonials } from "@/components/home/Testimonials";
 import { JsonLd } from "@/components/JsonLd";
-import { ProgramCard } from "@/components/programs/ProgramCard";
+import { ProgramAccordion } from "@/components/programs/ProgramCard";
 import { TrainerCard } from "@/components/trainers/TrainerCard";
 import { Magnetic } from "@/components/motion/Magnetic";
 import { Reveal } from "@/components/motion/Reveal";
@@ -46,84 +46,83 @@ export default async function HomePage() {
       content.about.paragraphs.length > 0 ||
       content.about.image,
   );
-  const hasAboutContent = hasPrimaryAboutContent || Boolean(content.about.secondaryImage);
+  const aboutLead = content.about.intro || content.about.paragraphs[0] || "";
+  const aboutTitle = content.about.title;
+  const aboutTitleBrand = aboutTitle.match(/^About\s+(.+)$/i)?.[1] ?? "";
 
   return (
     <>
       <Hero content={content} />
 
-      {hasAboutContent ? (
-        <Section id="about" labelledBy={content.about.title ? "about-title" : undefined}>
-          {hasPrimaryAboutContent ? (
-            <div className="about-layout">
-              {content.about.image ? (
-                <div className="about-media" style={imageFrameStyle(content.about.image)}>
-                  <SmartImage
-                    src={content.about.image.src}
-                    alt={content.about.image.alt}
-                    fill
-                    sizes="(max-width: 900px) 92vw, 540px"
-                  />
-                </div>
+      {hasPrimaryAboutContent || content.features.length > 0 ? (
+        <Section
+          id="about"
+          tone="surface"
+          className="about-band"
+          labelledBy={aboutTitle ? "about-title" : undefined}
+        >
+          <div
+            className={
+              content.about.image ? "about-section about-section--media" : "about-section"
+            }
+          >
+            <div className="about-section__intro">
+              {aboutTitle ? (
+                <h2 id="about-title">
+                  {aboutTitleBrand ? (
+                    <>
+                      About <span className="about-section__brand">{aboutTitleBrand}</span>
+                    </>
+                  ) : (
+                    aboutTitle
+                  )}
+                </h2>
               ) : null}
-              <div className="prose">
-                <span className="eyebrow">About {content.brand.shortName}</span>
-                {content.about.title ? <h2 id="about-title">{content.about.title}</h2> : null}
-                {content.about.intro ? <p><strong>{content.about.intro}</strong></p> : null}
-                {content.about.paragraphs.map((paragraph) => (
-                  <p key={paragraph}>{paragraph}</p>
-                ))}
-                <ButtonLink href="/about" className="btn--primary">
-                  Learn more
-                  <ArrowRightIcon size={17} aria-hidden="true" />
-                </ButtonLink>
-              </div>
+              {aboutLead ? <p className="about-section__text">{aboutLead}</p> : null}
             </div>
-          ) : null}
-          {content.about.secondaryImage ? (
-            <figure className="about-secondary" style={imageFrameStyle(content.about.secondaryImage)}>
-              <SmartImage
-                src={content.about.secondaryImage.src}
-                alt={content.about.secondaryImage.alt}
-                fill
-                sizes="(max-width: 1180px) 92vw, 1000px"
-              />
-            </figure>
-          ) : null}
-        </Section>
-      ) : null}
-
-      {content.features.length > 0 ? (
-        <Section id="why" tone="surface" labelledBy="why-title">
-          <SectionHeading
-            id="why-title"
-            title="Why train here"
-            intro=""
-          />
-          <FeatureGrid features={content.features} />
+            <div className="about-section__features">
+              {content.features.length > 0 ? (
+                <FeatureGrid features={content.features} />
+              ) : null}
+            </div>
+            {content.about.image ? (
+              <div
+                className="about-media about-section__media"
+                style={imageFrameStyle(content.about.image)}
+              >
+                <SmartImage
+                  src={content.about.image.src}
+                  alt={content.about.image.alt}
+                  fill
+                  sizes="(max-width: 900px) 92vw, 40vw"
+                />
+              </div>
+            ) : null}
+            <ButtonLink href="/about" variant="primary" className="about-section__action">
+              Learn more
+              <ArrowRightIcon size="control" aria-hidden="true" />
+            </ButtonLink>
+          </div>
         </Section>
       ) : null}
 
       {content.programs.length > 0 ? (
         <Section id="programs" labelledBy="programs-title">
-          <SectionHeading
-            id="programs-title"
-            title="Programs built around progress"
-            intro=""
-            action={
-              <ButtonLink href="/programs" className="btn--ghost">
+          <div className="split-section">
+            <div className="split-section__lead">
+              <div className="split-section__intro">
+                <span className="eyebrow">Programs</span>
+                <h2 id="programs-title">Programs built around progress</h2>
+              </div>
+              <ButtonLink href="/programs" variant="primary" className="split-section__link">
                 All programs
-                <ArrowRightIcon size={17} aria-hidden="true" />
+                <ArrowRightIcon size="control" aria-hidden="true" />
               </ButtonLink>
-            }
-          />
-          <ul className="program-grid">
-            {content.programs.slice(0, 3).map((program, index) => (
-              <Reveal as="li" key={program.slug} delay={Math.min(index * 60, 180)}>
-                <ProgramCard program={program} />
-              </Reveal>
-            ))}
-          </ul>
+            </div>
+            <div className="split-section__features">
+              <ProgramAccordion programs={content.programs.slice(0, 3)} />
+            </div>
+          </div>
         </Section>
       ) : null}
 
@@ -134,9 +133,9 @@ export default async function HomePage() {
             title="Membership plans"
             intro=""
             action={
-              <ButtonLink href="/pricing" className="btn--ghost">
+              <ButtonLink href="/pricing" variant="ghost">
                 Compare plans
-                <ArrowRightIcon size={17} aria-hidden="true" />
+                <ArrowRightIcon size="control" aria-hidden="true" />
               </ButtonLink>
             }
           />
@@ -160,7 +159,7 @@ export default async function HomePage() {
                     <ul className="price-card__features">
                       {plan.benefits.map((benefit, index) => (
                         <li key={`${plan._id.toHexString()}-${index}`}>
-                          <CheckIcon size={16} aria-hidden="true" />
+                          <CheckIcon size="caption" aria-hidden="true" />
                           {benefit}
                         </li>
                       ))}
@@ -168,11 +167,7 @@ export default async function HomePage() {
                   ) : null}
                   <div className="plan-card__footer">
                     <Magnetic className="magnetic--block">
-                      <ButtonLink
-                        href="/pricing"
-                        className="btn--full"
-                        variant="primary"
-                      >
+                      <ButtonLink href="/pricing" variant="primary" fullWidth>
                         Choose {plan.name}
                       </ButtonLink>
                     </Magnetic>
@@ -191,9 +186,9 @@ export default async function HomePage() {
             title="Training schedule"
             intro=""
             action={
-              <ButtonLink href="/schedule" className="btn--ghost">
+              <ButtonLink href="/schedule" variant="ghost">
                 Full timetable
-                <ArrowRightIcon size={17} aria-hidden="true" />
+                <ArrowRightIcon size="control" aria-hidden="true" />
               </ButtonLink>
             }
           />
@@ -212,9 +207,9 @@ export default async function HomePage() {
             title="Coaches"
             intro=""
             action={
-              <ButtonLink href="/trainers" className="btn--ghost">
+              <ButtonLink href="/trainers" variant="ghost">
                 Meet the coaches
-                <ArrowRightIcon size={17} aria-hidden="true" />
+                <ArrowRightIcon size="control" aria-hidden="true" />
               </ButtonLink>
             }
           />
@@ -245,13 +240,16 @@ export default async function HomePage() {
             title="Inside the gym"
             intro=""
             action={
-              <ButtonLink href="/gallery" className="btn--ghost">
+              <ButtonLink href="/gallery" variant="ghost">
                 Full gallery
-                <ArrowRightIcon size={17} aria-hidden="true" />
+                <ArrowRightIcon size="control" aria-hidden="true" />
               </ButtonLink>
             }
           />
-          <GalleryPreview gallery={content.gallery} />
+          <GalleryPreview
+            gallery={content.gallery}
+            eyebrow={content.brand.shortName}
+          />
         </Section>
       ) : null}
 
@@ -265,7 +263,7 @@ export default async function HomePage() {
           <FaqList faqs={content.faqs} />
           {content.contact.phone || content.contact.email ? (
             <p className="section-footnote">
-              Have another question? <Link href="/contact">Contact AHMED FITNESS</Link>.
+              Have another question? <Link href="/contact">Contact LAMAR FITNESS</Link>.
             </p>
           ) : null}
         </Section>

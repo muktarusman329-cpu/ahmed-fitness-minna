@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ArrowUpIcon } from "@/components/ui/Icons";
 import { useReducedMotion } from "@/components/motion/useMotionAllowed";
 
 const REVEAL_AFTER_PX = 560;
@@ -38,19 +39,7 @@ export function BackToTop() {
         window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" })
       }
     >
-      <svg
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M12 19V5M5 12l7-7 7 7" />
-      </svg>
+      <ArrowUpIcon size="control" />
     </button>
   );
 }

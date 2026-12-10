@@ -13,7 +13,7 @@ export default async function NotFound() {
   return (
     <main id="main" className="status-page">
       <div className="container status-page__inner">
-        <Logo brand={content.brand} />
+        <Logo brand={content.brand} surface="light" />
         <p className="status-code">404</p>
         <h1>Page not found.</h1>
         <p className="status-copy">

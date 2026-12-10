@@ -1,6 +1,6 @@
-# AHMED FITNESS
+# LAMAR FITNESS
 
-The AHMED FITNESS website and identity foundation. The site uses only confirmed
+The LAMAR FITNESS website and identity foundation. The site uses only confirmed
 brand information; business details and content remain unpublished until
 provided and approved.
 
@@ -31,11 +31,14 @@ npm run e2e
 
 ## Project structure
 
-- `gym.config.ts` contains the confirmed AHMED FITNESS brand and leaves
+- `gym.config.ts` contains the confirmed LAMAR FITNESS brand and leaves
   unprovided business details unset; the authorized admin settings editor
   stores approved changes in MongoDB and overlays them on this baseline.
-- `public/content/logo-full.png` and `public/content/logo.png` are the supplied
-  AHMED FITNESS logo assets.
+- `public/content/logo-full.png` is the primary white lockup for dark surfaces,
+  and `public/content/logo.png` doubles as the favicon/app icon and the light-
+  surface monogram. `public/content/brand/lamar-logo-dark.png` is the lockup for
+  light surfaces; `public/content/brand/lamar-mark.png` is the standalone LF
+  symbol. Those four files are the complete brand-asset set.
 - `src/app/(marketing)/` contains the public website routes.
 - `src/app/(auth)/`, `src/app/(admin)/`, `src/app/(member)/`,
   `src/app/(trainer)/`, and `src/app/(reception)/` contain authentication and

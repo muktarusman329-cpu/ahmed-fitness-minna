@@ -85,11 +85,11 @@ function addLinkedContent(config: Record<string, unknown>) {
 }
 
 describe("gymConfigSchema", () => {
-  it("accepts AHMED brand details with unconfigured business content", () => {
+  it("accepts LAMAR brand details with unconfigured business content", () => {
     const result = gymConfigSchema.safeParse(cloneConfig());
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.brand.name).toBe("AHMED FITNESS");
+      expect(result.data.brand.name).toBe("LAMAR FITNESS");
       expect(result.data.programs).toEqual([]);
       expect(result.data.plans).toEqual([]);
       expect(result.data.trainers).toEqual([]);

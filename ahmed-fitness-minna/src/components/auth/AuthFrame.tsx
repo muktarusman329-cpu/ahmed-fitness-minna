@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ArrowLeftIcon } from "@/components/ui/Icons";
 import { Logo } from "@/components/ui/Logo";
 import type { ImageAsset } from "@/config/schema";
 import { getContent } from "@/server/content";
@@ -31,7 +32,7 @@ export async function AuthFrame({ children }: { children: ReactNode }) {
       <header className="auth-screen__bar">
         <Logo brand={content.brand} className="auth-screen__logo" priority />
         <Link className="auth-screen__back" href="/">
-          <span aria-hidden="true">←</span>
+          <span aria-hidden="true"><ArrowLeftIcon size="micro" /></span>
           Back to the website
         </Link>
       </header>

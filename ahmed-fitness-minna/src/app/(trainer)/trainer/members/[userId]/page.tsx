@@ -1,6 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeftIcon } from "@/components/ui/Icons";
+import { Badge, type BadgeTone } from "@/components/ui/Badge";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { RolePageHeading } from "@/components/workspace/PageHeading";
 import { requirePageRole } from "@/server/authz";
 import { getMemberProfileForActor } from "@/server/member-management";
@@ -31,6 +34,20 @@ function membershipStatusLabel(status: string): string {
   return labels[status] ?? "Recorded";
 }
 
+function accountStatusTone(status: "active" | "suspended" | "unverified"): BadgeTone {
+  if (status === "suspended") return "suspended";
+  if (status === "unverified") return "pending";
+  return "active";
+}
+
+function membershipStatusTone(status: string): BadgeTone {
+  if (status === "active") return "active";
+  if (status === "pending") return "pending";
+  if (status === "expired") return "expired";
+  if (status === "suspended") return "suspended";
+  return "neutral";
+}
+
 function initials(name: string): string {
   return name
     .trim()
@@ -55,7 +72,9 @@ export default async function AssignedMemberPage({ params }: RouteContext) {
       />
       <div className="trainer-member-page">
         <p className="trainer-members-page__back">
-          <Link href="/trainer/members">← Back to assigned members</Link>
+          <Link href="/trainer/members">
+            <span aria-hidden="true"><ArrowLeftIcon size="micro" /></span> Back to assigned members
+          </Link>
         </p>
 
         <section className="trainer-member-profile" aria-labelledby="assigned-member-title">
@@ -88,10 +107,12 @@ export default async function AssignedMemberPage({ params }: RouteContext) {
             <h2 id="assigned-member-title">{member.fullName}</h2>
             <p>{member.memberNumber ?? "Member number pending"}</p>
             <div className="trainer-member-profile__badges">
-              <span className={`is-${member.accountStatus}`}>{accountStatusLabel(member.accountStatus)}</span>
-              <span className={`is-membership-${member.membershipStatus}`}>
+              <Badge tone={accountStatusTone(member.accountStatus)}>
+                {accountStatusLabel(member.accountStatus)}
+              </Badge>
+              <Badge tone={membershipStatusTone(member.membershipStatus)}>
                 Membership: {membershipStatusLabel(member.membershipStatus)}
-              </span>
+              </Badge>
             </div>
           </div>
         </section>
@@ -131,10 +152,12 @@ export default async function AssignedMemberPage({ params }: RouteContext) {
                 <div><dt>Phone</dt><dd>{member.emergencyContact.phone || "Not provided"}</dd></div>
               </dl>
             ) : (
-              <div className="trainer-empty trainer-empty--compact">
-                <h3>No emergency contact shared</h3>
-                <p>This member has not recorded emergency contact details visible to your permissions.</p>
-              </div>
+              <EmptyState
+                size="compact"
+                headingLevel={3}
+                title="No emergency contact shared"
+                body="This member has not recorded emergency contact details visible to your permissions."
+              />
             )}
             <p className="trainer-member-page__privacy">
               Financial records, payment references and private member details are not available in the

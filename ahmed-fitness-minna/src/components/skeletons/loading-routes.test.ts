@@ -40,6 +40,7 @@ const routes: RouteSkeleton[] = [
   { file: "(auth)/register/loading.tsx", region: "auth-register" },
   { file: "(auth)/forgot-password/loading.tsx", region: "auth-forgot-password" },
   { file: "(auth)/reset-password/loading.tsx", region: "auth-reset-password" },
+  { file: "(auth)/activate/loading.tsx", region: "auth-activate" },
   { file: "(auth)/verify-email/loading.tsx", region: "auth-verify-email" },
   { file: "(marketing)/loading.tsx", region: "marketing-home" },
   { file: "(marketing)/about/loading.tsx", region: "marketing-about" },
@@ -66,7 +67,7 @@ const routes: RouteSkeleton[] = [
   { file: "(member)/membership/loading.tsx", region: "member-membership" },
   { file: "(member)/membership/return/loading.tsx", region: "member-payment-return" },
   { file: "(reception)/loading.tsx", region: "reception-desk", shell: "reception" },
-  { file: "(reception)/reception/loading.tsx", region: "reception-desk" },
+  { file: "(reception)/reception/loading.tsx", region: "reception-checkin" },
   { file: "(reception)/reception/profile/loading.tsx", region: "reception-profile" },
   { file: "(trainer)/loading.tsx", region: "role-fallback", shell: "role" },
   { file: "(trainer)/trainer/loading.tsx", region: "trainer-dashboard" },
@@ -84,7 +85,7 @@ const modulesByRelativePath = new Map(
 
 describe("route-level loading skeletons", () => {
   it("covers every loading.tsx file with an explicit route skeleton", () => {
-    expect(routes).toHaveLength(57);
+    expect(routes).toHaveLength(58);
     expect(modulesByRelativePath.size).toBe(routes.length);
 
     for (const route of routes) {

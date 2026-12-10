@@ -2,7 +2,18 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { MenuIcon } from "@/components/ui/Icons";
+import {
+  BuildingIcon,
+  CalendarCheckIcon,
+  CalendarIcon,
+  ChartLineIcon,
+  ClipboardListIcon,
+  LayoutGridIcon,
+  MenuIcon,
+  UserIcon,
+  UsersIcon,
+} from "@/components/ui/Icons";
+import { ProfileMenu } from "@/components/workspace/ProfileMenu";
 import {
   WorkspaceSidebar,
   WorkspaceSidebarCollapseButton,
@@ -10,6 +21,7 @@ import {
   type WorkspaceSidebarNavItem,
 } from "@/components/workspace/WorkspaceSidebar";
 import { authClient } from "@/lib/auth-client";
+import { useToast } from "@/components/ui/ToastProvider";
 import type { GymConfig } from "@/config/schema";
 import type { AuthActor } from "@/server/authz";
 
@@ -49,12 +61,19 @@ export function RoleWorkspaceShell({
   children,
 }: Props) {
   const router = useRouter();
+  const { showToast } = useToast();
   const pathname = usePathname();
   const state = useWorkspaceSidebar({ accountId: actor.userId, variant: "role" });
 
   async function signOut() {
-    await authClient.signOut();
-    router.replace("/login");
+    try {
+      const result = await authClient.signOut();
+      if (result.error) throw new Error("Sign out could not be completed.");
+      showToast({ title: "Signed out", variant: "success" });
+      router.replace("/login");
+    } catch {
+      showToast({ title: "Sign out failed", description: "Check your connection and try again.", variant: "error" });
+    }
   }
 
   function isActive(href: string) {
@@ -110,11 +129,17 @@ export function RoleWorkspaceShell({
             aria-expanded={state.navigationOpen}
             onClick={state.openNavigation}
           >
-            <MenuIcon size={21} />
+            <MenuIcon size="feature" />
           </button>
-          <span className="role-workspace__mobile-brand">AHMED FITNESS</span>
+          <span className="role-workspace__mobile-brand">{brand.name}</span>
           <span className="role-workspace__role-chip">{navLabel}</span>
-          <span className="role-workspace__topbar-member">{actor.name}</span>
+          <ProfileMenu
+            name={actor.name}
+            email={actor.email}
+            image={actor.image}
+            links={[{ href: "/trainer/profile", label: "View profile" }]}
+            onSignOut={signOut}
+          />
         </header>
 
         <div className="role-workspace__content">{children}</div>
@@ -123,30 +148,18 @@ export function RoleWorkspaceShell({
   );
 }
 
+const ROLE_NAV_ICONS = {
+  overview: LayoutGridIcon,
+  members: UsersIcon,
+  availability: CalendarIcon,
+  profile: UserIcon,
+  entrance: BuildingIcon,
+  plans: ClipboardListIcon,
+  schedule: CalendarCheckIcon,
+  progress: ChartLineIcon,
+} as const;
+
 function RoleNavigationIcon({ name }: { name: RoleWorkspaceIcon }) {
-  const paths: Record<RoleWorkspaceIcon, ReactNode> = {
-    overview: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
-    members: <><circle cx="9" cy="8" r="3.5" /><path d="M3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5M18 20a5 5 0 0 0-2-4" /></>,
-    availability: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18M8 14h3M13 14h3M8 18h3" /></>,
-    profile: <><circle cx="12" cy="8" r="4" /><path d="M5 21a7 7 0 0 1 14 0" /></>,
-    entrance: <><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16" /><path d="M9 21v-6h6v6M9 9h.01M15 9h.01" /></>,
-    plans: <><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4h6v3H9zM9 11h6M9 15h4" /></>,
-    schedule: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18M8 14h3M13 14h3M8 18h3" /></>,
-    progress: <><path d="M4 19V5M4 19h16" /><path d="m8 15 3-4 3 2 4-6" /><path d="M18 7h-2.5M18 7v2.5" /></>,
-  };
-  return (
-    <svg
-      aria-hidden="true"
-      width="19"
-      height="19"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {paths[name]}
-    </svg>
-  );
+  const Icon = ROLE_NAV_ICONS[name];
+  return <Icon size="nav" />;
 }

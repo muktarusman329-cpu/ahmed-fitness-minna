@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 
 export default function AppError({
@@ -24,9 +25,7 @@ export default function AppError({
           contact the gym using the details in the footer.
         </p>
         <div className="status-actions">
-          <button type="button" className="btn btn--primary" onClick={reset}>
-            Try again
-          </button>
+          <Button onClick={reset}>Try again</Button>
           <ButtonLink href="/" variant="secondary">
             Back to the home page
           </ButtonLink>

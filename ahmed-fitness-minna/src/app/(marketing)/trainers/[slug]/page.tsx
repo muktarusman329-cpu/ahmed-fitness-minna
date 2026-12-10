@@ -48,7 +48,7 @@ export default async function TrainerPage({ params }: TrainerPageProps) {
         intro={trainer.role}
         above={
           <Link href="/trainers" className="back-link">
-            <ArrowLeftIcon size={16} aria-hidden="true" />
+            <ArrowLeftIcon size="caption" aria-hidden="true" />
             All trainers
           </Link>
         }

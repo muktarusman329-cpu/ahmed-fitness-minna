@@ -4,7 +4,6 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { PricingPicker } from "@/components/ui/PricingPicker";
 import { Section } from "@/components/ui/Section";
-import { createTheme, platePalette } from "@/config/theme";
 import { pageMetadata } from "@/lib/metadata";
 import { toEnquiryOptions, toPickerPlans } from "@/lib/plans";
 import { getContent } from "@/server/content";
@@ -51,30 +50,26 @@ export default async function JoinPage({ searchParams }: JoinPageProps) {
     ]),
   );
 
-  const theme = createTheme(content.colors);
-  const colors = platePalette(theme);
-
   return (
     <>
-      <PageHeader title="Join AHMED FITNESS" intro="Membership and enquiry information." />
+      <PageHeader title={`Join ${content.brand.name}`} intro="Membership and enquiry information." />
 
-      <Section>
-        {pickerPlans.length > 0 ? (
-          <PricingPicker
-            plans={pickerPlans}
-            colors={colors}
-            title="Choose your membership"
-            description="Compare membership options and find the right fit for your goals."
-            ctaText={actor ? "Choose" : "Join with"}
-            planHrefs={planHrefs}
-          />
-        ) : (
+      {pickerPlans.length > 0 ? (
+        <PricingPicker
+          plans={pickerPlans}
+          title={"Choose pricing plans\nthat suit your goals"}
+          description="Compare membership options and find the right fit for your goals."
+          ctaText="Get membership"
+          planHrefs={planHrefs}
+        />
+      ) : (
+        <Section>
           <EmptyState
             title="Membership options not published"
             body="Pricing and plan details have not been configured."
           />
-        )}
-      </Section>
+        </Section>
+      )}
 
       {content.leadForm.enabled ? (
         <Section id="enquiry" className="join-enquiry">

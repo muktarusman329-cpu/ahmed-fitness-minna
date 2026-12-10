@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { ChevronDownIcon, SearchIcon, XIcon } from "@/components/ui/Icons";
+import { useId, useState, useMemo } from "react";
+import { ChevronDownIcon, InfoIcon, SearchIcon, XIcon } from "@/components/ui/Icons";
+import { Tabs, type TabItem } from "@/components/ui/Tabs";
+import { TextInput } from "@/components/ui/TextInput";
 import type { GymConfig } from "@/config/schema";
 
 type FaqSearchableProps = {
@@ -32,11 +34,12 @@ export function FaqSearchable({
   categories: providedCategories,
   className = "",
   title = "Frequently Asked Questions",
-  description = "Find answers to common questions about AHMED FITNESS.",
+  description = "Find answers to common questions about LAMAR FITNESS.",
 }: FaqSearchableProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [openItems, setOpenItems] = useState<Set<string>>(new Set());
+  const uid = useId();
 
   const allCategories = useMemo(
     () => providedCategories ?? extractCategories(faqs),
@@ -78,6 +81,52 @@ export function FaqSearchable({
 
   if (faqs.length === 0) return null;
 
+  const answers = (
+    <ul className="faq-searchable__results" aria-label="FAQ results">
+      {filteredFaqs.length === 0 ? (
+        <li className="faq-searchable__empty">
+          <InfoIcon size="hero" />
+          <p>
+            {searchQuery || selectedCategory !== "all"
+              ? "No matching questions found. Try adjusting your search or filter."
+              : "No questions available at this time."}
+          </p>
+        </li>
+      ) : (
+        filteredFaqs.map((faq) => (
+          <li className="faq-searchable__result" key={faq.id}>
+            <details
+              className="faq-searchable__item"
+              open={openItems.has(faq.id)}
+              onToggle={() => toggleItem(faq.id)}
+            >
+              <summary className="faq-searchable__summary">
+                <span className="faq-searchable__question">{faq.question}</span>
+                <ChevronDownIcon
+                  size="nav"
+                  aria-hidden="true"
+                  className={`faq-searchable__icon ${openItems.has(faq.id) ? "is-open" : ""}`}
+                />
+              </summary>
+              <div className="faq-searchable__answer">
+                <p>{faq.answer}</p>
+              </div>
+            </details>
+          </li>
+        ))
+      )}
+    </ul>
+  );
+
+  const categoryTabs: TabItem[] = [
+    { id: "all", label: "All", content: answers },
+    ...allCategories.map((category) => ({
+      id: category,
+      label: category,
+      content: answers,
+    })),
+  ];
+
   return (
     <section className={`faq-searchable ${className}`} aria-labelledby="faq-title">
       <header className="faq-searchable__header">
@@ -92,8 +141,8 @@ export function FaqSearchable({
           <label htmlFor="faq-search" className="sr-only">
             Search questions
           </label>
-          <SearchIcon size={20} aria-hidden="true" className="faq-searchable__search-icon" />
-          <input
+          <SearchIcon size="nav" aria-hidden="true" className="faq-searchable__search-icon" />
+          <TextInput
             id="faq-search"
             type="search"
             className="faq-searchable__search-input"
@@ -109,95 +158,29 @@ export function FaqSearchable({
               onClick={clearSearch}
               aria-label="Clear search"
             >
-              <XIcon size={16} aria-hidden="true" />
+              <XIcon size="caption" aria-hidden="true" />
             </button>
           )}
         </div>
-
-        {allCategories.length > 0 && (
-          <div className="faq-searchable__categories" role="tablist" aria-label="FAQ categories">
-            <button
-              role="tab"
-              aria-selected={selectedCategory === "all"}
-              className={`faq-searchable__category-btn ${selectedCategory === "all" ? "is-active" : ""}`}
-              onClick={() => setSelectedCategory("all")}
-            >
-              All
-            </button>
-            {allCategories.map((cat) => (
-              <button
-                key={cat}
-                role="tab"
-                aria-selected={selectedCategory === cat}
-                className={`faq-searchable__category-btn ${selectedCategory === cat ? "is-active" : ""}`}
-                onClick={() => setSelectedCategory(cat)}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-        )}
+        {allCategories.length > 0 ? (
+          <Tabs
+            tabs={categoryTabs}
+            value={selectedCategory}
+            onChange={setSelectedCategory}
+            ariaLabel="FAQ categories"
+            idPrefix={uid}
+            tabsClassName="faq-searchable__categories"
+            tabClassName="faq-searchable__category-btn"
+            activeClassName="is-active"
+          />
+        ) : null}
       </div>
 
-      <ul className="faq-searchable__results" aria-label="FAQ results">
-        {filteredFaqs.length === 0 ? (
-          <li className="faq-searchable__empty">
-            <InfoIcon size={48} aria-hidden="true" />
-            <p>
-              {searchQuery || selectedCategory !== "all"
-                ? "No matching questions found. Try adjusting your search or filter."
-                : "No questions available at this time."}
-            </p>
-          </li>
-        ) : (
-          filteredFaqs.map((faq) => (
-            <li className="faq-searchable__result" key={faq.id}>
-              <details
-                className="faq-searchable__item"
-                open={openItems.has(faq.id)}
-                onToggle={() => toggleItem(faq.id)}
-              >
-                <summary className="faq-searchable__summary">
-                  <span className="faq-searchable__question">{faq.question}</span>
-                  <ChevronDownIcon
-                    size={20}
-                    aria-hidden="true"
-                    className={`faq-searchable__icon ${openItems.has(faq.id) ? "is-open" : ""}`}
-                  />
-                </summary>
-                <div className="faq-searchable__answer">
-                  <p>{faq.answer}</p>
-                </div>
-              </details>
-            </li>
-          ))
-        )}
-      </ul>
+      {allCategories.length > 0 ? null : answers}
 
       <p className="faq-searchable__count" aria-live="polite">
         Showing {filteredFaqs.length} of {faqsWithMeta.length} question{faqsWithMeta.length !== 1 ? "s" : ""}
       </p>
     </section>
-  );
-}
-
-function InfoIcon({ size = 24, ...props }: { size?: number } & React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <circle cx="12" cy="12" r="10" />
-      <path d="M12 16v-4" />
-      <path d="M12 8h.01" />
-    </svg>
   );
 }

@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
 import { MembershipPlansPanel } from "@/components/membership/MembershipPlansPanel";
 import { AdminPageHeading } from "@/components/workspace/PageHeading";
+import { Button } from "@/components/ui/Button";
+import { Field } from "@/components/ui/Field";
+import { Select } from "@/components/ui/Select";
+import { TextInput } from "@/components/ui/TextInput";
 import { membershipPlanQuerySchema } from "@/config/membership-schema";
 import { hasPermission } from "@/lib/authorization";
 import { requirePageRole } from "@/server/authz";
@@ -39,21 +43,19 @@ export default async function AdminMembershipPlansPage({
         description="Create plans with owner-confirmed pricing and publish them when ready."
       />
       <form className="people-search membership-filter" action="/admin/membership-plans" method="get">
-        <label className="people-field">
-          <span>Search plans</span>
-          <input className="auth-input" name="q" defaultValue={query.data.q} maxLength={120} />
-        </label>
-        <label className="people-field">
-          <span>Plan status</span>
-          <select className="auth-input" name="status" defaultValue={query.data.status}>
+        <Field id="plan-search" label="Search plans">
+          <TextInput id="plan-search" name="q" defaultValue={query.data.q} maxLength={120} />
+        </Field>
+        <Field id="plan-status" label="Plan status">
+          <Select id="plan-status" name="status" defaultValue={query.data.status}>
             <option value="all">All plans</option>
             <option value="draft">Draft</option>
             <option value="published">Published</option>
             <option value="archived">Archived</option>
-          </select>
-        </label>
+          </Select>
+        </Field>
         <input type="hidden" name="page" value="1" />
-        <button className="settings-secondary" type="submit">Filter plans</button>
+        <Button variant="secondary" type="submit">Filter plans</Button>
       </form>
       <MembershipPlansPanel
         plans={result.plans}

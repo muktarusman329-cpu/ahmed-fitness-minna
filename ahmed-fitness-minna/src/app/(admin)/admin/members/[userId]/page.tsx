@@ -3,7 +3,10 @@ import { notFound, redirect } from "next/navigation";
 import { MemberStatusControl } from "@/components/admin/MemberStatusControl";
 import { MemberProfileForm } from "@/components/people/MemberProfileForm";
 import { AdminPageHeading } from "@/components/workspace/PageHeading";
+import { Badge } from "@/components/ui/Badge";
+import { Table } from "@/components/ui/Table";
 import { hasPermission } from "@/lib/authorization";
+import { formatNaira } from "@/lib/format";
 import { requirePageRole } from "@/server/authz";
 import { getMemberProfileForActor } from "@/server/member-management";
 import { getMemberPaymentHistoryForAdmin } from "@/server/membership-service";
@@ -28,14 +31,6 @@ function formatDateTime(value: string): string {
         timeStyle: "short",
         timeZone: "Africa/Lagos",
       }).format(date);
-}
-
-function formatNaira(amount: number): string {
-  return new Intl.NumberFormat("en-NG", {
-    style: "currency",
-    currency: "NGN",
-    maximumFractionDigits: 0,
-  }).format(amount);
 }
 
 export default async function AdminMemberProfilePage({ params }: RouteContext) {
@@ -101,12 +96,20 @@ export default async function AdminMemberProfilePage({ params }: RouteContext) {
         </section>
 
         {hasPermission(actor, "members:update") ? (
-          <MemberProfileForm
-            member={member}
-            endpoint={`/api/admin/members/${encodeURIComponent(member.userId)}`}
-            showPrivateFields={showPrivateFields}
-            heading="Member profile"
-          />
+          <details className="people-card admin-card-disclosure">
+            <summary>
+              <span>
+                <strong>Member profile</strong>
+                <small>Update contact details and private information.</small>
+              </span>
+            </summary>
+            <MemberProfileForm
+              member={member}
+              endpoint={`/api/admin/members/${encodeURIComponent(member.userId)}`}
+              showPrivateFields={showPrivateFields}
+              heading={null}
+            />
+          </details>
         ) : (
           <section className="people-card">
             <p className="dashboard-empty__index">MEMBER PROFILE</p>
@@ -150,8 +153,7 @@ export default async function AdminMemberProfilePage({ params }: RouteContext) {
           ) : payments === null ? (
             <p>Payment records require payment read permission.</p>
           ) : payments.length ? (
-            <div className="people-table-wrap" role="region" aria-label="Payment history table" tabIndex={0}>
-              <table className="people-table">
+            <Table label="Payment history table" variant="admin">
                 <thead>
                   <tr>
                     <th scope="col">Date</th>
@@ -163,24 +165,31 @@ export default async function AdminMemberProfilePage({ params }: RouteContext) {
                 <tbody>
                   {payments.map((payment) => (
                     <tr key={payment.id}>
-                      <td>{formatDateTime(payment.paidAt ?? payment.createdAt)}</td>
-                      <td>
-                        <span className={`people-status people-status--${payment.status}`}>
+                      <td data-label="Date">{formatDateTime(payment.paidAt ?? payment.createdAt)}</td>
+                      <td data-label="Status">
+                        <Badge
+                          tone={
+                            payment.status === "succeeded"
+                              ? "success"
+                              : payment.status === "failed"
+                                ? "danger"
+                                : "pending"
+                          }
+                        >
                           {payment.status === "succeeded"
                             ? "Succeeded"
                             : payment.status === "failed"
                               ? "Failed"
                               : "Pending"}
-                        </span>
+                        </Badge>
                         {payment.requiresReview ? <span>Needs review</span> : null}
                       </td>
-                      <td>{formatNaira(payment.amountNaira)}</td>
-                      <td>{payment.reference}</td>
+                      <td data-label="Amount">{formatNaira(payment.amountNaira)}</td>
+                      <td data-label="Reference">{payment.reference}</td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
+          </Table>
           ) : (
             <p>No payment records have been recorded for this member.</p>
           )}
@@ -196,8 +205,7 @@ export default async function AdminMemberProfilePage({ params }: RouteContext) {
               <p><Link href="/admin/attendance">Review recorded attendance</Link></p>
             </>
           ) : attendance.length ? (
-            <div className="people-table-wrap" role="region" aria-label="Attendance history table" tabIndex={0}>
-              <table className="people-table">
+            <Table label="Attendance history table" variant="admin">
                 <thead>
                   <tr>
                     <th scope="col">Gym day</th>
@@ -208,14 +216,13 @@ export default async function AdminMemberProfilePage({ params }: RouteContext) {
                 <tbody>
                   {attendance.map((entry) => (
                     <tr key={entry.id}>
-                      <td>{entry.checkInDate}</td>
-                      <td>{formatDateTime(entry.checkedInAt)}</td>
-                      <td>{entry.planName}</td>
+                      <td data-label="Gym day">{entry.checkInDate}</td>
+                      <td data-label="Checked in">{formatDateTime(entry.checkedInAt)}</td>
+                      <td data-label="Plan">{entry.planName}</td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
+          </Table>
           ) : (
             <p>No attendance records have been recorded for this member.</p>
           )}

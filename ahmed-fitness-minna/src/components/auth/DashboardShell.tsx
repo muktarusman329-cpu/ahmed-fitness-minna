@@ -4,18 +4,31 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { authClient } from "@/lib/auth-client";
+import { useToast } from "@/components/ui/ToastProvider";
 import { hasPermission } from "@/lib/authorization";
-import { Logo } from "@/components/ui/Logo";
+import { Button } from "@/components/ui/Button";
+import { Logo, LogoMark } from "@/components/ui/Logo";
+import {
+  BuildingIcon,
+  CalendarCheckIcon,
+  CheckCircleIcon,
+  ChevronDownIcon,
+  CreditCardIcon,
+  DumbbellIcon,
+  LayoutPanelLeftIcon,
+  PanelLeftCloseIcon,
+  SettingsIcon,
+  UserIcon,
+  UsersIcon,
+} from "@/components/ui/Icons";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { GlobalSearch, type SearchDestination } from "@/components/admin/GlobalSearch";
 import {
   BellIcon,
   CloseIcon,
-  DumbbellIcon,
   MailIcon,
   MenuIcon,
   ShieldCheckIcon,
-  UsersIcon,
 } from "@/components/ui/Icons";
 import type { GymConfig } from "@/config/schema";
 import type { AuthActor } from "@/server/authz";
@@ -140,9 +153,17 @@ export function DashboardShell({
     };
   }, [sidebarOpen]);
 
+  const { showToast } = useToast();
+
   async function signOut() {
-    await authClient.signOut();
-    router.replace("/login");
+    try {
+      const result = await authClient.signOut();
+      if (result.error) throw new Error("Sign out could not be completed.");
+      showToast({ title: "Signed out", variant: "success" });
+      router.replace("/login");
+    } catch {
+      showToast({ title: "Sign out failed", description: "Check your connection and try again.", variant: "error" });
+    }
   }
 
   function closeSidebarAfterSelection() {
@@ -192,12 +213,12 @@ export function DashboardShell({
   }
 
   const overviewItems: NavigationItem[] = [
-    { href: "/admin", label: "Dashboard", icon: <ShieldCheckIcon size={19} /> },
+    { href: "/admin", label: "Dashboard", icon: <ShieldCheckIcon size="nav" /> },
   ];
   const gymItems: NavigationItem[] = [
-    ...(canReadMembers ? [{ href: "/admin/members", label: "Members", icon: <UsersIcon size={19} /> }] : []),
-    ...(canReadLeads ? [{ href: "/admin/leads", label: "Enquiries", icon: <MailIcon size={19} /> }] : []),
-    ...(canReadMembershipPlans ? [{ href: "/admin/membership-plans", label: "Membership plans", icon: <DumbbellIcon size={19} /> }] : []),
+    ...(canReadMembers ? [{ href: "/admin/members", label: "Members", icon: <UsersIcon size="nav" /> }] : []),
+    ...(canReadLeads ? [{ href: "/admin/leads", label: "Enquiries", icon: <MailIcon size="nav" /> }] : []),
+    ...(canReadMembershipPlans ? [{ href: "/admin/membership-plans", label: "Membership plans", icon: <DumbbellIcon size="nav" /> }] : []),
     ...(canReadSubscriptions ? [{ href: "/admin/subscriptions", label: "Subscriptions", icon: <DashboardGlyph name="subscriptions" /> }] : []),
     ...(canReadPayments ? [{ href: "/admin/payments", label: "Payments", icon: <DashboardGlyph name="payments" /> }] : []),
     ...(canReviewAttendance ? [{ href: "/admin/attendance", label: "Attendance", icon: <DashboardGlyph name="attendance" /> }] : []),
@@ -206,7 +227,7 @@ export function DashboardShell({
   ];
   const configurationItems: NavigationItem[] = [
     ...(canManageSettings ? [{ href: "/admin/settings", label: "Business & website", icon: <DashboardGlyph name="settings" /> }] : []),
-    { href: "/admin/security", label: "Security", icon: <ShieldCheckIcon size={19} /> },
+    { href: "/admin/security", label: "Security", icon: <ShieldCheckIcon size="nav" /> },
   ];
 
   const sections = [
@@ -249,14 +270,14 @@ export function DashboardShell({
       >
         <div className="admin-sidebar__brand">
           <Logo brand={brand} className="dashboard-logo" />
-          <span className="admin-sidebar__collapsed-brand" aria-hidden="true">AF</span>
+          <span className="admin-sidebar__collapsed-brand" aria-hidden="true"><LogoMark brand={brand} /></span>
           <button
             className="admin-sidebar__mobile-close"
             type="button"
             aria-label="Close navigation menu"
             onClick={() => setSidebarOpen(false)}
           >
-            <CloseIcon size={20} />
+            <CloseIcon size="nav" />
           </button>
         </div>
 
@@ -325,7 +346,7 @@ export function DashboardShell({
               aria-expanded={sidebarOpen}
               onClick={() => setSidebarOpen(true)}
             >
-              <MenuIcon size={21} />
+              <MenuIcon size="feature" />
             </button>
             <button
               className="admin-topbar__collapse"
@@ -338,7 +359,7 @@ export function DashboardShell({
               <DashboardGlyph name="collapse" />
             </button>
             <div className="admin-topbar__context">
-              <span>AHMED FITNESS</span>
+              <span>{brand.name}</span>
               {dateLabel ? <time>{dateLabel}</time> : null}
             </div>
           </div>
@@ -351,7 +372,7 @@ export function DashboardShell({
                 aria-label="Recent administrative activity"
                 title="Recent administrative activity"
               >
-                <BellIcon size={19} aria-hidden="true" />
+                <BellIcon size="nav" aria-hidden="true" />
               </Link>
             ) : null}
             <details className="admin-profile">
@@ -372,7 +393,9 @@ export function DashboardShell({
               <span>{actor.email}</span>
               <Link href="/admin/profile">My profile</Link>
               <Link href="/admin/security">Security settings</Link>
-              <button type="button" onClick={signOut}>Sign out</button>
+              <Button variant="ghost" onClick={signOut}>
+                Sign out
+              </Button>
             </div>
             </details>
           </div>
@@ -401,34 +424,25 @@ export function AdminWorkspaceShell({
   );
 }
 
-function DashboardGlyph({ name }: { name: string }) {
-  const paths: Record<string, ReactNode> = {
-    subscriptions: <><rect x="3" y="5" width="18" height="15" rx="2" /><path d="M7 3v4M17 3v4M3 10h18" /></>,
-    payments: <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></>,
-    attendance: <><circle cx="12" cy="12" r="9" /><path d="m8 12 2.5 2.5L16 9" /></>,
-    staff: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>,
-    trainers: <><path d="M6.5 6.5 17.5 17.5M21 21l-1-1M3 3l1 1M18 22l4-4M2 6l4-4M3 10l7-7M14 21l7-7" /></>,
-    settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z" /></>,
-    entrance: <><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16" /><path d="M9 21v-6h6v6M9 9h.01M15 9h.01" /></>,
-    workspace: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M8 4v16M3 9h5M3 14h5" /></>,
-    profile: <><circle cx="12" cy="8" r="4" /><path d="M5 21a7 7 0 0 1 14 0" /></>,
-    collapse: <><path d="M4 5h16M4 19h16M8 5v14M14 9l-3 3 3 3" /></>,
-    chevron: <path d="m7 10 5 5 5-5" />,
-  };
+/**
+ * Admin rail glyphs, all from the shared icon set. The wrapper keeps the
+ * `name` API the nav items already use; the geometry lives in `ui/Icons`.
+ */
+const DASHBOARD_ICONS = {
+  subscriptions: CalendarCheckIcon,
+  payments: CreditCardIcon,
+  attendance: CheckCircleIcon,
+  staff: UsersIcon,
+  trainers: DumbbellIcon,
+  settings: SettingsIcon,
+  entrance: BuildingIcon,
+  workspace: LayoutPanelLeftIcon,
+  profile: UserIcon,
+  collapse: PanelLeftCloseIcon,
+  chevron: ChevronDownIcon,
+} as const;
 
-  return (
-    <svg
-      aria-hidden="true"
-      width="19"
-      height="19"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {paths[name]}
-    </svg>
-  );
+function DashboardGlyph({ name }: { name: keyof typeof DASHBOARD_ICONS }) {
+  const Icon = DASHBOARD_ICONS[name];
+  return <Icon size="nav" />;
 }

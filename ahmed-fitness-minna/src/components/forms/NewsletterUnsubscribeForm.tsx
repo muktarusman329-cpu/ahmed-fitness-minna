@@ -1,7 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
+import { useToast } from "@/components/ui/ToastProvider";
+import { Button } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/ButtonLink";
+import { Feedback } from "@/components/ui/Feedback";
 
 export function NewsletterUnsubscribeForm({
   email,
@@ -10,6 +13,7 @@ export function NewsletterUnsubscribeForm({
   email: string;
   token: string;
 }) {
+  const { showToast } = useToast();
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [message, setMessage] = useState("");
 
@@ -28,13 +32,30 @@ export function NewsletterUnsubscribeForm({
       if (response.ok && body?.ok) {
         setStatus("success");
         setMessage(body.message ?? "You have been unsubscribed.");
+        showToast({
+          title: "Unsubscribed",
+          description: "You will no longer receive gym updates.",
+          variant: "success",
+        });
         return;
       }
+      const failure = body?.message ?? "We could not update that subscription.";
       setStatus("error");
-      setMessage(body?.message ?? "We could not update that subscription.");
+      setMessage(failure);
+      showToast({
+        title: "Subscription could not be updated",
+        description: failure,
+        variant: "error",
+      });
     } catch {
+      const failure = "We could not reach the server. Check your connection and try again.";
       setStatus("error");
-      setMessage("We could not reach the server. Check your connection and try again.");
+      setMessage(failure);
+      showToast({
+        title: "Subscription could not be updated",
+        description: failure,
+        variant: "error",
+      });
     }
   }
 
@@ -43,9 +64,9 @@ export function NewsletterUnsubscribeForm({
       <div className="form-success" role="status">
         <h3>Unsubscribed</h3>
         <p>{message}</p>
-        <Link className="btn btn--secondary" href="/">
+        <ButtonLink href="/" variant="secondary">
           Back to the website
-        </Link>
+        </ButtonLink>
       </div>
     );
   }
@@ -55,19 +76,10 @@ export function NewsletterUnsubscribeForm({
       <p>
         Unsubscribe <strong>{email}</strong> from the gym newsletter?
       </p>
-      <button
-        className="btn btn--primary"
-        type="button"
-        onClick={unsubscribe}
-        disabled={status === "submitting"}
-      >
+      <Button onClick={unsubscribe} loading={status === "submitting"}>
         {status === "submitting" ? "Updating…" : "Confirm unsubscribe"}
-      </button>
-      {status === "error" ? (
-        <p className="form-alert" role="alert">
-          {message}
-        </p>
-      ) : null}
+      </Button>
+      {status === "error" ? <Feedback tone="error">{message}</Feedback> : null}
     </div>
   );
 }

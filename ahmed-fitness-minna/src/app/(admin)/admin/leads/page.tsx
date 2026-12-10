@@ -1,5 +1,8 @@
 import { redirect } from "next/navigation";
 import { AdminPageHeading } from "@/components/workspace/PageHeading";
+import { Badge } from "@/components/ui/Badge";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Table } from "@/components/ui/Table";
 import { hasPermission } from "@/lib/authorization";
 import { listLeadEnquiries } from "@/server/lead-directory";
 import { listNewsletterSubscribers } from "@/server/newsletter";
@@ -46,13 +49,15 @@ export default async function AdminLeadsPage() {
           </span>
         </div>
         {enquiries === null ? (
-          <div className="people-empty" role="status">
-            <h3>Enquiries could not be loaded right now.</h3>
-            <p>Refresh the page to try again.</p>
-          </div>
+          <EmptyState
+            variant="inset" size="compact"
+            headingLevel={3}
+            tone="warning"
+            title="Enquiries could not be loaded right now."
+            body="Refresh the page to try again."
+          />
         ) : enquiries.length ? (
-          <div className="people-table-wrap" role="region" aria-label="Enquiries table" tabIndex={0}>
-            <table className="people-table">
+          <Table label="Enquiries table" variant="admin">
               <thead>
                 <tr>
                   <th scope="col">Contact</th>
@@ -75,23 +80,25 @@ export default async function AdminLeadsPage() {
                         </span>
                       ) : null}
                     </td>
-                    <td>{lead.interest}</td>
-                    <td className="people-table__message">
+                    <td data-label="Topic">{lead.interest}</td>
+                    <td data-label="Message" className="people-table__message">
                       {lead.message || "No message provided."}
                     </td>
-                    <td>
+                    <td data-label="Received">
                       <time dateTime={lead.createdAt}>{formatDateTime(lead.createdAt)}</time>
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+          </Table>
         ) : (
-          <div className="people-empty">
-            <h3>No enquiries have been submitted yet.</h3>
-            <p>The public enquiry form writes here once someone contacts the gym.</p>
-          </div>
+          <EmptyState
+            variant="inset"
+            size="compact"
+            headingLevel={3}
+            title="No enquiries have been submitted yet."
+            body="The public enquiry form writes here once someone contacts the gym."
+          />
         )}
       </section>
 
@@ -112,13 +119,16 @@ export default async function AdminLeadsPage() {
           the emailed confirmation link; duplicate emails are stored once.
         </p>
         {subscribers === null ? (
-          <div className="people-empty" role="status">
-            <h3>Newsletter subscribers could not be loaded right now.</h3>
-            <p>Refresh the page to try again.</p>
-          </div>
+          <EmptyState
+            variant="inset"
+            size="compact"
+            headingLevel={3}
+            tone="warning"
+            title="Newsletter subscribers could not be loaded right now."
+            body="Refresh the page to try again."
+          />
         ) : subscribers.length ? (
-          <div className="people-table-wrap" role="region" aria-label="Newsletter subscribers table" tabIndex={0}>
-            <table className="people-table">
+          <Table label="Newsletter subscribers table" variant="admin">
               <thead>
                 <tr>
                   <th scope="col">Email</th>
@@ -134,22 +144,30 @@ export default async function AdminLeadsPage() {
                     <td>
                       <a href={`mailto:${subscriber.email}`}>{subscriber.email}</a>
                     </td>
-                    <td>
-                      <span className={`people-status people-status--${subscriber.status}`}>
+                    <td data-label="Status">
+                      <Badge
+                        tone={
+                          subscriber.status === "active"
+                            ? "active"
+                            : subscriber.status === "pending"
+                              ? "pending"
+                              : "neutral"
+                        }
+                      >
                         {subscriber.status === "active"
                           ? "Active"
                           : subscriber.status === "pending"
                             ? "Pending confirmation"
                             : "Unsubscribed"}
-                      </span>
+                      </Badge>
                     </td>
-                    <td>{subscriber.source}</td>
-                    <td>
+                    <td data-label="Source">{subscriber.source}</td>
+                    <td data-label="Consent given">
                       <time dateTime={subscriber.consentAt}>
                         {formatDateTime(subscriber.consentAt)}
                       </time>
                     </td>
-                    <td>
+                    <td data-label="Unsubscribed">
                       {subscriber.unsubscribedAt ? (
                         <time dateTime={subscriber.unsubscribedAt}>
                           {formatDateTime(subscriber.unsubscribedAt)}
@@ -161,13 +179,15 @@ export default async function AdminLeadsPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+          </Table>
         ) : (
-          <div className="people-empty">
-            <h3>No newsletter subscribers yet.</h3>
-            <p>The footer form stores confirmed subscriptions here.</p>
-          </div>
+          <EmptyState
+            size="compact"
+            variant="inset"
+            headingLevel={3}
+            title="No newsletter subscribers yet."
+            body="The footer form stores confirmed subscriptions here."
+          />
         )}
       </section>
     </>

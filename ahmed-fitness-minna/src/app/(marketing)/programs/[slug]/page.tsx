@@ -49,7 +49,7 @@ export default async function ProgramPage({ params }: ProgramPageProps) {
         intro={program.description}
         above={
           <Link href="/programs" className="back-link">
-            <ArrowLeftIcon size={16} aria-hidden="true" />
+            <ArrowLeftIcon size="caption" aria-hidden="true" />
             All programs
           </Link>
         }
@@ -58,7 +58,7 @@ export default async function ProgramPage({ params }: ProgramPageProps) {
           <Badge>{program.level}</Badge>
           {program.womenOnly ? <Badge tone="accent">Women-only</Badge> : null}
           <Badge>
-            <ClockIcon size={13} aria-hidden="true" />
+            <ClockIcon size="micro" aria-hidden="true" />
             {formatDuration(program.durationMinutes)}
           </Badge>
         </div>

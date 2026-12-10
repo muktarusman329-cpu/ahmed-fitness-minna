@@ -1,12 +1,25 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import {
+  CheckCircleIcon,
+  ClockIcon,
+  CreditCardIcon,
+  DumbbellIcon,
+  MessageIcon,
+  PlusIcon,
+  ArrowRightIcon,
+  UsersIcon,
+  ZapIcon,
+} from "@/components/ui/Icons";
 import { AnalyticsChart } from "@/components/admin/AnalyticsChart";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { getContent } from "@/server/content";
 import { requirePageRole } from "@/server/authz";
 import { getAdminDashboardSnapshot, getMostActiveMembers } from "@/server/admin-dashboard";
 import { settleData } from "@/server/resilience";
 import { hasPermission } from "@/lib/authorization";
+import { formatNaira } from "@/lib/format";
 
 function getGreeting(at: Date): string {
   const hour = Number(
@@ -22,12 +35,6 @@ function getGreeting(at: Date): string {
   if (hour < 17) return "Good afternoon";
   return "Good evening";
 }
-
-const naira = new Intl.NumberFormat("en-NG", {
-  style: "currency",
-  currency: "NGN",
-  maximumFractionDigits: 0,
-});
 
 function MetricIcon({ children }: { children: ReactNode }) {
   return <span className="dash-metric__icon" aria-hidden="true">{children}</span>;
@@ -58,7 +65,7 @@ export default async function AdminPage() {
           label: "Registered members",
           value: overview.memberAccounts.toLocaleString("en-NG"),
           hint: "All member accounts",
-          icon: <MetricIcon><UsersGlyph /></MetricIcon>,
+          icon: <MetricIcon><UsersIcon size="control" /></MetricIcon>,
         }
       : null,
     overview.activeMemberships !== null
@@ -66,15 +73,15 @@ export default async function AdminPage() {
           label: "Active memberships",
           value: overview.activeMemberships.toLocaleString("en-NG"),
           hint: "Currently valid",
-          icon: <MetricIcon><BoltGlyph /></MetricIcon>,
+          icon: <MetricIcon><ZapIcon size="control" /></MetricIcon>,
         }
       : null,
     overview.monthlyRevenueKobo !== null
       ? {
           label: "Revenue this month",
-          value: naira.format(overview.monthlyRevenueKobo / 100),
+          value: formatNaira(overview.monthlyRevenueKobo / 100),
           hint: "Verified payments",
-          icon: <MetricIcon><CardGlyph /></MetricIcon>,
+          icon: <MetricIcon><CreditCardIcon size="control" /></MetricIcon>,
         }
       : null,
     overview.todaysAttendance !== null
@@ -82,7 +89,7 @@ export default async function AdminPage() {
           label: "Check-ins today",
           value: overview.todaysAttendance.toLocaleString("en-NG"),
           hint: "Recorded attendance",
-          icon: <MetricIcon><CheckGlyph /></MetricIcon>,
+          icon: <MetricIcon><CheckCircleIcon size="control" /></MetricIcon>,
         }
       : null,
   ];
@@ -95,21 +102,21 @@ export default async function AdminPage() {
       ? {
           label: "Expiring in 30 days",
           value: overview.expiringMemberships.toLocaleString("en-NG"),
-          icon: <MetricIcon><ClockGlyph /></MetricIcon>,
+          icon: <MetricIcon><ClockIcon size="control" /></MetricIcon>,
         }
       : null,
     overview.staffAccounts !== null
       ? {
           label: "Staff accounts",
           value: overview.staffAccounts.toLocaleString("en-NG"),
-          icon: <MetricIcon><StaffGlyph /></MetricIcon>,
+          icon: <MetricIcon><UsersIcon size="control" /></MetricIcon>,
         }
       : null,
     overview.leadEnquiries !== null
       ? {
           label: "Lead enquiries",
           value: overview.leadEnquiries.toLocaleString("en-NG"),
-          icon: <MetricIcon><ChatGlyph /></MetricIcon>,
+          icon: <MetricIcon><MessageIcon size="control" /></MetricIcon>,
         }
       : null,
   ];
@@ -117,24 +124,25 @@ export default async function AdminPage() {
     (metric): metric is DashboardMetric => metric !== null,
   );
 
-  const configuredHero = content.gallery[0]?.image ?? content.hero.poster;
+  const configuredHero =
+    content.hero.poster ?? content.hero.slides[0] ?? content.gallery[0]?.image;
   const heroImage = {
     src: configuredHero?.src ?? "/content/gallery/1052927587906402493.jpg",
-    alt: configuredHero?.alt ?? "Members training at AHMED FITNESS",
+    alt: configuredHero?.alt ?? "Members training at LAMAR FITNESS",
   };
 
   const quickActions = [
     hasPermission(actor, "members:create")
-      ? { href: "/admin/members", label: "Add a member", detail: "Create a member account", icon: "plus" }
+      ? { href: "/admin/members", label: "Add a member", detail: "Create a member account", icon: "plus" as const }
       : null,
     hasPermission(actor, "membership-plans:write")
-      ? { href: "/admin/membership-plans", label: "Create a plan", detail: "Set up membership options", icon: "plan" }
+      ? { href: "/admin/membership-plans", label: "Create a plan", detail: "Set up membership options", icon: "plan" as const }
       : null,
     hasPermission(actor, "payments:read")
-      ? { href: "/admin/payments", label: "View payments", detail: "Review verified payments", icon: "payment" }
+      ? { href: "/admin/payments", label: "View payments", detail: "Review verified payments", icon: "payment" as const }
       : null,
     hasPermission(actor, "attendance:verify")
-      ? { href: "/admin/attendance", label: "Attendance", detail: "Review today's check-ins", icon: "attendance" }
+      ? { href: "/admin/attendance", label: "Attendance", detail: "Review today's check-ins", icon: "attendance" as const }
       : null,
   ].filter((action): action is NonNullable<typeof action> => action !== null);
 
@@ -208,9 +216,11 @@ export default async function AdminPage() {
                 </article>
               ))
             ) : (
-              <p className="dash-empty">
-                Your account does not currently have permission to view operational totals.
-              </p>
+              <EmptyState
+                size="compact"
+                headingLevel={3}
+                title="Your account does not currently have permission to view operational totals."
+              />
             )}
           </div>
         </section>
@@ -245,7 +255,7 @@ export default async function AdminPage() {
                     <strong>{action.label}</strong>
                     <small>{action.detail}</small>
                   </span>
-                  <span className="dash-shortcut__arrow" aria-hidden="true">→</span>
+                  <span className="dash-shortcut__arrow" aria-hidden="true"><ArrowRightIcon size="micro" /></span>
                 </Link>
               ))}
             </div>
@@ -290,7 +300,11 @@ export default async function AdminPage() {
                   ))}
                 </ul>
               ) : (
-                <p className="dash-empty">No administrative activity has been recorded yet.</p>
+                <EmptyState
+                  size="compact"
+                  headingLevel={3}
+                  title="No administrative activity has been recorded yet."
+                />
               )}
             </article>
           ) : null}
@@ -336,7 +350,11 @@ export default async function AdminPage() {
                     })}
                   </ol>
                 ) : (
-                  <p className="dash-empty">No member check-ins have been recorded in this period.</p>
+                  <EmptyState
+                    size="compact"
+                    headingLevel={3}
+                    title="No member check-ins have been recorded in this period."
+                  />
                 )}
               </article>
             </aside>
@@ -349,9 +367,12 @@ export default async function AdminPage() {
                     <h2>Most active members</h2>
                   </div>
                 </div>
-                <p className="dash-empty">
-                  Member engagement could not be loaded right now. Refresh the page to try again.
-                </p>
+                <EmptyState
+                  size="compact"
+                  headingLevel={3}
+                  tone="warning"
+                  title="Member engagement could not be loaded right now. Refresh the page to try again."
+                />
               </article>
             </aside>
           ) : null}
@@ -361,73 +382,17 @@ export default async function AdminPage() {
   );
 }
 
-function QuickActionIcon({ name }: { name: string }) {
-  const paths: Record<string, ReactNode> = {
-    plus: <><path d="M12 5v14M5 12h14" /></>,
-    plan: <><path d="m6.5 6.5 11 11M21 21l-1-1M3 3l1 1M18 22l4-4M2 6l4-4M3 10l7-7M14 21l7-7" /></>,
-    payment: <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></>,
-    attendance: <><circle cx="12" cy="12" r="9" /><path d="m8 12 2.5 2.5L16 9" /></>,
-  };
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      {paths[name]}
-    </svg>
-  );
+type QuickActionIconName = keyof typeof QUICK_ACTION_ICONS;
+
+const QUICK_ACTION_ICONS = {
+  plus: PlusIcon,
+  plan: DumbbellIcon,
+  payment: CreditCardIcon,
+  attendance: CheckCircleIcon,
+} as const;
+
+function QuickActionIcon({ name }: { name: QuickActionIconName }) {
+  const Icon = QUICK_ACTION_ICONS[name];
+  return <Icon size="control" />;
 }
 
-function Glyph({ children }: { children: ReactNode }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      {children}
-    </svg>
-  );
-}
-
-function UsersGlyph() {
-  return (
-    <Glyph>
-      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-    </Glyph>
-  );
-}
-
-function BoltGlyph() {
-  return <Glyph><path d="M13 2 3 14h8l-1 8 10-12h-8l1-8Z" /></Glyph>;
-}
-
-function CardGlyph() {
-  return (
-    <Glyph>
-      <rect x="2" y="5" width="20" height="14" rx="2" />
-      <path d="M2 10h20M6 15h4" />
-    </Glyph>
-  );
-}
-
-function CheckGlyph() {
-  return <Glyph><circle cx="12" cy="12" r="9" /><path d="m8 12 2.5 2.5L16 9" /></Glyph>;
-}
-
-function ClockGlyph() {
-  return <Glyph><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Glyph>;
-}
-
-function StaffGlyph() {
-  return (
-    <Glyph>
-      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-    </Glyph>
-  );
-}
-
-function ChatGlyph() {
-  return (
-    <Glyph>
-      <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z" />
-    </Glyph>
-  );
-}

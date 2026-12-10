@@ -1,13 +1,24 @@
 import "server-only";
-import type { Document, Db } from "mongodb";
+import {
+  ObjectId,
+  type Document,
+  type Db,
+} from "mongodb";
 import { AUTH_PERMISSIONS, type AuthPermission } from "@/lib/auth-permissions";
 import { hasPermission, type AuthActor } from "@/lib/authorization";
 import { getDb } from "@/lib/mongodb";
 import {
   GYM_ID,
+  setAccountSuspension,
   type RoleAssignment,
   writeAuditEntry,
 } from "@/server/identity";
+import {
+  auditBlockedInvitationAction,
+  listStaffInvitations,
+  type StaffInvitationSummary,
+} from "@/server/staff-invitations";
+import { sendStaffActivationInvitation } from "@/server/provisioning";
 
 type StaffRow = {
   userId: string;
@@ -40,6 +51,11 @@ export type StaffDirectoryEntry = {
   image: string | null;
   accountStatus: "suspended" | "active" | "unverified";
   assignedAt: string | null;
+  createdAt: string | null;
+  /** Null for accounts created before invitations existed, and for members. */
+  invitation: StaffInvitationSummary | null;
+  /** Newest audit entry this account produced, for the Owner's watch list. */
+  lastActivityAt: string | null;
 };
 
 function isOwner(actor: AuthActor): boolean {
@@ -153,6 +169,15 @@ export async function getStaffDirectory(actor: AuthActor, db?: Db): Promise<Staf
     .collection<RoleAssignment>("roleAssignments")
     .aggregate<StaffRow>(pipeline)
     .toArray();
+  const userIds = rows.map((row) => row.userId);
+  // Invitation state and last activity come from their own collections rather
+  // than more $lookups: both are point lookups over an already-bounded list of
+  // at most 200 staff accounts, and keeping them out of the pipeline leaves the
+  // directory query readable.
+  const [invitations, lastActivity] = await Promise.all([
+    listStaffInvitations(userIds, database),
+    getStaffLastActivity(userIds, database),
+  ]);
   return rows.map((row): StaffDirectoryEntry => ({
     userId: row.userId,
     name: row.authUser.name,
@@ -165,7 +190,155 @@ export async function getStaffDirectory(actor: AuthActor, db?: Db): Promise<Staf
       null,
     accountStatus: row.suspendedAt ? "suspended" : row.authUser.emailVerified ? "active" : "unverified",
     assignedAt: row.assignedAt?.toISOString() ?? null,
+    createdAt: row.authUser.createdAt?.toISOString() ?? null,
+    invitation: invitations.get(row.userId) ?? null,
+    lastActivityAt: lastActivity.get(row.userId) ?? null,
   }));
+}
+
+async function getStaffLastActivity(
+  userIds: string[],
+  database: Db,
+): Promise<Map<string, string>> {
+  if (userIds.length === 0) return new Map();
+  const rows = await database
+    .collection<{ _id: string; lastAt: Date | string | null }>("auditLogs")
+    .aggregate<{ _id: string; lastAt: Date | string | null }>([
+      { $match: { gymId: GYM_ID, actorUserId: { $in: userIds } } },
+      { $group: { _id: "$actorUserId", lastAt: { $max: "$occurredAt" } } },
+    ])
+    .toArray();
+  return new Map(
+    rows
+      .filter((row): row is { _id: string; lastAt: Date | string } => Boolean(row.lastAt))
+      .map((row) => [
+        row._id,
+        (row.lastAt instanceof Date ? row.lastAt : new Date(row.lastAt)).toISOString(),
+      ]),
+  );
+}
+
+/**
+ * Owner-only withdrawal and restoration of staff access. Suspension already
+ * deletes the account's sessions, so a receptionist who is signed in at the desk
+ * loses the ability to record attendance as soon as this returns.
+ */
+export async function setStaffAccountStatus(
+  actor: AuthActor,
+  targetUserId: string,
+  suspended: boolean,
+  db?: Db,
+): Promise<void> {
+  const database = db ?? (await getDb());
+  const refusal = await findStaffStatusRefusal(actor, targetUserId, database);
+  if (refusal) {
+    try {
+      await writeAuditEntry(
+        {
+          actorUserId: actor.userId,
+          targetUserId,
+          action: "staff.account.status.failed",
+          changedSections: [refusal],
+          outcome: actor.role === "Owner" ? "failure" : "blocked",
+        },
+        database,
+      );
+    } catch (auditError) {
+      console.error(
+        "Staff account status refusal could not be audited:",
+        auditError instanceof Error ? auditError.name : "UnknownError",
+      );
+    }
+    throw new Error(refusal);
+  }
+  // The successful change is audited by setAccountSuspension as
+  // account.access.suspended / account.access.restored with this actor.
+  await setAccountSuspension(targetUserId, actor.userId, suspended, database);
+}
+
+/**
+ * The rules live here rather than in the route so any caller — the desk UI, a
+ * future import, a script — is refused the same way. Returns the message the
+ * Owner should see, or null when the change is allowed.
+ */
+async function findStaffStatusRefusal(
+  actor: AuthActor,
+  targetUserId: string,
+  database: Db,
+): Promise<string | null> {
+  if (actor.role !== "Owner") {
+    return "Only the owner of this gym can change a staff account's access.";
+  }
+  if (targetUserId === actor.userId) {
+    return "You cannot change your own account status.";
+  }
+  const assignment = await database
+    .collection<RoleAssignment>("roleAssignments")
+    .findOne({ gymId: GYM_ID, userId: targetUserId });
+  if (!assignment || !isStaffRole(assignment.role)) {
+    return "The staff account could not be found.";
+  }
+  if (assignment.role === "Owner") {
+    return "The owner account cannot be changed from staff management.";
+  }
+  return null;
+}
+
+/**
+ * Re-sending is the Owner's recovery path for an invitation that lapsed while the
+ * account was still unactivated, so an account that already signed up or one that
+ * is withdrawn must not receive a link.
+ */
+export async function resendStaffInvitation(
+  actor: AuthActor,
+  targetUserId: string,
+  db?: Db,
+): Promise<StaffInvitationSummary> {
+  if (actor.role !== "Owner") {
+    await auditBlockedInvitationAction(actor.userId, targetUserId, "not-owner", db).catch(
+      () => undefined,
+    );
+    throw new Error("Only the owner of this gym can send a staff invitation.");
+  }
+  if (targetUserId === actor.userId) {
+    throw new Error("Your own account is already active.");
+  }
+  const database = db ?? (await getDb());
+  const [assignment, account] = await Promise.all([
+    database.collection<RoleAssignment>("roleAssignments").findOne({
+      gymId: GYM_ID,
+      userId: targetUserId,
+    }),
+    database
+      .collection<{ email?: string; emailVerified?: boolean }>("user")
+      .findOne(userDocumentFilter(targetUserId), {
+        projection: { _id: 0, email: 1, emailVerified: 1 },
+      }),
+  ]);
+  const email = typeof account?.email === "string" ? account.email.trim() : "";
+  if (!assignment || !isStaffRole(assignment.role) || assignment.role === "Owner" || !email) {
+    throw new Error("The staff account could not be found.");
+  }
+  if (assignment.suspendedAt) {
+    throw new Error("This account is not active. Reactivate it before sending an invitation.");
+  }
+  if (account?.emailVerified === true) {
+    throw new Error(
+      "This account is already activated. Ask the person to use “Forgot password?” instead.",
+    );
+  }
+  return sendStaffActivationInvitation({
+    userId: targetUserId,
+    email,
+    role: assignment.role,
+    actorUserId: actor.userId,
+    db: database,
+  });
+}
+
+/** Staff user documents carry either a string id or an ObjectId. */
+function userDocumentFilter(userId: string): Record<string, unknown> {
+  return { _id: /^[a-f\d]{24}$/i.test(userId) ? new ObjectId(userId) : userId };
 }
 
 export async function updateStaffPermissions(

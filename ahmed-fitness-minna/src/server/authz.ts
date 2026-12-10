@@ -4,11 +4,12 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { getAuth, getAuthBaseURL } from "@/lib/auth";
-import { isMfaEnforcementEnabled } from "@/lib/auth-config";
+import { isEmailVerificationEnabled, isMfaEnforcementEnabled } from "@/lib/auth-config";
 import {
   canAccessMemberWith,
   hasSatisfiedRoleMfa as hasSatisfiedRoleMfaWithPolicy,
   hasPermission,
+  hasVerifiedEmail,
   isAccountSuspended,
   type AuthActor,
 } from "@/lib/authorization";
@@ -20,6 +21,7 @@ import {
   getRoleAssignment,
   isTrainerAssignedToMember,
 } from "@/server/identity";
+import { resolveSecondFactorMethod } from "@/server/two-factor-policy";
 import { resolveAccountImage } from "@/server/profile-picture";
 
 export type { AuthActor } from "@/lib/authorization";
@@ -28,6 +30,21 @@ const privilegedRoles: AuthRole[] = ["Owner", "Administrator"];
 
 function hasSatisfiedRoleMfa(actor: AuthActor): boolean {
   return hasSatisfiedRoleMfaWithPolicy(actor, isMfaEnforcementEnabled());
+}
+
+function requiresVerifiedEmail(): boolean {
+  return isEmailVerificationEnabled();
+}
+
+function unverifiedEmailResponse(): NextResponse {
+  return NextResponse.json(
+    {
+      ok: false,
+      code: "EMAIL_NOT_VERIFIED",
+      message: "Verify your email address before using this part of the gym.",
+    },
+    { status: 403 },
+  );
 }
 
 export async function getAuthActor(requestHeaders: Headers): Promise<AuthActor | null> {
@@ -56,14 +73,27 @@ export async function getAuthActor(requestHeaders: Headers): Promise<AuthActor |
     return null;
   });
 
+  const twoFactorEnabled =
+    "twoFactorEnabled" in session.user && session.user.twoFactorEnabled === true;
+  // Only the roles with a genuine authenticator requirement need the extra
+  // read, so ordinary member traffic stays a single session lookup.
+  const twoFactorMethod =
+    privilegedRoles.includes(assignment.role) &&
+    twoFactorEnabled &&
+    isMfaEnforcementEnabled()
+      ? await resolveSecondFactorMethod(session.user.id, twoFactorEnabled)
+      : undefined;
+
   return {
     userId: session.user.id,
     name: session.user.name,
     email: session.user.email,
     role: assignment.role,
     permissions,
-    twoFactorEnabled:
-      "twoFactorEnabled" in session.user && session.user.twoFactorEnabled === true,
+    twoFactorEnabled,
+    emailVerified:
+      "emailVerified" in session.user ? session.user.emailVerified === true : undefined,
+    twoFactorMethod,
     image,
   };
 }
@@ -82,6 +112,7 @@ const resolvePageActor = cache(async (): Promise<AuthActor | null> => {
 export async function requirePageActor(): Promise<AuthActor> {
   const actor = await resolvePageActor();
   if (!actor) redirect("/login");
+  if (!hasVerifiedEmail(actor, requiresVerifiedEmail())) redirect("/verify-email");
   return actor;
 }
 
@@ -110,6 +141,7 @@ export async function requireApiActor(
       response: NextResponse.json({ ok: false, message: "Authentication required." }, { status: 401 }),
     };
   }
+  if (!hasVerifiedEmail(actor, requiresVerifiedEmail())) return { response: unverifiedEmailResponse() };
   if (!hasSatisfiedRoleMfa(actor)) {
     return {
       response: NextResponse.json(
@@ -169,6 +201,7 @@ export async function requireApiRole(
       response: NextResponse.json({ ok: false, message: "You do not have permission." }, { status: 403 }),
     };
   }
+  if (!hasVerifiedEmail(actor, requiresVerifiedEmail())) return { response: unverifiedEmailResponse() };
   if (!hasSatisfiedRoleMfa(actor)) {
     return {
       response: NextResponse.json(

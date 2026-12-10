@@ -42,7 +42,7 @@ export default async function FAQPage() {
         )}
         {content.contact.phone || content.contact.email ? (
           <p className="section-footnote" style={{ marginTop: "var(--space-24)", textAlign: "center" }}>
-            Still have questions? <a href="/contact">Contact AHMED FITNESS</a>.
+            Still have questions? <a href="/contact">Contact LAMAR FITNESS</a>.
           </p>
         ) : null}
       </Section>

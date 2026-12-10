@@ -1,7 +1,11 @@
+import Image from "next/image";
 import Link from "next/link";
+import { ArrowRightIcon, ClockIcon, StarIcon, UsersIcon } from "@/components/ui/Icons";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { RolePageHeading } from "@/components/workspace/PageHeading";
 import { requirePageRole } from "@/server/authz";
+import { getContent } from "@/server/content";
 import { getTrainerWorkspace } from "@/server/trainer-management";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -34,7 +38,15 @@ function initials(name: string): string {
 
 export default async function TrainerPage() {
   const actor = await requirePageRole("Trainer");
-  const workspace = await getTrainerWorkspace(actor);
+  const [workspace, content] = await Promise.all([
+    getTrainerWorkspace(actor),
+    getContent(),
+  ]);
+  const configuredHero = content.hero.poster ?? content.hero.slides[0] ?? content.gallery[0]?.image;
+  const heroImage = {
+    src: configuredHero?.src ?? "/content/gallery/1052927587906402493.jpg",
+    alt: configuredHero?.alt ?? "Members training at LAMAR FITNESS",
+  };
   const availability = [...(workspace.profile.availability ?? [])].sort(
     (left, right) => left.dayOfWeek - right.dayOfWeek || left.start.localeCompare(right.start),
   );
@@ -54,6 +66,16 @@ export default async function TrainerPage() {
       />
       <div className="trainer-workspace">
         <section className="trainer-hero" aria-labelledby="trainer-hero-title">
+          <div className="trainer-hero__media">
+            <Image
+              src={heroImage.src}
+              alt={heroImage.alt}
+              fill
+              priority
+              sizes="(max-width: 900px) 100vw, 46vw"
+            />
+            <div className="trainer-hero__veil" aria-hidden="true" />
+          </div>
           <div className="trainer-hero__identity">
             <UserAvatar
               className="trainer-hero__portrait"
@@ -82,7 +104,7 @@ export default async function TrainerPage() {
           <div className="trainer-hero__aside">
             <p className="trainer-hero__greeting">{firstName}, here is your day at a glance.</p>
             <Link className="trainer-hero__action" href="/trainer/members">
-              View assigned members <span aria-hidden="true">→</span>
+              View assigned members <span aria-hidden="true"><ArrowRightIcon size="micro" /></span>
             </Link>
           </div>
         </section>
@@ -127,7 +149,7 @@ export default async function TrainerPage() {
               </div>
               {workspace.assignedMembers.length > 0 ? (
                 <Link className="trainer-panel__link" href="/trainer/members">
-                  View all <span aria-hidden="true">→</span>
+                  View all <span aria-hidden="true"><ArrowRightIcon size="micro" /></span>
                 </Link>
               ) : null}
             </div>
@@ -149,17 +171,19 @@ export default async function TrainerPage() {
                       href={`/trainer/members/${encodeURIComponent(member.userId)}`}
                       aria-label={`View ${member.fullName}'s assigned profile`}
                     >
-                      View <span aria-hidden="true">→</span>
+                      View <span aria-hidden="true"><ArrowRightIcon size="micro" /></span>
                     </Link>
                   </li>
                 ))}
               </ul>
             ) : (
-              <div className="trainer-empty">
-                <span className="trainer-empty__icon" aria-hidden="true"><TrainerIcon name="members" /></span>
-                <h3>No members assigned yet</h3>
-                <p>An administrator controls assignments. Members will appear here once assigned to you.</p>
-              </div>
+              <EmptyState
+                align="center"
+                headingLevel={3}
+                icon={<TrainerIcon name="members" />}
+                title="No members assigned yet"
+                body="An administrator controls assignments. Members will appear here once assigned to you."
+              />
             )}
           </section>
 
@@ -186,11 +210,14 @@ export default async function TrainerPage() {
                 ))}
               </div>
             ) : (
-              <div className="trainer-empty trainer-empty--compact">
-                <span className="trainer-empty__icon" aria-hidden="true"><TrainerIcon name="clock" /></span>
-                <h3>No availability recorded</h3>
-                <p>Ask an administrator to record your weekly coaching windows.</p>
-              </div>
+              <EmptyState
+                align="center"
+                size="compact"
+                headingLevel={3}
+                icon={<TrainerIcon name="clock" />}
+                title="No availability recorded"
+                body="Ask an administrator to record your weekly coaching windows."
+              />
             )}
           </section>
         </div>
@@ -226,26 +253,13 @@ export default async function TrainerPage() {
   );
 }
 
-function TrainerIcon({ name }: { name: "members" | "clock" | "spark" }) {
-  return (
-    <svg
-      aria-hidden="true"
-      width="21"
-      height="21"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {name === "members" ? (
-        <><circle cx="9" cy="8" r="3.5" /><path d="M3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5M18 20a5 5 0 0 0-2-4" /></>
-      ) : name === "clock" ? (
-        <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>
-      ) : (
-        <><path d="m12 3 2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 8.3l5-.7Z" /></>
-      )}
-    </svg>
-  );
+const TRAINER_ICONS = {
+  members: UsersIcon,
+  clock: ClockIcon,
+  spark: StarIcon,
+} as const;
+
+function TrainerIcon({ name }: { name: keyof typeof TRAINER_ICONS }) {
+  const Icon = TRAINER_ICONS[name];
+  return <Icon size="nav" />;
 }

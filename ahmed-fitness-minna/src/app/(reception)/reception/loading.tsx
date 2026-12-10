@@ -1,5 +1,5 @@
-import { ReceptionDeskSkeleton } from "@/components/skeletons/trainer-skeletons";
+import { ReceptionCheckInSkeleton } from "@/components/skeletons/trainer-skeletons";
 
 export default function Loading() {
-  return <ReceptionDeskSkeleton />;
+  return <ReceptionCheckInSkeleton />;
 }

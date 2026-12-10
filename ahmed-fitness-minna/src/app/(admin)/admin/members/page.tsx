@@ -1,7 +1,15 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { InlineActionPanel } from "@/components/admin/InlineActionPanel";
 import { MemberInviteForm } from "@/components/admin/MemberInviteForm";
 import { AdminPageHeading } from "@/components/workspace/PageHeading";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Field } from "@/components/ui/Field";
+import { Select } from "@/components/ui/Select";
+import { Table } from "@/components/ui/Table";
+import { TextInput } from "@/components/ui/TextInput";
 import { memberDirectoryQuerySchema } from "@/config/people-schema";
 import { hasPermission } from "@/lib/authorization";
 import { getMemberDirectory } from "@/server/member-management";
@@ -21,6 +29,12 @@ function statusLabel(status: string): string {
   if (status === "suspended") return "Suspended";
   if (status === "unverified") return "Verification pending";
   return "Active";
+}
+
+function accountStatusTone(status: string): "active" | "pending" | "suspended" {
+  if (status === "suspended") return "suspended";
+  if (status === "unverified") return "pending";
+  return "active";
 }
 
 export default async function AdminMembersPage({
@@ -51,6 +65,16 @@ export default async function AdminMembersPage({
         title="Member management"
         description="Search verified member accounts and maintain their business profiles."
       />
+      {hasPermission(actor, "members:create") ? (
+        <InlineActionPanel
+          actionLabel="Invite member"
+          eyebrow="STAFF-ASSISTED REGISTRATION"
+          title="Invite a member"
+          hint="The member must verify their email and set their own password."
+        >
+          <MemberInviteForm />
+        </InlineActionPanel>
+      ) : null}
       <section className="people-card">
         <div className="admin-overview__heading">
           <div>
@@ -60,30 +84,30 @@ export default async function AdminMembersPage({
           <span className="people-count">{result.total.toLocaleString("en-NG")} records</span>
         </div>
         <form className="people-search" action="/admin/members" method="get">
-          <label className="people-field">
-            <span>
-              {hasPermission(actor, "members:private:read")
+          <Field
+            id="member-search"
+            label={
+              hasPermission(actor, "members:private:read")
                 ? "Search by name, email, phone or member number"
-                : "Search by name or member number"}
-            </span>
-            <input className="auth-input" name="q" defaultValue={query.q} maxLength={120} />
-          </label>
-          <label className="people-field">
-            <span>Account status</span>
-            <select className="auth-input" name="status" defaultValue={query.status}>
+                : "Search by name or member number"
+            }
+          >
+            <TextInput id="member-search" name="q" defaultValue={query.q} maxLength={120} />
+          </Field>
+          <Field id="member-status" label="Account status">
+            <Select id="member-status" name="status" defaultValue={query.status}>
               <option value="all">All accounts</option>
               <option value="active">Active</option>
               <option value="unverified">Verification pending</option>
               <option value="suspended">Suspended</option>
-            </select>
-          </label>
+            </Select>
+          </Field>
           <input type="hidden" name="page" value="1" />
-          <button className="settings-secondary" type="submit">Search members</button>
+          <Button variant="secondary" type="submit">Search members</Button>
         </form>
 
         {result.members.length ? (
-          <div className="people-table-wrap" role="region" aria-label="Members table" tabIndex={0}>
-            <table className="people-table">
+          <Table label="Members table" variant="admin">
               <thead>
                 <tr>
                   <th scope="col">Member</th>
@@ -101,18 +125,18 @@ export default async function AdminMembersPage({
                       <span>{member.memberNumber ?? "Member number unavailable"}</span>
                       {member.email ? <span>{member.email}</span> : null}
                     </td>
-                    <td>
-                      <span className={`people-status people-status--${member.accountStatus}`}>
+                    <td data-label="Account">
+                      <Badge tone={accountStatusTone(member.accountStatus)}>
                         {statusLabel(member.accountStatus)}
-                      </span>
+                      </Badge>
                     </td>
-                    <td>{new Intl.DateTimeFormat("en-NG", { dateStyle: "medium" }).format(new Date(member.registeredAt))}</td>
-                    <td>
+                    <td data-label="Registered">{new Intl.DateTimeFormat("en-NG", { dateStyle: "medium" }).format(new Date(member.registeredAt))}</td>
+                    <td data-label="Membership">
                       {member.membershipStatus === "none"
                         ? "No membership"
                         : member.membershipStatus}
                     </td>
-                    <td>
+                    <td data-label="Details">
                       <Link
                         className="people-row-link"
                         href={`/admin/members/${encodeURIComponent(member.userId)}`}
@@ -123,13 +147,14 @@ export default async function AdminMembersPage({
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+          </Table>
         ) : (
-          <div className="people-empty">
-            <h3>No member accounts match this search.</h3>
-            <p>Try a different search or status filter. No example records are shown.</p>
-          </div>
+          <EmptyState
+            size="compact"
+            headingLevel={3}
+            title="No member accounts match this search."
+            body="Try a different search or status filter. No example records are shown."
+          />
         )}
 
         {result.total > result.pageSize ? (
@@ -152,15 +177,6 @@ export default async function AdminMembersPage({
           </nav>
         ) : null}
       </section>
-
-      {hasPermission(actor, "members:create") ? (
-        <section className="people-card" aria-labelledby="invite-member-title">
-          <p className="dashboard-empty__index">STAFF-ASSISTED REGISTRATION</p>
-          <h2 id="invite-member-title">Invite a member</h2>
-          <p>The member must verify their email and set their own password.</p>
-          <MemberInviteForm />
-        </section>
-      ) : null}
     </>
   );
 }

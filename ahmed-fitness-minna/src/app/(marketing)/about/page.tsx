@@ -29,7 +29,7 @@ export default async function AboutPage() {
   return (
     <>
       <PageHeader
-        title={content.about.title || "About AHMED FITNESS"}
+        title={content.about.title || "About LAMAR FITNESS"}
         intro={content.about.intro || undefined}
       />
       <Section>
@@ -55,7 +55,7 @@ export default async function AboutPage() {
         ) : hasAboutContent ? null : (
           <EmptyState
             title="About information not published"
-            body="A description of AHMED FITNESS has not been configured."
+            body="A description of LAMAR FITNESS has not been configured."
           />
         )}
         {content.about.secondaryImage ? (
