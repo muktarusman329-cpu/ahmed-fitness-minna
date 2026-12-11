@@ -3,8 +3,10 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { ObjectId, type ClientSession, type Db } from "mongodb";
 import { checkoutRequestSchema } from "@/config/membership-schema";
 import { getDb, withDatabaseTransaction } from "@/lib/mongodb";
+import { priceForTier } from "@/lib/pricing";
 import type { AuthActor } from "@/lib/authorization";
 import { ensureMemberProfile } from "@/server/member-management";
+import { resolvePricingTier } from "@/server/pricing";
 import {
   addMembershipDuration,
   calculateSubscriptionStart,
@@ -220,7 +222,12 @@ export async function initializeMemberCheckout(
     .collection<MembershipPlanRecord>("membershipPlans")
     .findOne({ _id: planId, gymId: GYM_ID, status: "published" });
   if (!plan) throw new Error("This membership plan is not available.");
-  const amountKobo = plan.priceNaira * 100;
+  // The registration discount is resolved from account records here, so a request body carrying a
+  // percentage has no way to influence what Paystack is asked for. `resolvePricingTier` fails closed
+  // to list price, which can never undercharge the member.
+  const pricingTier = await resolvePricingTier(database, actor.userId);
+  const priced = priceForTier(plan.priceNaira, pricingTier);
+  const amountKobo = priced.priceNaira * 100;
   if (!Number.isSafeInteger(amountKobo) || amountKobo < 1) {
     throw new Error("The membership plan price is invalid.");
   }
@@ -240,7 +247,12 @@ export async function initializeMemberCheckout(
     planSnapshot: {
       name: plan.name,
       description: plan.description,
-      priceNaira: plan.priceNaira,
+      // Kept equal to `amountKobo / 100` so the stored snapshot always agrees with what was charged;
+      // the undiscounted figure is recorded alongside it instead of replacing it.
+      priceNaira: priced.priceNaira,
+      basePriceNaira: priced.basePriceNaira,
+      pricingTier,
+      discountPercent: priced.discountPercent,
       duration: plan.duration,
       durationUnit: plan.durationUnit,
       benefits: plan.benefits,

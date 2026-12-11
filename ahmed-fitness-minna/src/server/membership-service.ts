@@ -9,7 +9,9 @@ import {
   type MembershipPlanInput,
 } from "@/config/membership-schema";
 import { ensureDatabaseIndexGroup } from "@/lib/database-initialization";
+import { priceForTier, pricingTierFromFacts, type PricingTier } from "@/lib/pricing";
 import { ensureMemberProfile } from "@/server/member-management";
+import { readStudentFlag } from "@/server/pricing";
 import { getDb } from "@/lib/mongodb";
 import { hasPermission, type AuthActor } from "@/lib/authorization";
 import {
@@ -31,6 +33,14 @@ export type MembershipPlanSnapshot = {
   name: string;
   description: string;
   priceNaira: number;
+  /**
+   * What the plan cost before the registration discount, recorded so a receipt or an audit can show
+   * the reduction was applied rather than the plan having been repriced. Absent on snapshots written
+   * before discounts existed.
+   */
+  basePriceNaira?: number;
+  pricingTier?: PricingTier;
+  discountPercent?: number;
   duration: number;
   durationUnit: MembershipPlanInput["durationUnit"];
   benefits: string[];
@@ -699,19 +709,32 @@ export async function getMemberMembershipData(
   const pendingPayment = pendingSubscription
     ? payments.find((entry) => entry.reference === pendingSubscription.paymentReference)
     : undefined;
+  // The subscription list is already in hand, so only the sign-up declaration needs a read here.
+  const pricingTier = pricingTierFromFacts({
+    student: await readStudentFlag(database, actor.userId),
+    hasActivatedSubscription: subscriptions.some((subscription) => Boolean(subscription.activatedAt)),
+  });
 
   return {
     memberNumber: profile.memberNumber,
-    plans: plans.map((plan) => ({
-      id: plan._id.toHexString(),
-      name: plan.name,
-      description: plan.description,
-      priceNaira: plan.priceNaira,
-      duration: plan.duration,
-      durationUnit: plan.durationUnit,
-      benefits: plan.benefits,
-      accessRestrictions: plan.accessRestrictions,
-    })),
+    // Priced through the same module checkout charges with, so the workspace can never advertise a
+    // figure the till will not honour.
+    plans: plans.map((plan) => {
+      const priced = priceForTier(plan.priceNaira, pricingTier);
+      return {
+        id: plan._id.toHexString(),
+        name: plan.name,
+        description: plan.description,
+        priceNaira: priced.priceNaira,
+        basePriceNaira: priced.basePriceNaira,
+        pricingTier,
+        discountPercent: priced.discountPercent,
+        duration: plan.duration,
+        durationUnit: plan.durationUnit,
+        benefits: plan.benefits,
+        accessRestrictions: plan.accessRestrictions,
+      };
+    }),
     subscriptions: subscriptions.map((subscription) => ({
       id: subscription._id.toHexString(),
       planName: subscription.planSnapshot.name,

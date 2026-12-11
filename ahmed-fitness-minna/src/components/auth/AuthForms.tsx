@@ -20,6 +20,7 @@ import {
 } from "@/components/auth/FormBits";
 import { resolveAuthErrorCode, resolveRetryAfterSeconds } from "@/lib/auth-error";
 import { EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS } from "@/lib/auth-config";
+import { PRICING_DISCOUNT_BASIS_POINTS, formatDiscountPercent } from "@/lib/pricing";
 import {
   getPasswordRequirements,
   getPasswordStrength,
@@ -474,6 +475,7 @@ export function RegisterForm({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [student, setStudent] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [nameError, setNameError] = useState("");
   const [emailError, setEmailError] = useState("");
@@ -511,12 +513,20 @@ export function RegisterForm({
 
     submitting.current = true;
     try {
-      const result = await authClient.signUp.email({
+      /*
+       * `student` is the sign-up-only additional field declared in src/lib/auth.ts. It travels in the
+       * same request as the credentials, so the account type is fixed at creation and no later form
+       * can raise it. The client is not typed from the server config, so the body is built in a
+       * variable rather than an inline literal.
+       */
+      const signUpBody = {
         name: name.trim(),
         email: email.trim(),
         password,
         callbackURL: `${window.location.origin}${redirectTo}`,
-      });
+        student,
+      };
+      const result = await authClient.signUp.email(signUpBody);
 
       if (result.error) {
         setMode("error");
@@ -623,6 +633,23 @@ export function RegisterForm({
         }}
         onBlur={() => setEmailError(email ? getEmailError(email) : "")}
       />
+      {/* The account type is collected once, here, because it is what the discount is decided from. */}
+      <label className="auth-choice">
+        <input
+          className="auth-choice__input"
+          type="checkbox"
+          name="studentAccount"
+          checked={student}
+          onChange={(event) => setStudent(event.currentTarget.checked)}
+        />
+        <span className="auth-choice__text">Register this account as a student account</span>
+      </label>
+      <p className="auth-hint">
+        Student accounts are charged{" "}
+        {formatDiscountPercent(PRICING_DISCOUNT_BASIS_POINTS.student)} less. Any other new account is
+        charged {formatDiscountPercent(PRICING_DISCOUNT_BASIS_POINTS["new-member"])} less on its first
+        membership. Your prices update as soon as the account exists.
+      </p>
     </>
   );
 

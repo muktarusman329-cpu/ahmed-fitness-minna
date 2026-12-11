@@ -8,18 +8,45 @@ const demoHarness = process.env.DEMO_E2E === "1";
 test.describe("seeded demo content", () => {
   test.skip(!demoHarness, "Run this suite with: npm run e2e:demo (isolated demo database).");
 
-  test("prices every published SAMPLE plan and links the call to action to it", async ({ page }) => {
+  test("prices every published plan and links the call to action to it", async ({ page }) => {
     await page.goto("/pricing");
 
-    await expect(page.locator(".pricing-plans__card")).toHaveCount(3);
+    await expect(page.locator(".pricing-plans__card")).toHaveCount(5);
     await expect(page.locator(".pricing-plans__plan-name")).toHaveText([
-      "SAMPLE Day Pass",
-      "SAMPLE Monthly Membership",
-      "SAMPLE Quarterly Membership",
+      "Daily Pass",
+      "Monthly Membership",
+      "Quarterly Membership",
+      "Student Semester",
+      "Annual Membership",
     ]);
-    await expect(page.locator(".pricing-plans__amount")).toHaveText(["₦2,500", "₦25,000", "₦65,000"]);
-    await expect(page.locator(".pricing-plans__period")).toHaveText(["/day", "/month", "/3 months"]);
-    await expect(page.locator(".pricing-plans__cta")).toHaveCount(3);
+    // Anonymous visitors see list prices, so no card may show a struck-through figure.
+    await expect(page.locator(".pricing-plans__amount")).toHaveText([
+      "₦1,000",
+      "₦25,000",
+      "₦75,000",
+      "₦75,000",
+      "₦300,000",
+    ]);
+    await expect(page.locator(".pricing-plans__period")).toHaveText([
+      "/day",
+      "/month",
+      "/3 months",
+      "/3 months",
+      "/12 months",
+    ]);
+    await expect(page.locator(".pricing-plans__cta")).toHaveCount(5);
+    await expect(page.locator(".pricing-plans__was")).toHaveCount(0);
+  });
+
+  test("gives the monthly plan the anchor treatment without duplicating it", async ({ page }) => {
+    await page.goto("/pricing");
+
+    await expect(page.locator(".pricing-plans__card.is-featured")).toHaveCount(1);
+    await expect(page.locator(".pricing-plans__card.is-featured")).toHaveAttribute(
+      "data-variant",
+      "month",
+    );
+    await expect(page.getByText("Most popular")).toBeVisible();
   });
 
   test("carries the selected plan from the join page into the enquiry interest", async ({ page }) => {
@@ -33,7 +60,7 @@ test.describe("seeded demo content", () => {
     await page.goto(`/join?plan=${monthlyId}`);
     await expect(page.locator('select[name="interest"]')).toHaveValue(monthlyId ?? "");
     await expect(page.locator('select[name="interest"] option:checked')).toHaveText(
-      "SAMPLE Monthly Membership",
+      "Monthly Membership",
     );
   });
 

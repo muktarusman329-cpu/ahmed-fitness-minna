@@ -5,10 +5,12 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { PricingPicker } from "@/components/ui/PricingPicker";
 import { Section } from "@/components/ui/Section";
 import { pageMetadata } from "@/lib/metadata";
-import { toEnquiryOptions, toPickerPlans } from "@/lib/plans";
+import { toEnquiryOptions } from "@/lib/plans";
+import { toPricedPlans } from "@/lib/pricing";
 import { getContent } from "@/server/content";
 import { getAuthActor } from "@/server/authz";
 import { getPublishedMembershipPlans } from "@/server/membership-service";
+import { getPricingTierForActor } from "@/server/pricing";
 
 type JoinPageProps = {
   searchParams: Promise<{ plan?: string | string[] }>;
@@ -34,7 +36,10 @@ export default async function JoinPage({ searchParams }: JoinPageProps) {
   const planIds = new Set(publishedPlans.map((plan) => plan._id.toHexString()));
   const selectedPlanId = requested && planIds.has(requested) ? requested : undefined;
 
-  const pickerPlans = toPickerPlans(publishedPlans);
+  // Same server-resolved tier the checkout will use, so this page cannot advertise a price the till
+  // will not honour.
+  const pricingTier = await getPricingTierForActor(actor);
+  const pickerPlans = toPricedPlans(publishedPlans, pricingTier);
   const enquiryOptions = toEnquiryOptions(publishedPlans);
   const defaultInterest =
     selectedPlanId ?? enquiryOptions[0]?.slug ?? "general-enquiry";
@@ -57,8 +62,9 @@ export default async function JoinPage({ searchParams }: JoinPageProps) {
       {pickerPlans.length > 0 ? (
         <PricingPicker
           plans={pickerPlans}
-          title={"Choose pricing plans\nthat suit your goals"}
-          description="Compare membership options and find the right fit for your goals."
+          tier={pricingTier}
+          title={"Choose your commitment"}
+          description="Every journey starts with a decision. Find the membership that matches your goals and start building a stronger you."
           ctaText="Get membership"
           planHrefs={planHrefs}
         />

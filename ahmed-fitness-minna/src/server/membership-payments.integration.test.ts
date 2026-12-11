@@ -904,3 +904,147 @@ describe("transaction capability", () => {
     expect(await db.collection("auditLogs").countDocuments()).toBe(0);
   }, 60_000);
 });
+
+/**
+ * The registration discount has to survive the whole money path: the same tier the marketing cards
+ * show is the amount Paystack is asked for, and nothing in the request may influence it.
+ */
+describe("registration discount at checkout", () => {
+  async function startCheckout(db: Db, memberId: string, planId: ObjectId, key: string, extra = {}) {
+    stubInitializeProvider();
+    return initializeMemberCheckout(
+      makeActor(memberId),
+      { planId: planId.toHexString(), idempotencyKey: key, ...extra },
+      db,
+    );
+  }
+
+  function storedPayment(db: Db, memberId: string, idempotencyKey?: string) {
+    return db
+      .collection("paymentTransactions")
+      .findOne(idempotencyKey ? { memberUserId: memberId, idempotencyKey } : { memberUserId: memberId });
+  }
+
+  function storedSubscription(db: Db, memberId: string, idempotencyKey?: string) {
+    return db
+      .collection("subscriptions")
+      .findOne(idempotencyKey ? { memberUserId: memberId, idempotencyKey } : { memberUserId: memberId });
+  }
+
+  async function declareStudent(db: Db, memberId: string, student: boolean): Promise<void> {
+    await db
+      .collection("user")
+      .updateOne({ _id: new ObjectId(memberId) }, { $set: { student } });
+  }
+
+  it("charges a student account the student rate and records the rate it used", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    await seedMember(db, memberId);
+    await declareStudent(db, memberId, true);
+    const planId = await seedPublishedPlan(db);
+
+    await startCheckout(db, memberId, planId, "33333333-3333-4333-8333-333333333333");
+
+    const payment = await storedPayment(db, memberId);
+    expect(payment?.amountKobo).toBe(2_000_000);
+    expect(payment?.currency).toBe("NGN");
+
+    const subscription = await storedSubscription(db, memberId);
+    expect(subscription?.planSnapshot).toMatchObject({
+      priceNaira: 20_000,
+      basePriceNaira: 25_000,
+      pricingTier: "student",
+      discountPercent: 20,
+    });
+    // The snapshot price and the charged amount can never disagree, because one derives from the other.
+    expect(subscription?.amountKobo).toBe(subscription?.planSnapshot.priceNaira * 100);
+  }, 60_000);
+
+  it("charges a fresh non-student account the joining rate", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    await seedMember(db, memberId);
+    await declareStudent(db, memberId, false);
+    const planId = await seedPublishedPlan(db);
+
+    await startCheckout(db, memberId, planId, "44444444-4444-4444-8444-444444444444");
+
+    expect((await storedPayment(db, memberId))?.amountKobo).toBe(2_250_000);
+    expect((await storedSubscription(db, memberId))?.planSnapshot).toMatchObject({
+      pricingTier: "new-member",
+      discountPercent: 10,
+    });
+  }, 60_000);
+
+  it("spends the joining rate after the first activated membership", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    await seedMember(db, memberId);
+    await declareStudent(db, memberId, false);
+    const now = new Date();
+    await db.collection("subscriptions").insertOne({
+      gymId: GYM_ID,
+      memberUserId: memberId,
+      memberProfileId: new ObjectId(),
+      planId: new ObjectId(),
+      planSnapshot,
+      paymentReference: makeReference(),
+      idempotencyKey: "55555555-5555-4555-8555-555555555555",
+      status: "active",
+      amountKobo: 2_500_000,
+      currency: "NGN",
+      startsAt: now,
+      expiresAt: new Date(now.getTime() + 40 * 86_400_000),
+      activatedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const planId = await seedPublishedPlan(db);
+
+    await startCheckout(db, memberId, planId, "66666666-6666-4666-8666-666666666666");
+
+    // Logging in again must not re-mint a discount, so this is the list price.
+    const paid = await storedPayment(db, memberId, "66666666-6666-4666-8666-666666666666");
+    expect(paid?.amountKobo).toBe(2_500_000);
+    const renewed = await storedSubscription(db, memberId, "66666666-6666-4666-8666-666666666666");
+    expect(renewed?.planSnapshot).toMatchObject({
+      pricingTier: "standard",
+      discountPercent: 0,
+    });
+  }, 60_000);
+
+  it("refuses a price or percentage submitted with the checkout request", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    await seedMember(db, memberId);
+    await declareStudent(db, memberId, false);
+    const planId = await seedPublishedPlan(db);
+
+    // The checkout schema is strict, so a body cannot even carry a rate — let alone set one.
+    await expect(
+      startCheckout(db, memberId, planId, "77777777-7777-4777-8777-777777777777", {
+        priceNaira: 1,
+        discountPercent: 95,
+        pricingTier: "student",
+      }),
+    ).rejects.toThrow(/Unrecognized keys/);
+    expect(await storedPayment(db, memberId)).toBeNull();
+  }, 60_000);
+
+  it("shows the member workspace the price the checkout actually charged", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    await seedMember(db, memberId);
+    await declareStudent(db, memberId, true);
+    const planId = await seedPublishedPlan(db);
+
+    const membership = await getMemberMembershipData(makeActor(memberId), db);
+    const card = membership.plans.find((entry) => entry.id === planId.toHexString());
+    expect(card).toMatchObject({ priceNaira: 20_000, basePriceNaira: 25_000, discountPercent: 20 });
+
+    await startCheckout(db, memberId, planId, "88888888-8888-4888-8888-888888888888");
+    const payment = await storedPayment(db, memberId);
+    expect(payment?.amountKobo).toBe((card?.priceNaira ?? 0) * 100);
+  }, 60_000);
+});

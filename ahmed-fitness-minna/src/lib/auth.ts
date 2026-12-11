@@ -239,6 +239,20 @@ function createAuthInstance() {
       updateAge: 60 * 60 * 12,
       freshAge: 60 * 15,
     },
+    // `student` records the account type chosen once, at registration, and is the only input the
+    // student price is derived from. `required: false` with no default is deliberate: an account
+    // created before this field existed, a social sign-up or a staff-provisioned login leaves it
+    // absent, and an absent answer cannot buy a discount. It is an input field, so the profile
+    // screens cannot rewrite it and a member cannot convert a standard account into a student one.
+    user: {
+      additionalFields: {
+        student: {
+          type: "boolean",
+          required: false,
+          input: true,
+        },
+      },
+    },
     // Password-reset and email-verification identifiers are stored as SHA-256
     // hashes, so a database read does not expose usable links. Better Auth
     // applies the same transform on lookup, so no workflow changes are needed.

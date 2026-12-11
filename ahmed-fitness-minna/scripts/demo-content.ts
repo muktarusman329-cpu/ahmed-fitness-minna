@@ -553,15 +553,22 @@ export const demoSiteContent = {
   trainers: demoGymConfig.trainers,
 };
 
+/**
+ * The gym's published lineup. Names, durations and prices are the rates the owner supplied; benefits
+ * stay marked as sample text because only the gym can confirm what a membership includes, and the two
+ * plans with nothing confirmed deliberately ship an empty list so the cards prove the no-benefits path.
+ *
+ * Seeded ids are positional (see scripts/seed-demo.ts), so reorder this list only together with the
+ * assertions in e2e/demo-content.spec.ts.
+ */
 export const demoPlans: Array<MembershipPlanInput & { status: "published" }> = [
   {
-    name: "SAMPLE Day Pass",
-    description:
-      "SAMPLE CONTENT — A one-day demo pass. Price and access rules are fictional and must be replaced.",
-    priceNaira: 2_500,
+    name: "Daily Pass",
+    description: "",
+    priceNaira: 1_000,
     duration: 1,
     durationUnit: "day",
-    benefits: ["SAMPLE: One day of gym access", "SAMPLE: Locker use", "SAMPLE: Induction not included"],
+    benefits: ["SAMPLE: One day of gym access"],
     accessRestrictions: {
       allowedWeekdays: [],
       timeWindows: [],
@@ -572,9 +579,8 @@ export const demoPlans: Array<MembershipPlanInput & { status: "published" }> = [
     status: "published",
   },
   {
-    name: "SAMPLE Monthly Membership",
-    description:
-      "SAMPLE CONTENT — A monthly demo membership. Price and benefits are fictional and must be replaced.",
+    name: "Monthly Membership",
+    description: "",
     priceNaira: 25_000,
     duration: 1,
     durationUnit: "month",
@@ -589,10 +595,9 @@ export const demoPlans: Array<MembershipPlanInput & { status: "published" }> = [
     status: "published",
   },
   {
-    name: "SAMPLE Quarterly Membership",
-    description:
-      "SAMPLE CONTENT — A three-month demo membership. Price and benefits are fictional and must be replaced.",
-    priceNaira: 65_000,
+    name: "Quarterly Membership",
+    description: "",
+    priceNaira: 75_000,
     duration: 3,
     durationUnit: "month",
     benefits: ["SAMPLE: Unlimited gym access", "SAMPLE: Group classes", "SAMPLE: Quarterly check-in"],
@@ -603,6 +608,39 @@ export const demoPlans: Array<MembershipPlanInput & { status: "published" }> = [
       allowedFacilityIds: [],
     },
     displayOrder: 30,
+    status: "published",
+  },
+  {
+    name: "Student Semester",
+    description: "",
+    priceNaira: 75_000,
+    duration: 3,
+    durationUnit: "month",
+    // Nothing has been confirmed about what a student plan includes, so nothing is claimed here.
+    benefits: [],
+    accessRestrictions: {
+      allowedWeekdays: [],
+      timeWindows: [],
+      timezone: "",
+      allowedFacilityIds: [],
+    },
+    displayOrder: 40,
+    status: "published",
+  },
+  {
+    name: "Annual Membership",
+    description: "",
+    priceNaira: 300_000,
+    duration: 12,
+    durationUnit: "month",
+    benefits: [],
+    accessRestrictions: {
+      allowedWeekdays: [],
+      timeWindows: [],
+      timezone: "",
+      allowedFacilityIds: [],
+    },
+    displayOrder: 50,
     status: "published",
   },
 ];
