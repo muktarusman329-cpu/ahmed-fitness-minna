@@ -288,10 +288,12 @@ panels drive theirs from `.cms-link-button` — checkboxes and radios inside the
 the six single-character OTP inputs, full-surface dismiss scrims, carousel indicator dots, and
 the fixed-position controls that own their own geometry (`BackToTop`, the attendance camera
 overlay, the gallery tile and lightbox chrome) where the shared min-height and hover-lift would
-move the artwork. Two auth controls stay raw too: `.auth-oauth-button` submits a native POST to
-the OAuth endpoint, and `.auth-password-toggle` sits absolutely inside its `.auth-field` — the
+move the artwork. Three auth controls stay raw too: `.auth-oauth-button` submits a native POST to
+the OAuth endpoint, `.auth-password-toggle` sits absolutely inside its `.auth-field` — the
 same toggle `AdminSecuritySettings` renders for its own password fields, so both files are
-listed as exceptions rather than one drifting from the other.
+listed as exceptions rather than one drifting from the other — and `.auth-choice` is the
+student-account checkbox on the details step, a native `input[type=checkbox]` inside the `<label>`
+that names it, which the shared field primitives do not offer.
 The dashboard navigation chrome is in the same geometry-owning family — `admin-sidebar__scrim`,
 `admin-sidebar__mobile-close`, `admin-topbar__menu`, `admin-topbar__collapse`, the
 `__scrim` / `__menu` pair in `RoleWorkspaceShell` and `MemberWorkspaceShell`, and the

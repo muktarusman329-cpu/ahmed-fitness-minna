@@ -4,6 +4,7 @@ import { ToastProvider } from "@/components/ui/ToastProvider";
 import { getPublishedMembershipPlans } from "@/server/membership-service";
 import { getContent } from "@/server/content";
 import { getAuthActor } from "@/server/authz";
+import { getPricingTierForActor } from "@/server/pricing";
 import { makePlan, makeSiteContent } from "@/test/site-content";
 import { renderPage } from "@/test/render-page";
 import JoinPage from "./page";
@@ -23,6 +24,8 @@ vi.mock("@/server/authz", async () => {
   return { ...actual, getAuthActor: vi.fn() };
 });
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+// The tier is a server read over account records; these page tests supply it directly.
+vi.mock("@/server/pricing", () => ({ getPricingTierForActor: vi.fn() }));
 
 const plans = [
   makePlan("64b000000000000000000001", {
@@ -46,9 +49,14 @@ const legal = {
 
 async function render(
   searchParams: { plan?: string } = {},
-  options: { leadFormEnabled?: boolean; actor?: { role: string; userId: string } | null; published?: boolean } = {},
+  options: {
+    leadFormEnabled?: boolean;
+    actor?: { role: string; userId: string } | null;
+    published?: boolean;
+    tier?: "student" | "new-member" | "standard";
+  } = {},
 ) {
-  const { leadFormEnabled = true, actor = null, published = true } = options;
+  const { leadFormEnabled = true, actor = null, published = true, tier = "standard" } = options;
   vi.mocked(getPublishedMembershipPlans).mockResolvedValue((published ? plans : []) as never);
   vi.mocked(getContent).mockResolvedValue(
     makeSiteContent({
@@ -64,6 +72,7 @@ async function render(
     }),
   );
   vi.mocked(getAuthActor).mockResolvedValue(actor as never);
+  vi.mocked(getPricingTierForActor).mockResolvedValue(tier);
   const element = await JoinPage({ searchParams: Promise.resolve(searchParams) });
   return renderPage(createElement(ToastProvider, null, element));
 }
@@ -131,5 +140,34 @@ describe("/join membership and enquiry", () => {
     expect(html).not.toContain("Send request");
     expect(html).not.toContain("pricing-plans");
     expect(html).not.toMatch(/₦\d/);
+  });
+
+  it("shows a visitor list prices and explains the discount without implying it applies", async () => {
+    const html = await render();
+
+    expect(html).toContain("₦25,000");
+    expect(html).toContain("Standard rates");
+    expect(html).toContain('data-applied="false"');
+    expect(html).not.toContain("pricing-plans__was");
+    expect(html).not.toContain("₦20,000");
+  });
+
+  it("shows a signed-in account the price its own tier resolves to", async () => {
+    const student = await render(
+      {},
+      { actor: { role: "Member", userId: "member-1" }, tier: "student" },
+    );
+    expect(student).toContain("₦20,000");
+    expect(student).toContain("Student discount");
+    expect(student).toContain('data-applied="true"');
+
+    const joiner = await render(
+      {},
+      { actor: { role: "Member", userId: "member-2" }, tier: "new-member" },
+    );
+    expect(joiner).toContain("₦22,500");
+    expect(joiner).toContain("New member discount");
+    // Only one rate is ever in play.
+    expect(joiner).not.toContain("₦20,000");
   });
 });

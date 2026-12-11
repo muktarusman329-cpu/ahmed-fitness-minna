@@ -77,13 +77,50 @@ test.describe("identity pages", () => {
     const request = await requestPromise;
     const dashboardUrl = new URL("/dashboard", page.url()).href;
 
+    // The exact-equality assertion is what proves the claim in the test name: nothing beyond the
+    // declared sign-up fields leaves the browser, so no role, tier or price can be smuggled along.
+    // `student` is the account-type declaration and defaults to false when the box is left alone.
     expect(request.postDataJSON()).toEqual({
       name: "Ada Okafor",
       email: "ada@example.com",
       password: "Long-secure-Password1!",
       callbackURL: dashboardUrl,
+      student: false,
     });
     await expect(page).toHaveURL(/\/dashboard$/);
+  });
+
+  test("sends the student declaration when the account type is chosen at registration", async ({ page }) => {
+    await page.route("**/api/auth/sign-up/email", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          token: "test-session",
+          user: { id: "created-member", emailVerified: false },
+        }),
+      }),
+    );
+    await page.route("**/dashboard**", (route) =>
+      route.fulfill({ status: 200, contentType: "text/html", body: "<main>Member dashboard</main>" }),
+    );
+
+    await startRegistration(page);
+    await page.getByLabel("Full name").fill("Ada Okafor");
+    await page.getByLabel("Email address").fill("ada@example.com");
+    await page.getByLabel("Register this account as a student account").check();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+    await page.getByLabel("Password", { exact: true }).fill("Long-secure-Password1!");
+    await page.getByLabel("Confirm password", { exact: true }).fill("Long-secure-Password1!");
+
+    const requestPromise = page.waitForRequest("**/api/auth/sign-up/email");
+    await page.getByRole("button", { name: "Create member account" }).click();
+    const body = (await requestPromise).postDataJSON();
+    expect(body).toMatchObject({ student: true });
+    expect(body).not.toHaveProperty("role");
+    expect(body).not.toHaveProperty("discountPercent");
+    expect(body).not.toHaveProperty("pricingTier");
   });
 
   test("does not submit an 8-to-11 character password under the existing server policy", async ({ page }) => {

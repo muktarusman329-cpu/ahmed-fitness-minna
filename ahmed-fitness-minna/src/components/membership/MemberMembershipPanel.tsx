@@ -12,6 +12,7 @@ import { Table } from "@/components/ui/Table";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { ArrowRightIcon } from "@/components/ui/Icons";
 import { formatNaira } from "@/lib/format";
+import { discountLabelFor } from "@/lib/pricing";
 
 type Props = { initialData: MemberMembershipData };
 
@@ -235,7 +236,20 @@ export function MemberMembershipPanel({ initialData }: Props) {
               <article className="member-plan-card" key={plan.id}>
                 <div className="member-plan-card__heading">
                   <h3>{plan.name}</h3>
-                  <strong>{formatNaira(plan.priceNaira)}</strong>
+                  <div className="member-plan-card__pricing">
+                    {plan.discountPercent ? (
+                      <p className="member-plan-card__was">
+                        <span className="sr-only">List price </span>
+                        <s>{formatNaira(plan.basePriceNaira ?? plan.priceNaira)}</s>
+                      </p>
+                    ) : null}
+                    <strong>{formatNaira(plan.priceNaira)}</strong>
+                    {discountLabelFor(plan.pricingTier, plan.discountPercent) ? (
+                      <p className="member-plan-card__saving">
+                        {plan.discountPercent}% {discountLabelFor(plan.pricingTier, plan.discountPercent)}
+                      </p>
+                    ) : null}
+                  </div>
                 </div>
                 <p className="member-plan-card__duration">
                   {plan.duration} {plan.durationUnit}{plan.duration === 1 ? "" : "s"}

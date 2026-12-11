@@ -62,9 +62,27 @@ describe("registration first step", () => {
     expect(html.match(/<button\b/g)).toHaveLength(2);
     expect(html).toMatch(/<button[^>]*class="btn btn--primary auth-submit"/);
     // The two text controls come from `TextInput`, so they inherit its label and error wiring.
-    expect(html.match(/<input\b/g)).toHaveLength(2);
+    expect(html.match(/<input\b(?![^>]*type="checkbox")/g)).toHaveLength(2);
+    // The only raw control on the step is the student-account declaration, and DESIGN.md rule 1
+    // allows it solely as a checkbox inside the <label> that names it.
+    expect(html.match(/<input\b/g)).toHaveLength(3);
+    expect(html).toMatch(
+      /<label class="auth-choice">\s*<input[^>]*type="checkbox"[^>]*name="studentAccount"/,
+    );
+    expect(html).toContain("Register this account as a student account");
     expect(html).toContain('for="register-name"');
     expect(html).toContain('for="register-email"');
+  });
+
+  it("states both discounts in the sentence under the declaration", () => {
+    const html = renderRegister();
+
+    // Whitespace that contains a newline is dropped at a `{expression}` boundary, so a percent
+    // rendered from a helper and the word after it on the next source line fuse into "20%less".
+    expect(html).toContain(
+      "Student accounts are charged 20% less. Any other new account is charged 10% less on its first membership. Your prices update as soon as the account exists.",
+    );
+    expect(html).not.toContain("%less");
   });
 
   it("adverts Google as available only when it is configured", () => {

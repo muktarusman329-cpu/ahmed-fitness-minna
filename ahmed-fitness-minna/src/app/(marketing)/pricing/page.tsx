@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { CtaBand } from "@/components/ui/CtaBand";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FaqList } from "@/components/ui/FaqList";
@@ -6,9 +7,11 @@ import { PricingPicker } from "@/components/ui/PricingPicker";
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { pageMetadata } from "@/lib/metadata";
-import { toPickerPlans } from "@/lib/plans";
+import { toPricedPlans } from "@/lib/pricing";
 import { getContent } from "@/server/content";
+import { getAuthActor } from "@/server/authz";
 import { getPublishedMembershipPlans } from "@/server/membership-service";
+import { getPricingTierForActor } from "@/server/pricing";
 
 export async function generateMetadata() {
   const content = await getContent();
@@ -20,10 +23,16 @@ export async function generateMetadata() {
 }
 
 export default async function PricingPage() {
-  const [content, plans] = await Promise.all([getContent(), getPublishedMembershipPlans()]);
+  const [content, plans, actor] = await Promise.all([
+    getContent(),
+    getPublishedMembershipPlans(),
+    getAuthActor(await headers()),
+  ]);
 
-  // Published database plans are the only public plan source.
-  const pickerPlans = toPickerPlans(plans);
+  // Published database plans are the only public plan source. The tier comes from the same server
+  // rules the checkout applies, so a logged-in member sees the price they will actually be charged.
+  const pricingTier = await getPricingTierForActor(actor);
+  const pickerPlans = toPricedPlans(plans, pricingTier);
 
   return (
     <>
@@ -36,8 +45,10 @@ export default async function PricingPage() {
         <>
           <PricingPicker
             plans={pickerPlans}
-            title={"Choose pricing plans\nthat suit your goals"}
-            description="Compare membership options and find the right fit for your goals."
+            tier={pricingTier}
+            eyebrow="Membership"
+            title={"Choose your\ncommitment."}
+            description="Every journey starts with a decision. Find the membership that matches your goals and start building a stronger you."
             ctaText="Get membership"
           />
           <div className="container pricing-page__note">

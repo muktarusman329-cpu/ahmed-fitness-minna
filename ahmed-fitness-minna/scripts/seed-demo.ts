@@ -125,13 +125,20 @@ async function main() {
   );
 
   const planCollection = db.collection("membershipPlans");
-  const planIds = [
-    "64f000000000000000000001",
-    "64f000000000000000000002",
-    "64f000000000000000000003",
-  ];
+  // One stable id per demo plan, so a re-run replaces the same rows instead of adding duplicates and
+  // the lineup can grow without a second list being kept in step.
+  const planIds = demoPlans.map(
+    (_, index) => `64f0000000000000000000${String(index + 1).padStart(2, "0")}`,
+  );
+  const planObjectIds = planIds.map((id) => ObjectId.createFromHexString(id));
+  // Only rows this script itself tagged are removed, so a plan the gym authored is never touched.
+  await planCollection.deleteMany({
+    gymId: identity.GYM_ID,
+    demoSeed: DEMO_SEED_TAG,
+    _id: { $nin: planObjectIds },
+  });
   for (const [index, plan] of demoPlans.entries()) {
-    const planId = ObjectId.createFromHexString(planIds[index]);
+    const planId = planObjectIds[index];
     await planCollection.replaceOne(
       { _id: planId, gymId: identity.GYM_ID },
       {

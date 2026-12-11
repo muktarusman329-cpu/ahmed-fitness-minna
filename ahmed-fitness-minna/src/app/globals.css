@@ -15352,6 +15352,33 @@ input.faq-searchable__search-input {
   font-size: 15px;
 }
 
+/* The workspace repeats the pricing section's treatment so a member is shown one price story twice
+   rather than two different figures: the list price struck, then the amount checkout will charge. */
+.member-plan-card__pricing {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.member-plan-card__was {
+  margin: 0;
+  color: var(--color-secondary-text);
+  font-size: 11px;
+  font-variant-numeric: var(--type-numerals);
+}
+
+.member-plan-card__saving {
+  margin: 0;
+  color: var(--color-accent-text);
+  font-family: var(--type-label-family);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .member-plan-card__duration {
   margin: 0;
   color: var(--color-secondary-text);
@@ -17980,6 +18007,34 @@ input.faq-searchable__search-input {
 .auth-switch {
   font-family: var(--type-supporting-family);
   font-weight: var(--type-supporting-weight);
+}
+
+/* The student-account declaration on registration. Kept as a native checkbox inside its labelling
+   <label>, matching the accepted exception in DESIGN.md rule 1, so focus and hit area stay free and
+   no second control primitive enters the auth forms. */
+.auth-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 4px 0 0;
+  color: var(--color-text);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.auth-choice__input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.auth-choice__input:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 3px;
 }
 
 /* Numerals role: money, counts, dates and table cells, so columns stay aligned and two

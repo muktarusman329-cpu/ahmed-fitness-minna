@@ -3,7 +3,6 @@ import {
   formatPlanDuration,
   getLeadInterests,
   toEnquiryOptions,
-  toPickerPlans,
   type PublishedPlanLike,
 } from "./plans";
 
@@ -23,21 +22,6 @@ describe("published plan mapping", () => {
   it("formats singular and plural durations", () => {
     expect(formatPlanDuration({ duration: 1, durationUnit: "month" })).toBe("1 month");
     expect(formatPlanDuration({ duration: 3, durationUnit: "month" })).toBe("3 months");
-  });
-
-  it("maps a published plan into the public picker shape", () => {
-    expect(toPickerPlans([publishedPlan()])).toEqual([
-      {
-        slug: "plan-object-id",
-        name: "Monthly membership",
-        priceNaira: 15000,
-        billingPeriod: "1 month",
-        features: ["Gym floor access"],
-        highlighted: false,
-        plateCount: 2,
-        plateTone: "primary",
-      },
-    ]);
   });
 
   it("maps enquiry options and validates against published plan ids", () => {
