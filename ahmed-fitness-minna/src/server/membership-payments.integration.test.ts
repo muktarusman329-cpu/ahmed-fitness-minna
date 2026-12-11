@@ -5,7 +5,9 @@ import { MongoMemoryReplSet } from "mongodb-memory-server";
 
 import type { AuthActor } from "@/lib/authorization";
 import { ensureDatabaseIndexGroup } from "@/lib/database-initialization";
+import { priceForTier } from "@/lib/pricing";
 import { GYM_ID } from "@/server/identity";
+import { resolvePricingTier } from "@/server/pricing";
 import {
   initializeMemberCheckout,
   processPaystackWebhookEvent,
@@ -1046,5 +1048,73 @@ describe("registration discount at checkout", () => {
     await startCheckout(db, memberId, planId, "88888888-8888-4888-8888-888888888888");
     const payment = await storedPayment(db, memberId);
     expect(payment?.amountKobo).toBe((card?.priceNaira ?? 0) * 100);
+  }, 60_000);
+
+  it("scenario 3 — charges a returning student the list price for the next membership", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    await seedMember(db, memberId);
+    await declareStudent(db, memberId, true);
+    const now = new Date();
+    await db.collection("subscriptions").insertOne({
+      gymId: GYM_ID,
+      memberUserId: memberId,
+      memberProfileId: new ObjectId(),
+      planId: new ObjectId(),
+      planSnapshot,
+      paymentReference: makeReference(),
+      idempotencyKey: "99999999-9999-4999-8999-999999999991",
+      status: "expired",
+      amountKobo: 2_000_000,
+      currency: "NGN",
+      startsAt: new Date(now.getTime() - 90 * 86_400_000),
+      expiresAt: new Date(now.getTime() - 86_400_000),
+      activatedAt: new Date(now.getTime() - 90 * 86_400_000),
+      createdAt: now,
+      updatedAt: now,
+    });
+    const planId = await seedPublishedPlan(db);
+
+    await startCheckout(db, memberId, planId, "99999999-9999-4999-8999-999999999992");
+
+    const paid = await storedPayment(db, memberId, "99999999-9999-4999-8999-999999999992");
+    expect(paid?.amountKobo).toBe(2_500_000);
+    const renewed = await storedSubscription(db, memberId, "99999999-9999-4999-8999-999999999992");
+    expect(renewed?.planSnapshot).toMatchObject({
+      pricingTier: "standard",
+      discountPercent: 0,
+      basePriceNaira: 25_000,
+    });
+  }, 60_000);
+
+  it("scenario 8 — charges exactly the price the public cards resolve for the same account", async () => {
+    // `/pricing` and `/join` show `priceForTier(publishedPrice, resolvePricingTier(db, userId))`. This
+    // runs that same pair against a real database and compares it to what Paystack is asked for.
+    const cases = [
+      { student: true, amountKobo: 2_000_000, tier: "student", key: "aaaaaaaa-aaaa-4aaa-8aaa-0000000000e1" },
+      {
+        student: false,
+        amountKobo: 2_250_000,
+        tier: "new-member",
+        key: "aaaaaaaa-aaaa-4aaa-8aaa-0000000000e2",
+      },
+    ] as const;
+
+    for (const testCase of cases) {
+      const db = freshDb();
+      const memberId = new ObjectId().toHexString();
+      await seedMember(db, memberId);
+      await declareStudent(db, memberId, testCase.student);
+      const planId = await seedPublishedPlan(db);
+
+      const tier = await resolvePricingTier(db, memberId);
+      expect(tier).toBe(testCase.tier);
+      const displayed = priceForTier(25_000, tier).priceNaira;
+
+      await startCheckout(db, memberId, planId, testCase.key);
+      const payment = await storedPayment(db, memberId, testCase.key);
+      expect(displayed * 100).toBe(testCase.amountKobo);
+      expect(payment?.amountKobo).toBe(displayed * 100);
+    }
   }, 60_000);
 });

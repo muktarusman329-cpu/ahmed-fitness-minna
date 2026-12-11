@@ -88,6 +88,11 @@ const state = vi.hoisted(() => ({
           };
         };
         hooks?: {
+          before?: (context: {
+            path?: string;
+            body: Record<string, unknown>;
+            query?: Record<string, unknown>;
+          }) => Promise<unknown>;
           after?: (context: {
             path?: string;
             context: { responseHeaders?: Headers };
@@ -112,7 +117,17 @@ vi.mock("better-auth", () => ({
   },
 }));
 vi.mock("better-auth/api", () => ({
-  APIError: class extends Error {},
+  // Faithful to the real signature, which takes the status first and the message inside the body, so
+  // a test can assert on what the API actually returns to the browser.
+  APIError: class extends Error {
+    constructor(
+      status: string,
+      body?: { message?: string },
+    ) {
+      super(body?.message ?? status);
+      this.name = "APIError";
+    }
+  },
   createAuthMiddleware: (handler: unknown) => handler,
 }));
 vi.mock("better-auth/next-js", () => ({
@@ -787,5 +802,49 @@ describe("sessions a server-side sign-up creates", () => {
       after?.({ path: "/sign-in/email", context: { responseHeaders: signIn } }),
     );
     expect(signIn.get("set-cookie")).toContain("invited-token");
+  });
+});
+
+describe("the account type a price is decided from", () => {
+  async function runBefore(context: { path: string; body: Record<string, unknown> }) {
+    const options = await configuredOptions();
+    const before = options.hooks?.before;
+    expect(before).toBeTypeOf("function");
+    await before?.(context);
+  }
+
+  it("refuses a self-service rewrite after the account exists", async () => {
+    // `input: true` is what lets the sign-up form carry `student`, and Better Auth offers every input
+    // field on `/update-user` too. Without this refusal a member could convert their ten percent
+    // joining rate into the twenty percent student rate at will.
+    await expect(
+      runBefore({ path: "/update-user", body: { name: "Ada Okafor", student: true } }),
+    ).rejects.toThrow(/cannot be changed after registration/);
+  });
+
+  it("refuses the downgrade too, so the rule is about the field rather than the direction", async () => {
+    await expect(
+      runBefore({ path: "/update-user", body: { student: false } }),
+    ).rejects.toThrow(/cannot be changed after registration/);
+  });
+
+  it("still accepts the declaration on the path that decides it", async () => {
+    await expect(
+      runBefore({
+        path: "/sign-up/email",
+        body: {
+          name: "Ada Okafor",
+          email: "ada@example.com",
+          password: "Long-secure-Password1!",
+          student: true,
+        },
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("leaves a profile update that says nothing about the account type alone", async () => {
+    await expect(
+      runBefore({ path: "/update-user", body: { name: "Ada Okafor" } }),
+    ).resolves.toBeUndefined();
   });
 });

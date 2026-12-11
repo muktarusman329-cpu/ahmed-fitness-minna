@@ -242,8 +242,10 @@ function createAuthInstance() {
     // `student` records the account type chosen once, at registration, and is the only input the
     // student price is derived from. `required: false` with no default is deliberate: an account
     // created before this field existed, a social sign-up or a staff-provisioned login leaves it
-    // absent, and an absent answer cannot buy a discount. It is an input field, so the profile
-    // screens cannot rewrite it and a member cannot convert a standard account into a student one.
+    // absent, and an absent answer cannot buy a discount. `input: true` is only what lets the
+    // sign-up form carry it — Better Auth accepts any input field on `/update-user` too, so the
+    // self-service write is refused in the before-hook below. An admin correction, when the gym
+    // wants one, belongs on an audited server-side path rather than back on this one.
     user: {
       additionalFields: {
         student: {
@@ -323,6 +325,15 @@ function createAuthInstance() {
     ],
     hooks: {
       before: createAuthMiddleware(async (context) => {
+        // The account type is decided at registration and is worth money. `input: true` is what lets
+        // the sign-up form carry it, and Better Auth exposes every input field on `/update-user` as
+        // well, so without this guard a member could turn a ten percent joining discount into a
+        // twenty percent student one whenever they liked.
+        if (context.path === "/update-user" && "student" in context.body) {
+          throw new APIError("BAD_REQUEST", {
+            message: "The account type cannot be changed after registration.",
+          });
+        }
         const password =
           context.path === "/sign-up/email"
             ? context.body.password
