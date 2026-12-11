@@ -281,14 +281,17 @@ What this audit closed, and what it deliberately left for the brand owner:
 Accepted exceptions to rule 1, each still needing a label and the documented ids:
 `type="hidden"` payloads, the `aria-hidden` honeypot `website` inputs in `LeadForm` and
 `NewsletterForm` (`tabIndex={-1}`, never a real control), `type="file"` pickers driven by a
-styled button (`.visually-hidden`,
-including the `--cm-pick` camera pickers), checkboxes and radios inside their labelling
+styled control — `ProfilePictureCard` wraps its input in a `<label>` that carries the `.btn`
+chrome and a clipped-but-focusable input, so keyboard users can still reach the picker; the CMS
+panels drive theirs from `.cms-link-button` — checkboxes and radios inside their labelling
 `<label>`, the combobox/listbox pair in `GlobalSearch` and its `admin-search__option` results,
 the six single-character OTP inputs, full-surface dismiss scrims, carousel indicator dots, and
 the fixed-position controls that own their own geometry (`BackToTop`, the attendance camera
 overlay, the gallery tile and lightbox chrome) where the shared min-height and hover-lift would
 move the artwork. Two auth controls stay raw too: `.auth-oauth-button` submits a native POST to
-the OAuth endpoint, and `.auth-password-toggle` sits absolutely inside its `.auth-field`.
+the OAuth endpoint, and `.auth-password-toggle` sits absolutely inside its `.auth-field` — the
+same toggle `AdminSecuritySettings` renders for its own password fields, so both files are
+listed as exceptions rather than one drifting from the other.
 The dashboard navigation chrome is in the same geometry-owning family — `admin-sidebar__scrim`,
 `admin-sidebar__mobile-close`, `admin-topbar__menu`, `admin-topbar__collapse`, the
 `__scrim` / `__menu` pair in `RoleWorkspaceShell` and `MemberWorkspaceShell`, and the

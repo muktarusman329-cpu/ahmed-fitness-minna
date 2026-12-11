@@ -4,8 +4,8 @@ import { buildManifest, PWA_ICONS } from "./manifest";
 
 function content(overrides: Record<string, unknown> = {}): SiteContent {
   return {
-    brand: { name: "AHMED FITNESS", shortName: "AHMED", tagline: "Train hard", favicon: "/x.png" },
-    seo: { title: "AHMED FITNESS", description: "Strength training in Minna." },
+    brand: { name: "LAMAR FITNESS", shortName: "LAMAR", tagline: "Train hard", favicon: "/x.png" },
+    seo: { title: "LAMAR FITNESS", description: "Strength training in Minna." },
     theme: { tokens: { primary: "#101010", accent: "#E02020" } },
     ...overrides,
   } as unknown as SiteContent;
@@ -16,8 +16,8 @@ describe("buildManifest", () => {
     const manifest = buildManifest(content());
 
     expect(manifest).toMatchObject({
-      name: "AHMED FITNESS",
-      short_name: "AHMED",
+      name: "LAMAR FITNESS",
+      short_name: "LAMAR",
       description: "Strength training in Minna.",
     });
   });

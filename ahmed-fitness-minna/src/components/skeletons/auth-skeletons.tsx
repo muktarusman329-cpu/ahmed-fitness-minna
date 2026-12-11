@@ -34,36 +34,6 @@ function AuthCardSkeleton({
   );
 }
 
-export function AuthScreenSkeleton({
-  name,
-  label,
-  children,
-}: {
-  name: string;
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <main className="auth-screen" data-shell="auth" aria-busy="true">
-      <div className="auth-screen__media" aria-hidden="true">
-        <SkBlock className="sk-fill sk-auth-media" />
-      </div>
-      <div className="auth-screen__veil" aria-hidden="true" />
-      <header className="auth-screen__bar" aria-hidden="true">
-        <SkBlock className="sk-block" style={{ width: 150, height: 34 }} />
-        <SkLine className="sk-line--sm" style={{ width: 132 }} />
-      </header>
-      <div className="auth-screen__stage">
-        <div className="auth-screen__content">
-          <AuthCardSkeleton name={name} label={label}>
-            {children}
-          </AuthCardSkeleton>
-        </div>
-      </div>
-    </main>
-  );
-}
-
 function AuthSubmit({ width = "100%" }: { width?: string | number }) {
   return <SkBlock className="sk-button" style={{ width, height: 52 }} />;
 }
@@ -186,23 +156,5 @@ export function VerifyEmailSkeleton() {
       <AuthSubmit />
       <AuthSwitchSkeleton />
     </AuthCardSkeleton>
-  );
-}
-
-export function AdminSecuritySkeleton() {
-  return (
-    <AuthScreenSkeleton name="admin-security" label="Loading security setup">
-      <div style={{ display: "flex", justifyContent: "center" }}>
-        <SkBlock className="sk-block" style={{ width: 172, height: 172 }} />
-      </div>
-      <SkLine style={{ width: "96%" }} />
-      <SkLine className="sk-line--sm" style={{ width: "82%" }} />
-      <SkStack gap={9}>
-        <SkLine className="sk-line--sm" style={{ width: 122 }} />
-        <SkBlock className="sk-input" style={{ height: 52 }} />
-      </SkStack>
-      <AuthSubmit />
-      <SkLine className="sk-line--sm" style={{ width: 140 }} />
-    </AuthScreenSkeleton>
   );
 }

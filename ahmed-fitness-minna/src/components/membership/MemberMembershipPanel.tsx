@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import type { MemberMembershipData, MemberSubscriptionView } from "@/server/membership-service";
 import { useToast } from "@/components/ui/ToastProvider";
 import { Button } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Feedback } from "@/components/ui/Feedback";
 import { Table } from "@/components/ui/Table";
+import { ButtonLink } from "@/components/ui/ButtonLink";
 import { ArrowRightIcon } from "@/components/ui/Icons";
 import { formatNaira } from "@/lib/format";
 
@@ -49,11 +51,27 @@ function currentSubscription(
   );
 }
 
+/**
+ * What the confirmation dialog has to say before a member cancels a renewal. The period already
+ * paid for is not cut short, so the copy has to say that before the member commits.
+ */
+export function renewalCancellationSummary(subscription: MemberSubscriptionView): string {
+  const until = subscription.expiresAt
+    ? formatDate(subscription.expiresAt)
+    : "its recorded expiry date";
+  return (
+    `${subscription.planName} stops renewing. The period you have already paid for stays active ` +
+    `until ${until}. Your membership record and payment history are kept, and you can buy a new ` +
+    `period at any time to continue after that date.`
+  );
+}
+
 export function MemberMembershipPanel({ initialData }: Props) {
   const router = useRouter();
   const { showToast } = useToast();
   const [busyPlanId, setBusyPlanId] = useState("");
   const [busySubscriptionId, setBusySubscriptionId] = useState("");
+  const [cancelTarget, setCancelTarget] = useState<MemberSubscriptionView | null>(null);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   const current = useMemo(
@@ -97,13 +115,16 @@ export function MemberMembershipPanel({ initialData }: Props) {
     }
   }
 
-  async function cancel(subscription: MemberSubscriptionView) {
-    if (!window.confirm("Cancel renewal? Your existing paid access will remain available until its expiry date.")) {
-      return;
-    }
-    setBusySubscriptionId(subscription.id);
+  function requestCancel(subscription: MemberSubscriptionView) {
     setMessage("");
     setFailed(false);
+    setCancelTarget(subscription);
+  }
+
+  async function confirmCancel() {
+    const subscription = cancelTarget;
+    if (!subscription) return;
+    setBusySubscriptionId(subscription.id);
     try {
       const response = await fetch(
         `/api/member/membership/subscriptions/${encodeURIComponent(subscription.id)}`,
@@ -111,6 +132,7 @@ export function MemberMembershipPanel({ initialData }: Props) {
       );
       const result: unknown = await response.json();
       if (!response.ok) throw new Error(responseMessage(result) ?? "Subscription could not be cancelled.");
+      setCancelTarget(null);
       setMessage("Renewal cancelled. Your current paid access remains available until expiry.");
       showToast({ title: "Renewal cancelled", description: "Your paid access remains available until expiry.", variant: "success" });
       router.refresh();
@@ -171,12 +193,13 @@ export function MemberMembershipPanel({ initialData }: Props) {
           <>
             <p className="member-membership-hero__copy">
               {current.status === "cancelled"
-                ? "Renewal is cancelled; paid access remains available until the expiry date."
-                : "Your membership is active for its recorded period."}
+                ? "Renewal is cancelled. The period you paid for stays active until the expiry date below; buy a new period to continue after it."
+                : "Your membership is active for its recorded period. Memberships do not renew automatically — buy a new period before the expiry date to keep training."}
             </p>
             <dl className="member-membership-facts">
               <div><dt>Starts</dt><dd>{formatDate(current.startsAt)}</dd></div>
               <div><dt>Expires</dt><dd>{formatDate(current.expiresAt)}</dd></div>
+              <div><dt>Renewal</dt><dd>{current.status === "cancelled" ? "Cancelled" : "By purchase"}</dd></div>
               <div><dt>Payment status</dt><dd>Verified</dd></div>
               <div><dt>Payment reference</dt><dd>{current.paymentReference}</dd></div>
             </dl>
@@ -185,7 +208,7 @@ export function MemberMembershipPanel({ initialData }: Props) {
                 variant="secondary"
                 disabled={Boolean(busySubscriptionId)}
                 loading={busySubscriptionId === current.id}
-                onClick={() => void cancel(current)}
+                onClick={() => requestCancel(current)}
               >
                 {busySubscriptionId === current.id ? "Cancelling…" : "Cancel renewal"}
               </Button>
@@ -293,7 +316,7 @@ export function MemberMembershipPanel({ initialData }: Props) {
         {initialData.payments.length ? (
           <Table label="Payment history table" variant="member">
             <thead>
-              <tr><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Amount</th><th scope="col">Reference</th></tr>
+              <tr><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Amount</th><th scope="col">Reference</th><th scope="col">Receipt</th></tr>
             </thead>
             <tbody>
               {initialData.payments.map((payment) => (
@@ -304,6 +327,18 @@ export function MemberMembershipPanel({ initialData }: Props) {
                   </td>
                   <td data-label="Amount">{formatNaira(payment.amountNaira)}</td>
                   <td data-label="Reference"><span className="member-reference">{payment.reference}</span></td>
+                  <td data-label="Receipt">
+                    {payment.status === "succeeded" ? (
+                      <ButtonLink
+                        href={`/membership/receipt/${encodeURIComponent(payment.reference)}`}
+                        variant="link"
+                      >
+                        View receipt
+                      </ButtonLink>
+                    ) : (
+                      <span aria-hidden="true">—</span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -317,6 +352,29 @@ export function MemberMembershipPanel({ initialData }: Props) {
           />
         )}
       </section>
+
+      <Dialog
+        open={cancelTarget !== null}
+        className="dialog"
+        onOpenChange={(open) => {
+          if (!open && !busySubscriptionId) setCancelTarget(null);
+        }}
+        title="Cancel membership renewal?"
+        description={cancelTarget ? renewalCancellationSummary(cancelTarget) : undefined}
+      >
+        <div className="dialog__actions">
+          <Button
+            variant="secondary"
+            disabled={Boolean(busySubscriptionId)}
+            onClick={() => setCancelTarget(null)}
+          >
+            Keep my membership
+          </Button>
+          <Button variant="danger" loading={Boolean(busySubscriptionId)} onClick={() => void confirmCancel()}>
+            Cancel renewal
+          </Button>
+        </div>
+      </Dialog>
     </div>
   );
 }

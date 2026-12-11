@@ -1,4 +1,27 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * Registration is a three-step flow: details, password, then verification. Every register test
+ * still has to walk it, so the shared walk lives here instead of being repeated per test.
+ *
+ * The page is settled before anything is typed. The fields are controlled React state, so a value
+ * written before hydration is reset to empty when the island mounts and the click submits nothing.
+ */
+async function startRegistration(page: Page) {
+  await page.goto("/register", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#register-email", { state: "visible", timeout: 20_000 });
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeVisible();
+}
+
+async function continueToPassword(page: Page, name = "Ada Okafor", email = "ada@example.com") {
+  await startRegistration(page);
+  await page.getByLabel("Full name").fill(name);
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  // Reaching the second step is a client-side state change, so it also proves the page is hydrated.
+  await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+}
 
 test.describe("identity pages", () => {
   test("shows a generic invalid-credentials message", async ({ page }) => {
@@ -45,9 +68,7 @@ test.describe("identity pages", () => {
       route.fulfill({ status: 200, contentType: "text/html", body: "<main>Member dashboard</main>" }),
     );
 
-    await page.goto("/register");
-    await page.getByLabel("Full name").fill("Ada Okafor");
-    await page.getByLabel("Email address").fill("ada@example.com");
+    await continueToPassword(page);
     await page.getByLabel("Password", { exact: true }).fill("Long-secure-Password1!");
     await page.getByLabel("Confirm password", { exact: true }).fill("Long-secure-Password1!");
 
@@ -72,9 +93,7 @@ test.describe("identity pages", () => {
       await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
     });
 
-    await page.goto("/register");
-    await page.getByLabel("Full name").fill("Ada Okafor");
-    await page.getByLabel("Email address").fill("ada@example.com");
+    await continueToPassword(page);
     const password = page.getByLabel("Password", { exact: true });
     await password.fill("ValidPass1!");
     await page.getByLabel("Confirm password", { exact: true }).fill("ValidPass1!");
@@ -92,9 +111,7 @@ test.describe("identity pages", () => {
       await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
     });
 
-    await page.goto("/register");
-    await page.getByLabel("Full name").fill("Ada Okafor");
-    await page.getByLabel("Email address").fill("ada@example.com");
+    await continueToPassword(page);
     await page.getByLabel("Password", { exact: true }).fill("abc");
     await page.getByLabel("Confirm password", { exact: true }).fill("abc");
     await expect(page.getByText("Weak")).toBeVisible();
@@ -111,9 +128,7 @@ test.describe("identity pages", () => {
       await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
     });
 
-    await page.goto("/register");
-    await page.getByLabel("Full name").fill("Ada Okafor");
-    await page.getByLabel("Email address").fill("ada@example.com");
+    await continueToPassword(page);
     await page.getByLabel("Password", { exact: true }).fill("lowercaseonly");
     await page.getByLabel("Confirm password", { exact: true }).fill("lowercaseonly");
     await expect(page.getByText("Fair")).toBeVisible();
@@ -130,9 +145,7 @@ test.describe("identity pages", () => {
       await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
     });
 
-    await page.goto("/register");
-    await page.getByLabel("Full name").fill("Ada Okafor");
-    await page.getByLabel("Email address").fill("ada@example.com");
+    await continueToPassword(page);
     await page.getByLabel("Password", { exact: true }).fill("Long-secure-Password1!");
     await page.getByLabel("Confirm password", { exact: true }).fill("Different-secure-Password1!");
     await page.getByRole("button", { name: "Create member account" }).click();
@@ -141,8 +154,71 @@ test.describe("identity pages", () => {
     expect(submitted).toBe(false);
   });
 
+  test("blocks the first step on an invalid name or email without submitting", async ({ page }) => {
+    let submitted = false;
+    await page.route("**/api/auth/sign-up/email", async (route) => {
+      submitted = true;
+      await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+    });
+
+    await startRegistration(page);
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+
+    await expect(page.getByText("Enter your full name.")).toBeVisible();
+    await expect(page.getByText("Enter your email address.")).toBeVisible();
+    await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
+    expect(submitted).toBe(false);
+
+    await page.getByLabel("Full name").fill("A");
+    await page.getByLabel("Email address").fill("not-an-email");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+
+    await expect(page.getByText("Enter your full name.")).toBeVisible();
+    await expect(page.getByText("Enter a valid email address.")).toBeVisible();
+    expect(submitted).toBe(false);
+  });
+
+  test("keeps step one answers when the visitor goes back", async ({ page }) => {
+    await continueToPassword(page);
+    await page.getByLabel("Password", { exact: true }).fill("Long-secure-Password1!");
+
+    await page.getByRole("button", { name: "Back" }).click();
+
+    await expect(page.getByLabel("Full name")).toHaveValue("Ada Okafor");
+    await expect(page.getByLabel("Email address")).toHaveValue("ada@example.com");
+    await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeVisible();
+    await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
+  });
+
+  test("stops at the verification step when signup returns no session token", async ({ page }) => {
+    await page.route("**/api/auth/sign-up/email", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ token: null, user: { id: "created-member", emailVerified: false } }),
+      }),
+    );
+
+    await continueToPassword(page);
+    await page.getByLabel("Password", { exact: true }).fill("Long-secure-Password1!");
+    await page.getByLabel("Confirm password", { exact: true }).fill("Long-secure-Password1!");
+    await page.getByRole("button", { name: "Create member account" }).click();
+
+    const panel = page.locator(".auth-verify");
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText("Check your email");
+    await expect(panel).toContainText("ada@example.com");
+    await expect(panel.locator(".auth-steps")).toContainText("Step 3 of 3");
+    await expect(page.getByRole("link", { name: "Open the verification page" })).toHaveAttribute(
+      "href",
+      "/verify-email",
+    );
+    await expect(page.getByRole("button", { name: "Resend the link" })).toBeVisible();
+    await expect(page).toHaveURL(/\/register$/);
+  });
+
   test("password visibility controls work on registration", async ({ page }) => {
-    await page.goto("/register");
+    await continueToPassword(page);
     const password = page.getByLabel("Password", { exact: true });
     const confirmation = page.getByLabel("Confirm password", { exact: true });
 

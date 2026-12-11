@@ -3155,12 +3155,6 @@ input.faq-searchable__search-input {
   background-size: 220% 100%;
 }
 .sk-fill { display: block; width: 100%; height: 100%; }
-.sk-auth-media {
-  background:
-    linear-gradient(100deg, #232323 20%, #303030 40%, #232323 60%),
-    #232323;
-  background-size: 220% 100%;
-}
 .sk-dark-block,
 .sk-on-dark .sk-block {
   background:
@@ -3302,13 +3296,10 @@ input.faq-searchable__search-input {
 
 @media (prefers-reduced-motion: reduce) {
   .sk-block,
-  .sk-chart,
-  .sk-auth-media {
+  .sk-chart {
     animation: none;
     background: var(--color-muted-bg);
   }
-
-  .sk-auth-media { background: #232323; }
 
   .sk-dark-block,
   .sk-on-dark .sk-block { background: rgba(255, 255, 255, 0.12); }
@@ -5113,6 +5104,72 @@ input.faq-searchable__search-input {
   display: block;
   text-align: center;
   text-decoration: none;
+}
+
+/* ------------------------------------------------------ registration steps */
+
+.auth-steps {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.auth-steps__bars {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+}
+
+.auth-steps__bar {
+  flex: 1;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--color-border);
+}
+
+.auth-steps__bar.is-current {
+  background: var(--color-accent);
+}
+
+.auth-step__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.auth-step__actions .auth-submit {
+  flex: 1 1 220px;
+  margin-top: 0;
+}
+
+.auth-verify {
+  display: grid;
+  gap: 16px;
+  /* The verification step is the only auth surface carrying the brand gradient, so the screen
+     a visitor must not lose stays the memorable one. */
+  padding: clamp(20px, 4vw, 28px);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background:
+    linear-gradient(150deg, rgba(224, 32, 32, 0.10), transparent 62%),
+    var(--color-white);
+}
+
+.auth-verify__title {
+  margin: 0;
+  color: var(--color-dark);
+  font-family: var(--type-card-heading-family);
+  font-size: var(--step-h3);
+  font-weight: var(--type-card-heading-weight);
+  letter-spacing: var(--type-card-heading-tracking);
+  line-height: 1.2;
 }
 
 /* ------------------------------------------------------------- email otp code */
@@ -7401,6 +7458,7 @@ input.faq-searchable__search-input {
 }
 
 .attendance-qr {
+  position: relative;
   padding: 14px;
   border: 1px solid #e2e2e2;
   border-radius: 6px;
@@ -7410,6 +7468,24 @@ input.faq-searchable__search-input {
 .attendance-qr svg {
   width: min(220px, 58vw);
   height: auto;
+}
+
+/*
+ * Mirrors the centre mark baked into the downloaded PNG, so the pass looks the same on the phone
+ * screen at reception and on paper. Sized off the padded box to land near 22% of the code itself.
+ */
+.attendance-qr__mark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 20%;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--color-white);
+  object-fit: contain;
+  translate: -50% -50%;
 }
 
 .member-pass-private {
@@ -17107,6 +17183,40 @@ input.faq-searchable__search-input {
   gap: 10px;
 }
 
+/* The photo picker is a label wrapping a clipped file input, so the label owns the
+   visible chrome, the pointer cursor and the focus ring the real button would get. */
+.profile-picture-card__file {
+  position: relative;
+  cursor: pointer;
+}
+
+.profile-picture-card__file.is-busy {
+  opacity: 0.62;
+  cursor: wait;
+}
+
+.profile-picture-card__file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.profile-picture-card__file-input:focus-visible {
+  outline: none;
+}
+
+.profile-picture-card__file:has(.profile-picture-card__file-input:focus-visible) {
+  outline: 2px solid var(--color-dark);
+  outline-offset: 3px;
+  border-radius: var(--radius-control);
+}
+
 .profile-picture-card__preview {
   display: flex;
   align-items: center;
@@ -18278,6 +18388,16 @@ input.faq-searchable__search-input {
   color: var(--color-text-secondary);
 }
 
+/* Shared action row for confirmation dialogs: the decision buttons sit together at the
+   end, and wrap to full width before they can overflow a narrow phone. */
+.dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-12);
+  margin-top: var(--space-22);
+}
+
 /* Component gallery (/ui-gallery, development only) */
 .ui-gallery {
   display: grid;
@@ -18599,4 +18719,340 @@ input.faq-searchable__search-input {
 .brand-sheet__colours li > span:last-child {
   color: var(--color-text-secondary);
   font-size: var(--step-eyebrow);
+}
+
+/* ============================================================
+   Admin security settings — the /admin/security settings state, served to
+   an account whose second factor is already satisfied. The cards are the
+   shared `.admin-card`; only the stacking, the read-only fact rows and the
+   confirmation dialog layout are new here.
+   ============================================================ */
+
+.admin-security {
+  display: grid;
+  gap: var(--space-20);
+}
+
+.admin-security__card {
+  display: grid;
+  gap: var(--space-14);
+  align-content: start;
+}
+
+.admin-security__card h2 {
+  margin: var(--space-4) 0 0;
+  color: var(--color-dark);
+  font-size: var(--step-h4);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.admin-security__status {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--step-body);
+  line-height: 1.55;
+}
+
+.admin-security__note {
+  margin: 0;
+  padding: var(--space-12) var(--space-14);
+  border: 1px dashed var(--color-border-inset);
+  border-radius: var(--radius-base);
+  background: var(--color-bg-alt);
+  color: var(--color-text-secondary);
+  font-size: var(--step-small);
+  line-height: 1.5;
+}
+
+.admin-security__form {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.admin-security__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.admin-security__link {
+  color: var(--color-accent-text);
+  font-size: var(--step-small);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.admin-security__link:hover {
+  color: var(--color-accent-active);
+}
+
+.admin-security__link:focus-visible {
+  border-radius: var(--radius-tight);
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 3px;
+}
+
+.admin-security__checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  color: var(--color-text);
+  font-size: var(--step-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-security__checkbox input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.admin-security__facts {
+  display: grid;
+  gap: var(--space-12);
+  margin: 0;
+}
+
+.admin-security__facts > div {
+  display: grid;
+  grid-template-columns: minmax(120px, 190px) minmax(0, 1fr);
+  gap: var(--space-4) var(--space-14);
+  padding-bottom: var(--space-12);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.admin-security__facts > div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.admin-security__facts dt {
+  color: var(--color-text-secondary);
+  font-size: var(--step-eyebrow);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.admin-security__facts dd {
+  margin: 0;
+  color: var(--color-dark);
+  font-size: var(--step-small);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.admin-security__setup {
+  padding-top: var(--space-16);
+  border-top: 1px solid var(--color-border);
+}
+
+.admin-security__dialog-form {
+  display: grid;
+  gap: var(--space-16);
+  margin-top: var(--space-18);
+}
+
+.admin-security__dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+}
+
+@media (max-width: 640px) {
+  .admin-security__facts > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ============================================================
+   Membership payment receipt
+   ============================================================ */
+
+.member-receipt {
+  position: relative;
+  /* Confines the negative-z watermark to this box so it cannot fall behind the panel background. */
+  isolation: isolate;
+  display: grid;
+  gap: var(--space-20);
+  break-inside: avoid;
+}
+
+/*
+ * The on-screen twin of the watermark embedded in the downloaded PDF. Rendered as an <img> rather
+ * than a CSS background because browsers only print background graphics when the user opts in, and
+ * the printed receipt must carry the mark too.
+ */
+.member-receipt__watermark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: min(78%, 420px);
+  max-height: 62%;
+  object-fit: contain;
+  opacity: .06;
+  pointer-events: none;
+  translate: -50% -50%;
+}
+
+.member-receipt__logo {
+  display: block;
+  width: min(180px, 45vw);
+  height: auto;
+  margin-bottom: var(--space-12);
+}
+
+.member-receipt__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-18);
+  padding-bottom: var(--space-18);
+  border-bottom: 1px solid var(--member-line);
+}
+
+.member-receipt__head h2 {
+  margin: var(--space-6) 0 0;
+  color: var(--member-ink);
+  font-size: clamp(20px, 2.4vw, 26px);
+  letter-spacing: -.03em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.member-receipt__gym {
+  margin: var(--space-12) 0 0;
+  color: var(--member-ink);
+  font-size: var(--step-small);
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.member-receipt__tagline {
+  margin: var(--space-4) 0 0;
+  color: var(--member-muted);
+  font-size: var(--step-small);
+  line-height: 1.5;
+}
+
+.member-receipt__amount {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.member-receipt__amount strong {
+  color: var(--member-ink);
+  font-size: clamp(28px, 4vw, 38px);
+  letter-spacing: -.035em;
+  line-height: 1.1;
+}
+
+.member-receipt__amount span {
+  color: var(--member-muted);
+  font-size: var(--step-small);
+  font-weight: 650;
+}
+
+.member-receipt__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--space-16);
+  margin: 0;
+  padding: var(--space-18) 0;
+  border-top: 1px solid var(--member-line);
+  border-bottom: 1px solid var(--member-line);
+}
+
+.member-receipt__facts > div {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.member-receipt__facts dt {
+  color: var(--member-muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.member-receipt__facts dd {
+  margin: 0;
+  color: var(--member-ink);
+  font-size: var(--step-small);
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.member-receipt__note {
+  max-width: 640px;
+  margin: 0;
+  color: var(--member-muted);
+  font-size: var(--step-small);
+  line-height: 1.6;
+}
+
+.member-receipt__contact {
+  margin: 0;
+  color: var(--member-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.member-receipt__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+  padding-top: var(--space-18);
+  border-top: 1px solid var(--member-line);
+}
+
+@media print {
+  @page {
+    margin: 16mm;
+  }
+
+  .member-workspace {
+    display: block;
+    min-height: 0;
+    background: #fff;
+  }
+
+  .member-workspace__sidebar,
+  .member-workspace__topbar,
+  .member-workspace__scrim,
+  .member-page-heading,
+  .member-receipt__actions,
+  .toast-region {
+    display: none !important;
+  }
+
+  .member-workspace__content {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  .member-portal-panel {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+  }
+
+  .member-receipt {
+    gap: var(--space-16);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }

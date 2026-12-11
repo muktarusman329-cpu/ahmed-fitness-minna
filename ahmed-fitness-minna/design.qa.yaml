@@ -72,6 +72,12 @@ components:
       reason: "close/signout/collapse controls own their geometry"
     - file: "src/components/member/MemberWorkspaceShell.tsx"
       reason: "scrim/menu pair owns its geometry"
+    - file: "src/components/admin/AdminSecuritySettings.tsx"
+      match: "auth-password-toggle"
+      reason: "absolutely positioned inside its auth-field, as the AuthForms toggle"
+    - file: "src/components/admin/AdminSecuritySettings.tsx"
+      match: 'type="checkbox"'
+      reason: "checkbox inside its labelling label"
     - file: "src/components/admin/GymSettingsForm.tsx"
       match: 'type="file"'
       reason: "file picker driven by a styled button"
@@ -87,7 +93,7 @@ components:
       reason: "type=hidden payload and file picker"
     - file: "src/components/people/ProfilePictureCard.tsx"
       match: 'type="file"'
-      reason: "--cm-pick camera file picker"
+      reason: "file picker driven by a label carrying the .btn chrome"
     - file: "src/components/membership/MembershipPlansPanel.tsx"
       match: 'type="checkbox"'
       reason: "weekday checkbox inside its labelling label"

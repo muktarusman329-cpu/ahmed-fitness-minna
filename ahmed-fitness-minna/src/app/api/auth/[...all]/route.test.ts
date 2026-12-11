@@ -76,6 +76,7 @@ async function auditCalls() {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("TRUSTED_PROXY_HOPS", "");
+  vi.stubEnv("TRUSTED_PROXY_CIDRS", "");
   mocks.handler.mockResolvedValue(
     Response.json({ user: { id: "user-1" } }, { status: 200 }),
   );
@@ -184,8 +185,9 @@ describe("auth route: IP attribution", () => {
     expect(mocks.checkSharedRateLimit).not.toHaveBeenCalled();
   });
 
-  it("uses only the hop-counted client address from a forwarded chain", async () => {
+  it("attributes the client address from a forwarded chain when proxy ranges are declared", async () => {
     vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
+    vi.stubEnv("TRUSTED_PROXY_CIDRS", "198.51.100.0/24");
 
     await POST(
       forwardedRequest(
@@ -203,8 +205,52 @@ describe("auth route: IP attribution", () => {
     );
   });
 
+  it("cannot be steered onto a chosen address by prepending spoofed entries", async () => {
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
+    vi.stubEnv("TRUSTED_PROXY_CIDRS", "198.51.100.0/24, 10.0.0.0/8");
+
+    // The attacker prepends as many addresses as they like. The walk still
+    // stops at the first entry that is not a declared proxy, which is the peer
+    // the proxy actually recorded — so the per-IP bucket cannot be rotated.
+    await POST(
+      forwardedRequest(
+        "sign-in/email",
+        { email: "member@example.test", password: "secret" },
+        "1.1.1.1, 8.8.8.8, 203.0.113.9, 198.51.100.7, 10.226.90.65",
+      ),
+    );
+
+    const buckets = mocks.checkSharedRateLimit.mock.calls.map(([, bucket]) => bucket);
+    expect(buckets).toContain("203.0.113.9");
+    expect(buckets).not.toContain("1.1.1.1");
+    expect(buckets).not.toContain("8.8.8.8");
+    expect(buckets).not.toContain("198.51.100.7");
+    expect(buckets).not.toContain("10.226.90.65");
+  });
+
+  it("falls back to the shared bucket when a declared chain has no trusted ranges", async () => {
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
+    vi.stubEnv("TRUSTED_PROXY_CIDRS", "");
+
+    await POST(
+      forwardedRequest(
+        "sign-in/email",
+        { email: "member@example.test", password: "secret" },
+        "203.0.113.9",
+      ),
+    );
+
+    expect(mocks.checkSharedRateLimit).not.toHaveBeenCalledWith(
+      "auth-login-ip",
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
   it("blocks a throttled IP before calling Better Auth", async () => {
     vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
+    vi.stubEnv("TRUSTED_PROXY_CIDRS", "198.51.100.0/24");
     mocks.checkSharedRateLimit.mockResolvedValue({ allowed: false, retryAfterSeconds: 60 });
 
     const response = await POST(

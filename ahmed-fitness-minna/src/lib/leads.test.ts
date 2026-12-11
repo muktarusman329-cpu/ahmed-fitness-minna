@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createLeadSchema,
   fieldErrors,
@@ -133,6 +133,20 @@ describe("createLeadSchema", () => {
 });
 
 describe("getClientIp", () => {
+  /** Ranges standing in for the proxies a hosted platform appends to the chain. */
+  const TRUSTED_RANGES = "10.0.0.0/8";
+
+  function attribute(headers: Record<string, string>, hops: number): string {
+    vi.stubEnv("TRUSTED_PROXY_HOPS", String(hops));
+    vi.stubEnv("TRUSTED_PROXY_CIDRS", TRUSTED_RANGES);
+    vi.stubEnv("AUTH_IP_ADDRESS_HEADERS", "");
+    return getClientIp(new Headers(headers), hops);
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("ignores forwarded headers when no trusted proxy is configured", () => {
     const headers = new Headers({
       "x-forwarded-for": "203.0.113.9",
@@ -141,27 +155,37 @@ describe("getClientIp", () => {
     expect(getClientIp(headers, 0)).toBe("unattributed");
   });
 
-  it("takes the address appended by the outermost trusted proxy", () => {
-    const headers = new Headers({ "x-forwarded-for": "203.0.113.9, 10.0.0.2" });
-    expect(getClientIp(headers, 1)).toBe("10.0.0.2");
-    expect(getClientIp(headers, 2)).toBe("203.0.113.9");
+  it("attributes the address the outermost trusted proxy recorded", () => {
+    // The hop count is a gate, not an index: the walk stops at the first entry
+    // that is not a declared proxy, so the same address is returned for any
+    // declared chain length.
+    expect(attribute({ "x-forwarded-for": "203.0.113.9, 10.0.0.2" }, 1)).toBe("203.0.113.9");
+    expect(attribute({ "x-forwarded-for": "203.0.113.9, 10.0.0.2" }, 2)).toBe("203.0.113.9");
+    expect(attribute({ "x-forwarded-for": "203.0.113.9, 10.0.0.2" }, 5)).toBe("203.0.113.9");
   });
 
   it("ignores spoofed entries to the left of the trusted chain", () => {
-    const headers = new Headers({
-      "x-forwarded-for": "1.1.1.1, 203.0.113.9, 10.0.0.2",
-    });
-    expect(getClientIp(headers, 2)).toBe("203.0.113.9");
+    expect(
+      attribute({ "x-forwarded-for": "1.1.1.1, 203.0.113.9, 10.0.0.2" }, 2),
+    ).toBe("203.0.113.9");
+    expect(
+      attribute({ "x-forwarded-for": "1.1.1.1, 8.8.8.8, 203.0.113.9, 10.0.0.2" }, 4),
+    ).toBe("203.0.113.9");
   });
 
-  it("falls back to a validated x-real-ip and then unattributed", () => {
-    expect(getClientIp(new Headers({ "x-real-ip": "198.51.100.4" }), 1)).toBe(
-      "198.51.100.4",
-    );
-    expect(getClientIp(new Headers({ "x-real-ip": "not-an-ip" }), 1)).toBe(
+  it("attributes nothing when a declared chain lists no trusted ranges", () => {
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
+    vi.stubEnv("TRUSTED_PROXY_CIDRS", "");
+    vi.stubEnv("AUTH_IP_ADDRESS_HEADERS", "");
+    expect(getClientIp(new Headers({ "x-forwarded-for": "203.0.113.9" }), 1)).toBe(
       "unattributed",
     );
-    expect(getClientIp(new Headers(), 1)).toBe("unattributed");
+  });
+
+  it("does not read x-real-ip unless the operator configures it", () => {
+    expect(attribute({ "x-real-ip": "198.51.100.4" }, 1)).toBe("unattributed");
+    expect(attribute({ "x-real-ip": "not-an-ip" }, 1)).toBe("unattributed");
+    expect(attribute({}, 1)).toBe("unattributed");
   });
 
   it("ignores invalid or out-of-range hop configuration", () => {

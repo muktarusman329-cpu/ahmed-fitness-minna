@@ -1,5 +1,5 @@
-import { AdminSecuritySkeleton } from "@/components/skeletons/auth-skeletons";
+import { AdminSecuritySettingsSkeleton } from "@/components/skeletons/admin-skeletons";
 
 export default function Loading() {
-  return <AdminSecuritySkeleton />;
+  return <AdminSecuritySettingsSkeleton />;
 }

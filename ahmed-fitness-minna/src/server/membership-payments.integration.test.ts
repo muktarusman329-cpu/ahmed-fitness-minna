@@ -170,6 +170,39 @@ async function seedPendingPurchase(db: Db, memberUserId: string, reference: stri
   return { paymentId: _paymentId, subscriptionId, amountKobo };
 }
 
+/**
+ * A membership period that has already been paid for and activated, which is the only kind a
+ * member is allowed to cancel.
+ */
+async function seedActiveSubscription(
+  db: Db,
+  memberUserId: string,
+  period: { startsAt: Date; expiresAt: Date },
+) {
+  const now = new Date();
+  const subscriptionId = new ObjectId();
+  const amountKobo = planSnapshot.priceNaira * 100;
+  await db.collection("subscriptions").insertOne({
+    _id: subscriptionId,
+    gymId: GYM_ID,
+    memberUserId,
+    memberProfileId: new ObjectId(),
+    planId: new ObjectId(),
+    planSnapshot,
+    paymentReference: makeReference(),
+    idempotencyKey: new ObjectId().toHexString(),
+    status: "active",
+    amountKobo,
+    currency: "NGN",
+    startsAt: period.startsAt,
+    expiresAt: period.expiresAt,
+    activatedAt: period.startsAt,
+    createdAt: now,
+    updatedAt: now,
+  });
+  return { subscriptionId, amountKobo };
+}
+
 function stubVerifyProvider(options: {
   reference: string;
   amount: number;
@@ -554,6 +587,93 @@ describe("abandoned checkout", () => {
     );
     expect(retriedCheckout.status).toBe("pending");
     expect(retriedCheckout.authorizationUrl).toContain("checkout.paystack.com");
+  }, 60_000);
+});
+
+describe("membership cancellation", () => {
+  const DAY_MS = 86_400_000;
+
+  function dayOffset(days: number): Date {
+    return new Date(Date.now() + days * DAY_MS);
+  }
+
+  it("keeps paid access until expiry when a member cancels a renewal", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    await seedMember(db, memberId);
+    const expiresAt = dayOffset(20);
+    const { subscriptionId } = await seedActiveSubscription(db, memberId, {
+      startsAt: dayOffset(-10),
+      expiresAt,
+    });
+    const actor = makeActor(memberId);
+
+    await cancelMemberSubscription(actor, subscriptionId.toHexString(), db);
+
+    const stored = await db.collection("subscriptions").findOne({ _id: subscriptionId });
+    expect(stored?.status).toBe("cancelled");
+    expect(stored?.cancelledAt).toBeInstanceOf(Date);
+    // Cancelling stops the membership continuing; it does not cut short what was paid for.
+    expect(stored?.cancellationEffectiveAt?.getTime()).toBe(expiresAt.getTime());
+
+    const view = await getMemberMembershipData(actor, db);
+    expect(
+      view.subscriptions.find((entry) => entry.id === subscriptionId.toHexString()),
+    ).toMatchObject({
+      status: "cancelled",
+      cancellationEffectiveAt: expiresAt.toISOString(),
+    });
+  }, 60_000);
+
+  it("refuses to cancel a membership whose paid period has already ended", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    await seedMember(db, memberId);
+    const { subscriptionId } = await seedActiveSubscription(db, memberId, {
+      startsAt: dayOffset(-40),
+      expiresAt: dayOffset(-10),
+    });
+
+    await expect(
+      cancelMemberSubscription(makeActor(memberId), subscriptionId.toHexString(), db),
+    ).rejects.toThrow(/only a current subscription/i);
+  }, 60_000);
+
+  it("cannot cancel the same renewal twice", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    await seedMember(db, memberId);
+    const { subscriptionId } = await seedActiveSubscription(db, memberId, {
+      startsAt: dayOffset(-10),
+      expiresAt: dayOffset(20),
+    });
+    const actor = makeActor(memberId);
+    const id = subscriptionId.toHexString();
+
+    await cancelMemberSubscription(actor, id, db);
+
+    await expect(cancelMemberSubscription(actor, id, db)).rejects.toThrow(
+      /Current subscription not found/i,
+    );
+  }, 60_000);
+
+  it("cannot cancel another member's membership", async () => {
+    const db = freshDb();
+    const memberId = new ObjectId().toHexString();
+    const otherMemberId = new ObjectId().toHexString();
+    await seedMember(db, memberId);
+    await seedMember(db, otherMemberId);
+    const { subscriptionId } = await seedActiveSubscription(db, otherMemberId, {
+      startsAt: dayOffset(-10),
+      expiresAt: dayOffset(20),
+    });
+
+    await expect(
+      cancelMemberSubscription(makeActor(memberId), subscriptionId.toHexString(), db),
+    ).rejects.toThrow(/Current subscription not found/i);
+
+    const stored = await db.collection("subscriptions").findOne({ _id: subscriptionId });
+    expect(stored?.status).toBe("active");
   }, 60_000);
 });
 

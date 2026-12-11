@@ -564,3 +564,45 @@ export function AdminSettingsSectionSkeleton() {
     </>
   );
 }
+
+/**
+ * Mirrors `AdminSecuritySettings`: three stacked cards whose heights stay close to the real
+ * layout so the shell does not jump when the settings page replaces this placeholder.
+ */
+export function AdminSecuritySettingsSkeleton() {
+  return (
+    <>
+      <SkeletonRegion name="admin-security" label="Loading security settings">
+        <PageHeadingSkeleton />
+        <div className="admin-security">
+          <section className="admin-card admin-security__card">
+            <SkCardHeading action />
+            <SkText lines={2} widths={["88%", "64%"]} />
+            <SkBlock className="sk-button" style={{ width: 220, height: 38 }} />
+          </section>
+          <section className="admin-card admin-security__card">
+            <SkCardHeading action={false} />
+            <SkText lines={2} widths={["92%", "58%"]} />
+            <SkForm fields={3} />
+            <SkBlock className="sk-block" style={{ width: "min(300px, 80%)", height: 20 }} />
+          </section>
+          <section className="admin-card admin-security__card">
+            <SkCardHeading action={false} />
+            <SkStack gap={16}>
+              {[0, 1, 2, 3].map((index) => (
+                <SkRow key={index} justify="between">
+                  <SkLine className="sk-line--sm" style={{ width: 132 }} />
+                  <SkLine style={{ width: `${46 + (index % 3) * 12}%` }} />
+                </SkRow>
+              ))}
+            </SkStack>
+            <SkBlock
+              className="sk-block"
+              style={{ width: "100%", height: 72, borderRadius: "var(--radius-control)" }}
+            />
+          </section>
+        </div>
+      </SkeletonRegion>
+    </>
+  );
+}
