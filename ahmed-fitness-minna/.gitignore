@@ -18,6 +18,8 @@ test-results
 *.tmp.png
 *.tmp.mjs
 *.tmp.html
+# Test-run transcripts (playwright-report already covers the structured report).
+*.log
 
 # Generated design-audit output, except the committed regression budget.
 .design-qa/*

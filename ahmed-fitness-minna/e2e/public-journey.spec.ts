@@ -109,12 +109,14 @@ test.describe("public membership journey", () => {
     expect(await logIn.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
 
     await logIn.click();
-    await expect(page).toHaveURL(/\/login$/);
+    // The route itself is asserted with more room than the default: a development server
+    // compiles /login on first sight, and that compile is not part of what this test proves.
+    await expect(page).toHaveURL(/\/login$/, { timeout: 45_000 });
     await expect(menu).toBeHidden();
   });
 
   test("keeps the bar actions reachable at every supported width", async ({ page }) => {
-    for (const width of [1440, 1280, 1101, 1100, 834, 414, 390]) {
+    for (const width of [1440, 1280, 1101, 1100, 834, 761, 760, 414, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
       await settle(page);
@@ -123,18 +125,35 @@ test.describe("public membership journey", () => {
       const overflow = await bar.evaluate((el) => el.scrollWidth - el.clientWidth);
       expect(overflow, `header overflow at ${width}px`).toBeLessThanOrEqual(0);
 
-      // The desktop pair is the pointer target; 38px clears the 24px minimum and the compact
-      // pill is what keeps four actions on one row. Below the breakpoint the menu carries them.
-      const pair = authPair(page);
-      const signUp = pair.getByRole("link", { name: "Sign up", exact: true });
-      const height = await signUp.evaluate((el) => el.getBoundingClientRect().height);
-      expect(height, `sign-up target height at ${width}px`).toBeGreaterThanOrEqual(24);
+      // The primary action is the one the bar never gives up: sign-up for a visitor, the
+      // dashboard for a session. It keeps a pointer-sized target and stays inside the bar.
+      const signUp = authPair(page).getByRole("link", { name: "Sign up", exact: true });
+      await expect(signUp, `sign-up visible at ${width}px`).toBeVisible();
       const box = await signUp.evaluate((el) => {
         const r = el.getBoundingClientRect();
-        return { right: r.right, width: r.width };
+        return { height: r.height, right: r.right, width: r.width };
       });
+      expect(box.height, `sign-up target height at ${width}px`).toBeGreaterThanOrEqual(24);
+      expect(box.width, `sign-up is not squeezed at ${width}px`).toBeGreaterThan(40);
       expect(box.right, `sign-up stays inside the bar at ${width}px`).toBeLessThanOrEqual(width + 1);
-      expect(box.width, `sign-up is not squeezed at ${width}px`).toBeGreaterThan(0);
+
+      // Below the phone breakpoint the bar keeps one pill and the menu carries the pair; above
+      // it both sit in the bar. Either way a visitor can reach sign-in without scrolling.
+      const logIn = authPair(page).getByRole("link", { name: "Log in", exact: true });
+      const logInInBar = width > 760;
+      if (logInInBar) {
+        await expect(logIn, `log-in visible at ${width}px`).toBeVisible();
+      } else {
+        await expect(logIn, `log-in moves to the menu at ${width}px`).toBeHidden();
+        await page.getByRole("button", { name: "Open menu" }).click();
+        const menu = page.getByRole("dialog", { name: "Site menu" });
+        await expect(menu.getByRole("link", { name: "Log in", exact: true })).toBeVisible();
+        await expect(menu.getByRole("link", { name: "Sign up", exact: true })).toBeVisible();
+        const menuTarget = await menu
+          .getByRole("link", { name: "Log in", exact: true })
+          .evaluate((el) => el.getBoundingClientRect().height);
+        expect(menuTarget, `menu log-in touch target at ${width}px`).toBeGreaterThanOrEqual(44);
+      }
     }
   });
 
@@ -177,7 +196,8 @@ test.describe("public membership journey", () => {
     await expect(authPair(page).getByRole("link", { name: "Sign up" })).toHaveCount(0);
 
     // The menu is the same component, so it agrees with the bar rather than showing the
-    // visitor pair behind it.
+    // visitor pair behind it. The toggle only exists below the header breakpoint.
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: "Open menu" }).click();
     const menu = page.getByRole("dialog", { name: "Site menu" });
     await expect(menu.getByRole("link", { name: "Dashboard" })).toBeVisible();
