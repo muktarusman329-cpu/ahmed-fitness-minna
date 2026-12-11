@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AdminWorkspaceShell } from "@/components/auth/DashboardShell";
+import { hasSatisfiedRoleMfa } from "@/lib/authorization";
+import { isMfaEnforcementEnabled } from "@/lib/auth-config";
 import { getContent } from "@/server/content";
 import { isPrivilegedRole, requirePageActor } from "@/server/authz";
 
@@ -17,7 +19,12 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   }).format(new Date());
 
   return (
-    <AdminWorkspaceShell brand={content.brand} actor={actor} dateLabel={dateLabel}>
+    <AdminWorkspaceShell
+      brand={content.brand}
+      actor={actor}
+      dateLabel={dateLabel}
+      securityEnrollmentRequired={!hasSatisfiedRoleMfa(actor, isMfaEnforcementEnabled())}
+    >
       {children}
     </AdminWorkspaceShell>
   );

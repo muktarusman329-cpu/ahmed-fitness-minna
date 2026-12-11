@@ -409,14 +409,26 @@ export function DashboardShell({
 
 const FULL_BLEED_ADMIN_ROUTE = "/admin/security";
 
+type AdminWorkspaceShellProps = DashboardShellProps & {
+  /**
+   * Decided on the server, where the enforcement flag is readable. The client cannot
+   * re-derive it: a non-`NEXT_PUBLIC_` variable is not inlined into the browser bundle,
+   * so a client-side read would silently answer the opposite question.
+   */
+  securityEnrollmentRequired: boolean;
+};
+
 export function AdminWorkspaceShell({
   brand,
   actor,
   dateLabel,
   children,
-}: DashboardShellProps) {
+  securityEnrollmentRequired,
+}: AdminWorkspaceShellProps) {
   const pathname = usePathname();
-  if (pathname === FULL_BLEED_ADMIN_ROUTE) return <>{children}</>;
+  // Only the enrolment gate is full-bleed. The settings page that now serves the same
+  // route to an account whose second factor is satisfied belongs inside the shell.
+  if (pathname === FULL_BLEED_ADMIN_ROUTE && securityEnrollmentRequired) return <>{children}</>;
   return (
     <DashboardShell brand={brand} actor={actor} dateLabel={dateLabel}>
       {children}

@@ -131,7 +131,7 @@ These are deliberately unchanged because renaming them can break stored data,
 sessions, assets, or integrations.
 
 **Class 3 — historical, keep**
-- `docs/frontend-completion-report.md` (records the old AHMED FITNESS build)
+- `docs/frontend-completion-report.md` (records the build made under the retired AHMED FITNESS name)
 - `docs/demo-content-sources.md` (origin notes for demo imagery)
 - Git history and the repository directory name
 
@@ -157,8 +157,18 @@ sessions, assets, or integrations.
   assets continue to resolve.
 
 No occurrence of `AHMED FITNESS` / `Ahmed Fitness` remains in active user-facing
-source. The strings that remain are the compatibility markers above, demo/test
-fixtures, documentation history, and infrastructure identifiers.
+source. The strings that remain are the compatibility markers above, documentation
+history, and infrastructure identifiers.
+
+**Owner confirmation (2026-12-11):** LAMAR FITNESS is the real brand and the AHMED
+FITNESS name is retired. Following that decision the unit-test brand fixtures
+(`src/lib/manifest.test.ts`, `src/server/receipt-pdf.test.ts`, the admin layout and
+security page tests, and both receipt page/route tests) and the `.env.example`
+database comment now read LAMAR FITNESS. `LEGACY_BRAND_MARKERS` and
+`replaceLegacyBrandCopy` deliberately stay: live records can still hold the old
+name, and deleting the shim would make those records display it again rather than
+removing it. Retiring the shim needs a one-time content migration that writes to
+production records, which is a separate approved operation.
 
 ---
 

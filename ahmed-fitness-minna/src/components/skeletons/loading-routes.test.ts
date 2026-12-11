@@ -15,7 +15,7 @@ const loadingModules = import.meta.glob("../../app/**/loading.tsx", { eager: tru
 type RouteSkeleton = {
   file: string;
   region: string;
-  shell?: "admin" | "member" | "role" | "reception" | "auth";
+  shell?: "admin" | "member" | "role" | "reception";
 };
 
 const routes: RouteSkeleton[] = [
@@ -29,7 +29,7 @@ const routes: RouteSkeleton[] = [
   { file: "(admin)/admin/membership-plans/loading.tsx", region: "admin-membership-plans" },
   { file: "(admin)/admin/payments/loading.tsx", region: "admin-payments" },
   { file: "(admin)/admin/profile/loading.tsx", region: "admin-profile" },
-  { file: "(admin)/admin/security/loading.tsx", region: "admin-security", shell: "auth" },
+  { file: "(admin)/admin/security/loading.tsx", region: "admin-security" },
   { file: "(admin)/admin/settings/loading.tsx", region: "admin-settings" },
   { file: "(admin)/admin/settings/[section]/loading.tsx", region: "admin-settings-section" },
   { file: "(admin)/admin/staff/loading.tsx", region: "admin-staff" },

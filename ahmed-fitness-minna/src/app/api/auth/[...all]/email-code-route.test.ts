@@ -79,6 +79,7 @@ function blockScope(scope: string, retryAfterSeconds: number) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
+  vi.stubEnv("TRUSTED_PROXY_CIDRS", "198.51.100.0/24");
   mocks.handler.mockResolvedValue(Response.json({ user: { id: "user-1" } }, { status: 200 }));
   mocks.getLoginRetryAfterSeconds.mockResolvedValue(0);
   mocks.recordLoginFailure.mockResolvedValue(0);

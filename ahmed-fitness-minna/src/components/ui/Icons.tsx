@@ -487,6 +487,38 @@ export function DocumentIcon(props: IconProps) {
   );
 }
 
+/** Saving a file to the visitor's device. */
+export function DownloadIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <path d="m7 10 5 5 5-5M12 15V3" />
+    </Svg>
+  );
+}
+
+/** Sending the current page to a printer. */
+export function PrinterIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M6 9V3h12v6" />
+      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+      <path d="M6 14h12v7H6z" />
+    </Svg>
+  );
+}
+
+/** A stored photo or picture, e.g. the control that opens an image picker. */
+export function ImageIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+      <circle cx="8.5" cy="8.5" r="1.5" />
+      <path d="m21 16-5-5L5 21" />
+    </Svg>
+  );
+}
+
 /** Progress and trend series. */
 export function ChartLineIcon(props: IconProps) {
   return (
@@ -713,9 +745,11 @@ export const ICON_REGISTRY: Record<string, IconComponent> = {
   close: CloseIcon,
   "credit-card": CreditCardIcon,
   document: DocumentIcon,
+  download: DownloadIcon,
   dumbbell: DumbbellIcon,
   facebook: FacebookIcon,
   "heart-pulse": HeartPulseIcon,
+  image: ImageIcon,
   info: InfoIcon,
   instagram: InstagramIcon,
   keypad: KeypadIcon,
@@ -735,6 +769,7 @@ export const ICON_REGISTRY: Record<string, IconComponent> = {
   phone: PhoneIcon,
   play: PlayIcon,
   plus: PlusIcon,
+  printer: PrinterIcon,
   "qr-code": QrCodeIcon,
   scan: ScanIcon,
   "shield-check": ShieldCheckIcon,

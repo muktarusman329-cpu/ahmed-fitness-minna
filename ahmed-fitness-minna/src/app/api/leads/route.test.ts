@@ -68,6 +68,10 @@ function duplicateKeyError() {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
+  // Attribution now requires the declared proxy ranges as well as the hop
+  // count; a range that no fixture address falls in keeps every client
+  // address untrusted, which is what these tests assert against.
+  vi.stubEnv("TRUSTED_PROXY_CIDRS", "198.51.100.0/24");
   db.findOne.mockResolvedValue(null);
   db.insertOne.mockResolvedValue({ acknowledged: true });
   db.updateOne.mockResolvedValue({ modifiedCount: 1 });

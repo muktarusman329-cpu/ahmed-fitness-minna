@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { AdminSubscriptionView } from "@/server/membership-service";
 import { useToast, type ToastVariant } from "@/components/ui/ToastProvider";
 import { Button } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Feedback } from "@/components/ui/Feedback";
 import { Table } from "@/components/ui/Table";
@@ -53,6 +54,18 @@ export function subscriptionActionToast(action: SubscriptionAction, memberName: 
   };
 }
 
+/** What the confirmation dialog has to say before an administrator cancels a period. */
+export function cancellationSummary(subscription: AdminSubscriptionView): string {
+  const until = subscription.expiresAt
+    ? formatDate(subscription.expiresAt)
+    : "its recorded expiry date";
+  return (
+    `${subscription.memberName}'s ${subscription.planName} membership will stop renewing. ` +
+    `Paid access runs until ${until}. The record and its payment history are kept, and the ` +
+    `member can purchase a new period to continue afterwards.`
+  );
+}
+
 export function subscriptionFailureToast(message: string): SubscriptionToast {
   return { title: "Subscription could not be updated", description: message, variant: "error" };
 }
@@ -61,13 +74,17 @@ export function AdminSubscriptionsTable({ subscriptions }: Props) {
   const router = useRouter();
   const { showToast } = useToast();
   const [busyId, setBusyId] = useState("");
+  const [cancelTarget, setCancelTarget] = useState<AdminSubscriptionView | null>(null);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
 
+  function requestCancel(subscription: AdminSubscriptionView) {
+    setMessage("");
+    setFailed(false);
+    setCancelTarget(subscription);
+  }
+
   async function updateStatus(subscription: AdminSubscriptionView, action: SubscriptionAction) {
-    if (action === "cancel" && !window.confirm("Cancel this subscription? Paid access remains available until its expiry date.")) {
-      return;
-    }
     setBusyId(subscription.id);
     setMessage("");
     setFailed(false);
@@ -83,6 +100,7 @@ export function AdminSubscriptionsTable({ subscriptions }: Props) {
       const result: unknown = await response.json();
       if (!response.ok) throw new Error(responseMessage(result) ?? "Subscription could not be updated.");
       setMessage(`Subscription ${completedAction(action)}.`);
+      if (action === "cancel") setCancelTarget(null);
       showToast(subscriptionActionToast(action, subscription.memberName));
       router.refresh();
     } catch (error) {
@@ -138,7 +156,7 @@ export function AdminSubscriptionsTable({ subscriptions }: Props) {
                         <Button variant="secondary" disabled={Boolean(busyId)} loading={busyId === subscription.id} onClick={() => void updateStatus(subscription, "suspend")}>
                           {busyId === subscription.id ? "Updating…" : "Suspend"}
                         </Button>
-                        <Button variant="danger" disabled={Boolean(busyId)} onClick={() => void updateStatus(subscription, "cancel")}>Cancel</Button>
+                        <Button variant="danger" disabled={Boolean(busyId)} onClick={() => requestCancel(subscription)}>Cancel</Button>
                       </>
                     ) : subscription.status === "suspended" ? (
                       <Button variant="secondary" disabled={Boolean(busyId)} loading={busyId === subscription.id} onClick={() => void updateStatus(subscription, "reactivate")}>
@@ -160,6 +178,31 @@ export function AdminSubscriptionsTable({ subscriptions }: Props) {
           body="Only persisted membership records appear here."
         />
       )}
+
+      <Dialog
+        open={cancelTarget !== null}
+        className="dialog"
+        onOpenChange={(open) => {
+          if (!open && !busyId) setCancelTarget(null);
+        }}
+        title="Cancel this membership?"
+        description={cancelTarget ? cancellationSummary(cancelTarget) : undefined}
+      >
+        <div className="dialog__actions">
+          <Button variant="secondary" disabled={Boolean(busyId)} onClick={() => setCancelTarget(null)}>
+            Keep subscription
+          </Button>
+          <Button
+            variant="danger"
+            loading={Boolean(busyId)}
+            onClick={() => {
+              if (cancelTarget) void updateStatus(cancelTarget, "cancel");
+            }}
+          >
+            Cancel membership
+          </Button>
+        </div>
+      </Dialog>
     </section>
   );
 }

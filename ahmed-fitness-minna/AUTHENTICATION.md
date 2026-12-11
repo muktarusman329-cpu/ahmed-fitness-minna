@@ -15,7 +15,10 @@ records, and the member "My Training" view.
 
 Copy `.env.example` to `.env.local` and set:
 
-- `MONGODB_URI` and `MONGODB_DB` for the deployment database.
+- `MONGODB_URI` and `MONGODB_DB` for the deployment database. Production startup
+  requires `MONGODB_URI`; Render does not host MongoDB, so point it at a
+  reachable deployment such as MongoDB Atlas and allow the platform's outbound
+  ranges in the cluster's network access list.
 - `BETTER_AUTH_SECRET` to a cryptographically random value of at least 32
   characters. Keep it private and stable between deploys. Production requires it.
 - `BETTER_AUTH_URL` to the canonical application origin. Production requires it,
@@ -36,12 +39,44 @@ Copy `.env.example` to `.env.local` and set:
   the SMTP transport's normal STARTTLS negotiation.
 - `TRUSTED_PROXY_HOPS` and, when it is greater than zero, `TRUSTED_PROXY_CIDRS`
   describe the reverse proxies in front of the application. Production startup
-  fails if they are missing or inconsistent. Set the hop count and CIDR list
-  only after confirming them against the real deployment topology; a wrong
-  value makes client-IP attribution incorrect. `AUTH_IP_ADDRESS_HEADERS`
-  optionally overrides the default forwarded-header inspection order.
-  Requests with no attributable client IP share capped global limits for
-  public endpoints and do not consume per-IP login limits.
+  fails if they are missing or inconsistent. `TRUSTED_PROXY_HOPS` is a gate, not
+  an index: `0` means no proxy is in front of the app and forwarding headers are
+  ignored, while `1` or more means a chain exists and must be validated.
+  Attribution then walks `X-Forwarded-For` from the right, skipping every
+  address that matches a `TRUSTED_PROXY_CIDRS` range and returning the first
+  address that does not. The same walk and the same header list are used by the
+  application and by Better Auth, so the two layers cannot attribute a request
+  differently. `AUTH_IP_ADDRESS_HEADERS` optionally overrides the default
+  forwarded-header inspection order for both. Requests with no attributable
+  client IP share capped global limits for public endpoints and do not consume
+  per-IP login limits.
+  `TRUSTED_PROXY_CIDRS` must never contain `0.0.0.0/0` or `::/0`: startup now
+  rejects an all-traffic range, because matching every address would trust any
+  peer and silently disable IP validation. It must also never be empty when
+  `TRUSTED_PROXY_HOPS` is greater than zero, and a range that is missing from it
+  leaves the request unattributed rather than guessing.
+  On a direct Render deployment (`*.onrender.com`, no custom domain) inbound
+  traffic terminates at Render, whose edge sits behind Cloudflare. An observed
+  request carried `cf-ray` and `cf-connecting-ip` plus a three-entry
+  `X-Forwarded-For` chain: the real client, a Cloudflare edge address, and an
+  internal Render hop in private address space. So set `TRUSTED_PROXY_HOPS=3`,
+  `TRUSTED_PROXY_CIDRS` = Cloudflare's published ranges from
+  <https://www.cloudflare.com/ips-v4> and <https://www.cloudflare.com/ips-v6>
+  plus the private ranges that hop can use (`10.0.0.0/8`, `172.16.0.0/12`,
+  `192.168.0.0/16`, `fc00::/7`). Render publishes no *inbound* proxy ranges —
+  its published IP pages are outbound only — so there is no Render list to copy;
+  the private ranges stand in for its internal hop. Trusting private space is
+  safe here because an internet attacker cannot originate from it and the walk
+  never reaches an entry to the left of a genuine proxy. Re-check the Cloudflare
+  ranges before each deploy, since they change occasionally.
+  A custom domain or your own Cloudflare account needs the same Cloudflare
+  ranges; confirm whether Render's internal hop still appears before fixing a
+  hop count. `TRUSTED_PROXY_HOPS=0` is not a harmless way to silence the error
+  on a hosted platform — it disables Better Auth IP tracking, skips the per-IP
+  login limit, and degrades public rate limiting to a spoofable header
+  fingerprint.
+  Run `npm run validate:env` to check every production variable before
+  deploying; it reports which are missing or invalid and never prints a value.
 - `GYM_ID` only if a non-default stable gym identifier is needed. Changing it
   after account provisioning will make the existing role assignments
   inaccessible to this deployment.

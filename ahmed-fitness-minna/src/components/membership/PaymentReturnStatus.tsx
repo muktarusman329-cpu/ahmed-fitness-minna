@@ -114,6 +114,11 @@ export function PaymentReturnStatus({ reference }: Props) {
           {status === "pending" || status === "failed" ? (
             <Button onClick={() => void verify()}>Check payment again</Button>
           ) : null}
+          {status === "succeeded" && reference ? (
+            <ButtonLink href={`/membership/receipt/${encodeURIComponent(reference)}`}>
+              View receipt
+            </ButtonLink>
+          ) : null}
           {status !== "checking" ? (
             <ButtonLink href="/membership" variant="secondary">
               Return to membership

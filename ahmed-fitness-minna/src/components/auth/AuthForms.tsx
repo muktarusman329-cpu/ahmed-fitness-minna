@@ -3,7 +3,7 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/Button";
 import { TextInput } from "@/components/ui/TextInput";
@@ -18,7 +18,8 @@ import {
   getEmailError,
   type FormMode,
 } from "@/components/auth/FormBits";
-import { resolveAuthErrorCode } from "@/lib/auth-error";
+import { resolveAuthErrorCode, resolveRetryAfterSeconds } from "@/lib/auth-error";
+import { EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS } from "@/lib/auth-config";
 import {
   getPasswordRequirements,
   getPasswordStrength,
@@ -351,6 +352,111 @@ export function LoginForm({
   );
 }
 
+type RegisterStep = "details" | "password" | "verify";
+
+const REGISTER_STEPS: RegisterStep[] = ["details", "password", "verify"];
+
+function nameValidationError(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed.length < 2) return "Enter your full name.";
+  if (trimmed.length > 80) return "Use a name with no more than 80 characters.";
+  return "";
+}
+
+function confirmationValidationError(password: string, confirmation: string): string {
+  if (!confirmation) return "Confirm your password.";
+  return confirmation !== password ? "Passwords do not match." : "";
+}
+
+/** Quiet orientation for a three-step flow: which step, and how far through it. */
+function StepMeter({ step }: { step: RegisterStep }) {
+  const index = REGISTER_STEPS.indexOf(step);
+  return (
+    <p className="auth-steps" role="status">
+      <span>
+        Step {index + 1} of {REGISTER_STEPS.length}
+      </span>
+      <span className="auth-steps__bars" aria-hidden="true">
+        {REGISTER_STEPS.map((entry, position) => (
+          <span key={entry} className={position <= index ? "auth-steps__bar is-current" : "auth-steps__bar"} />
+        ))}
+      </span>
+    </p>
+  );
+}
+
+/**
+ * Resending reuses the existing verification-mail endpoint and its server-side limits; the
+ * countdown only tells the visitor when another request would be refused.
+ */
+function ResendVerificationButton({ email }: { email: string }) {
+  const { showToast } = useToast();
+  const [sending, setSending] = useState(false);
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const cooldownLeft = Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
+
+  async function resend() {
+    if (sending || cooldownLeft > 0) return;
+    setSending(true);
+    try {
+      const result = await authClient.sendVerificationEmail({
+        email: email.trim(),
+        callbackURL: `${window.location.origin}/verify-email`,
+      });
+      if (result.error) {
+        const code = resolveAuthErrorCode(result.error);
+        const wait =
+          code === "RATE_LIMITED"
+            ? resolveRetryAfterSeconds(result.error) ?? EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS
+            : 0;
+        if (wait) setCooldownUntil(Date.now() + wait * 1000);
+        showToast({
+          title: "The link could not be resent",
+          description:
+            code === "RATE_LIMITED"
+              ? "Wait for the countdown, then try again."
+              : "Check your connection and try again.",
+          variant: "error",
+        });
+        return;
+      }
+      setCooldownUntil(Date.now() + EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS * 1000);
+      showToast({
+        title: "New link sent",
+        description: `Check ${email.trim()} for the verification link.`,
+        variant: "info",
+      });
+    } catch {
+      showToast({
+        title: "The link could not be resent",
+        description: "Check your connection and try again.",
+        variant: "error",
+      });
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <Button
+      variant="link"
+      className="auth-text-button"
+      type="button"
+      disabled={sending || cooldownLeft > 0}
+      onClick={() => void resend()}
+    >
+      {sending ? "Sending…" : cooldownLeft > 0 ? `Send a new link in ${cooldownLeft}s` : "Resend the link"}
+    </Button>
+  );
+}
+
 export function RegisterForm({
   redirectTo = "/dashboard",
   googleEnabled = false,
@@ -363,6 +469,7 @@ export function RegisterForm({
   const router = useRouter();
   const { showToast } = useToast();
   const submitting = useRef(false);
+  const [step, setStep] = useState<RegisterStep>("details");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -372,29 +479,32 @@ export function RegisterForm({
   const [emailError, setEmailError] = useState("");
   const [mode, setMode] = useState<FormMode>("idle");
   const [message, setMessage] = useState("");
-  const [awaitingVerification, setAwaitingVerification] = useState(false);
+
+  /**
+   * Step 1 only checks what it collects. The name and address stay in state, so going back
+   * keeps them and Continue never has to be re-typed.
+   */
+  function continueFromDetails(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const nextNameError = nameValidationError(name);
+    const nextEmailError = getEmailError(email);
+    setNameError(nextNameError);
+    setEmailError(nextEmailError);
+    if (nextNameError || nextEmailError) return;
+    setMode("idle");
+    setMessage("");
+    setStep("password");
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
     setAttempted(true);
-    const nextNameError = name.trim().length < 2
-      ? "Enter your full name."
-      : name.trim().length > 80
-        ? "Use a name with no more than 80 characters."
-        : "";
-    const nextEmailError = getEmailError(email);
     const nextPasswordError = getPasswordValidationError(password);
-    const nextConfirmationError = !confirmation
-      ? "Confirm your password."
-      : confirmation !== password
-        ? "Passwords do not match."
-        : "";
-    setNameError(nextNameError);
-    setEmailError(nextEmailError);
+    const nextConfirmationError = confirmationValidationError(password, confirmation);
     setMode("busy");
     setMessage("");
-    if (nextNameError || nextEmailError || nextPasswordError || nextConfirmationError) {
+    if (nextPasswordError || nextConfirmationError) {
       setMode("idle");
       return;
     }
@@ -422,13 +532,13 @@ export function RegisterForm({
        */
       if ((result.data as { token?: unknown } | null)?.token === null) {
         setMode("success");
-        setAwaitingVerification(true);
         setMessage("Almost there. We sent a verification link to your email address.");
         showToast({
           title: "Confirm your email",
           description: "Open the verification link to activate your account.",
           variant: "info",
         });
+        setStep("verify");
         return;
       }
 
@@ -447,46 +557,33 @@ export function RegisterForm({
 
   const passwordError = attempted ? getPasswordValidationError(password) ?? "" : "";
   const confirmationError = attempted
-    ? !confirmation
-      ? "Confirm your password."
-      : confirmation !== password
-        ? "Passwords do not match."
-        : ""
+    ? confirmationValidationError(password, confirmation)
     : confirmation && confirmation !== password
       ? "Passwords do not match."
       : "";
   /* The id `Field` would mint for this control, reused so the error stays announced. */
   const nameErrorId = fieldIds("register-name").errorId;
 
-  if (awaitingVerification) {
+  if (step === "verify") {
     return (
-      <div className="auth-status">
-        <Feedback mode="success" message={message} />
+      <div className="auth-verify">
+        <StepMeter step="verify" />
+        <h2 className="auth-verify__title">Check your email</h2>
         <p className="auth-hint">
-          Your account activates the moment you open that link. It stays usable for a day and can
-          only be used once.
+          We sent a verification link to <strong>{email.trim()}</strong>. Open it to activate your
+          account. It stays usable for a day and can only be used once.
         </p>
+        <Feedback mode={mode} message={message} />
+        <ResendVerificationButton email={email} />
         <Link className="auth-submit auth-link-button" href="/verify-email">
-          Open or resend the link
+          Open the verification page
         </Link>
-        <Button
-          variant="link"
-          className="auth-text-button"
-          type="button"
-          onClick={() => {
-            setAwaitingVerification(false);
-            setMode("idle");
-            setMessage("");
-          }}
-        >
-          Back to the form
-        </Button>
       </div>
     );
   }
 
-  return (
-    <form className="auth-form" method="post" noValidate aria-busy={mode === "busy"} onSubmit={submit}>
+  const detailsStep = (
+    <>
       <GoogleAuthButton
         enabled={googleEnabled}
         callbackPath={redirectTo}
@@ -511,7 +608,7 @@ export function RegisterForm({
             setNameError("");
           }}
           onBlur={() => {
-            if (name && name.trim().length < 2) setNameError("Enter your full name.");
+            if (name && nameValidationError(name)) setNameError(nameValidationError(name));
           }}
         />
         {nameError ? <p className="auth-field-error" id={nameErrorId} role="alert">{nameError}</p> : null}
@@ -526,6 +623,11 @@ export function RegisterForm({
         }}
         onBlur={() => setEmailError(email ? getEmailError(email) : "")}
       />
+    </>
+  );
+
+  const passwordStep = (
+    <>
       <PasswordField
         id="register-password"
         name="password"
@@ -547,8 +649,30 @@ export function RegisterForm({
         onChange={setConfirmation}
       />
       <p className="auth-hint">Your account is created with member access only.</p>
+    </>
+  );
+
+  return (
+    <form
+      className="auth-form"
+      method="post"
+      noValidate
+      aria-busy={mode === "busy"}
+      onSubmit={step === "details" ? continueFromDetails : submit}
+    >
+      <StepMeter step={step} />
+      {step === "details" ? detailsStep : passwordStep}
       <Feedback mode={mode} message={message} />
-      <SubmitButton busy={mode === "busy"}>Create member account</SubmitButton>
+      {step === "details" ? (
+        <SubmitButton busy={mode === "busy"}>Continue</SubmitButton>
+      ) : (
+        <div className="auth-step__actions">
+          <Button variant="ghost" type="button" onClick={() => setStep("details")}>
+            Back
+          </Button>
+          <SubmitButton busy={mode === "busy"}>Create member account</SubmitButton>
+        </div>
+      )}
     </form>
   );
 }

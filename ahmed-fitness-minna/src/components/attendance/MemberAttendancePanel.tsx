@@ -1,16 +1,47 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ClockIcon, QrCodeIcon } from "@/components/ui/Icons";
+import { useEffect, useRef, useState } from "react";
+// Aliased: `rasteriseSvgToPng` below needs the DOM `Image` constructor.
+import NextImage from "next/image";
+import { ClockIcon, DownloadIcon, QrCodeIcon } from "@/components/ui/Icons";
 import { QRCodeSVG } from "qrcode.react";
+import type { ImageAsset } from "@/config/schema";
 import type { AttendanceHistoryEntry } from "@/server/attendance-service";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Feedback } from "@/components/ui/Feedback";
 import { Table } from "@/components/ui/Table";
 import { useToast } from "@/components/ui/ToastProvider";
+import { QR_DOWNLOAD_PIXELS, buildQrRasterDocument } from "@/lib/qr-image";
 
-type Props = { initialHistory: AttendanceHistoryEntry[] };
+type Props = {
+  initialHistory: AttendanceHistoryEntry[];
+  /**
+   * Branding baked into the downloaded pass. The mark is fetched only when a member actually
+   * downloads, so it never rides in the page payload for members who never press the button.
+   */
+  passBranding?: {
+    wordmark: string;
+    logo: ImageAsset | null;
+    accent: string;
+  } | null;
+};
+
+const PASS_FILE_NAME = "membership-qr-pass.png";
+
+/**
+ * Inlines the brand mark as a data URI. The saved document is an SVG loaded into a canvas, and an
+ * SVG in that position cannot fetch anything, so a plain URL would rasterise to nothing and the
+ * download would silently lose its logo.
+ */
+async function toInlineImageDataUri(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error("The brand mark could not be read."));
+    reader.readAsDataURL(blob);
+  });
+}
 
 function responseMessage(value: unknown): string | null {
   if (
@@ -59,6 +90,35 @@ function formatTime(value: string): string {
   }).format(new Date(value));
 }
 
+/**
+ * Rasterises a standalone QR document to a PNG at the document's own pixel size. The canvas is
+ * filled white first so a viewer that ignores the SVG background still gets an opaque image.
+ */
+function rasteriseSvgToPng(svg: string): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d");
+      if (!context) {
+        reject(new Error("This browser could not prepare the pass image."));
+        return;
+      }
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0);
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("This browser could not prepare the pass image."));
+      }, "image/png");
+    };
+    image.onerror = () => reject(new Error("The membership pass could not be rendered."));
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  });
+}
+
 const MEMBER_ATTENDANCE_ICONS = { qr: QrCodeIcon, clock: ClockIcon } as const;
 
 function MemberGlyph({ name }: { name: keyof typeof MEMBER_ATTENDANCE_ICONS }) {
@@ -66,13 +126,16 @@ function MemberGlyph({ name }: { name: keyof typeof MEMBER_ATTENDANCE_ICONS }) {
   return <Icon size="nav" />;
 }
 
-export function MemberAttendancePanel({ initialHistory }: Props) {
+export function MemberAttendancePanel({ initialHistory, passBranding }: Props) {
   const { showToast } = useToast();
+  const passSvgRef = useRef<SVGSVGElement | null>(null);
+  const logoDataUriRef = useRef<string | null | undefined>(undefined);
   const [passCode, setPassCode] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -140,6 +203,77 @@ export function MemberAttendancePanel({ initialHistory }: Props) {
     }
   }
 
+  async function resolveLogoDataUri(): Promise<string | null> {
+    // The original asset, not the optimizer URL: the saved document needs the artwork's own alpha so
+    // the white centre plate stays visible behind it.
+    const logoSrc = passBranding?.logo?.src;
+    if (!logoSrc) return null;
+    if (logoDataUriRef.current !== undefined) return logoDataUriRef.current;
+    let inlined: string | null = null;
+    try {
+      const response = await fetch(logoSrc, { cache: "force-cache" });
+      const blob = response.ok ? await response.blob() : null;
+      if (blob && /^image\//.test(blob.type)) inlined = await toInlineImageDataUri(blob);
+    } catch {
+      // A missing mark must not cost the member their pass: the frame and wordmark still apply.
+      inlined = null;
+    }
+    logoDataUriRef.current = inlined;
+    return inlined;
+  }
+
+  async function downloadPass() {
+    const svg = passSvgRef.current;
+    if (!svg || !passCode) {
+      showToast({
+        title: "Pass unavailable",
+        description: "Issue a membership QR pass before downloading it.",
+        variant: "error",
+      });
+      return;
+    }
+    setDownloading(true);
+    let objectUrl: string | null = null;
+    try {
+      const raster = buildQrRasterDocument(new XMLSerializer().serializeToString(svg), {
+        pixels: QR_DOWNLOAD_PIXELS,
+        branding: passBranding
+          ? {
+              wordmark: passBranding.wordmark,
+              accent: passBranding.accent,
+              logoDataUri: await resolveLogoDataUri(),
+            }
+          : null,
+      });
+      if (!raster) throw new Error("The membership pass could not be prepared for download.");
+      const blob = await rasteriseSvgToPng(raster.svg);
+      objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = PASS_FILE_NAME;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      showToast({
+        title: "QR pass downloaded",
+        description: `${PASS_FILE_NAME} is saved. It carries only your revocable pass token.`,
+        variant: "success",
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "The QR pass could not be downloaded.";
+      showToast({
+        title: "QR pass could not be downloaded",
+        description: message,
+        variant: "error",
+      });
+    } finally {
+      setDownloading(false);
+      // The browser reads the blob after the click returns, so the URL must outlive this frame.
+      const url = objectUrl;
+      if (url) window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    }
+  }
+
   return (
     <section
       className="people-card attendance-member-panel member-attendance-panel"
@@ -176,8 +310,33 @@ export function MemberAttendancePanel({ initialHistory }: Props) {
           ) : passCode ? (
             <>
               <div className="attendance-qr">
-                <QRCodeSVG value={passCode} size={220} level="M" title="LAMAR FITNESS membership QR pass" />
+                <QRCodeSVG
+                  ref={passSvgRef}
+                  value={passCode}
+                  size={220}
+                  level="H"
+                  title="Membership QR pass"
+                />
+                {passBranding?.logo ? (
+                  <NextImage
+                    className="attendance-qr__mark"
+                    src={passBranding.logo.src}
+                    width={passBranding.logo.width}
+                    height={passBranding.logo.height}
+                    sizes="56px"
+                    alt=""
+                  />
+                ) : null}
               </div>
+              <Button
+                variant="secondary"
+                icon={<DownloadIcon size="control" />}
+                disabled={busy || loading || downloading}
+                loading={downloading}
+                onClick={() => void downloadPass()}
+              >
+                {downloading ? "Preparing pass…" : "Download QR Code"}
+              </Button>
               <p className="member-pass-private">
                 Keep this pass private. Reception verifies your current eligibility separately.
               </p>

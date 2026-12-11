@@ -172,6 +172,9 @@ function stubProductionEnvironment() {
   vi.stubEnv("BETTER_AUTH_SECRET", "test-only-secret-with-at-least-thirty-two-characters");
   vi.stubEnv("BETTER_AUTH_URL", "https://build.example.invalid");
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://build.example.invalid");
+  // Production startup now requires this; the value is never dialed because the
+  // database adapter is mocked in this suite.
+  vi.stubEnv("MONGODB_URI", "mongodb://db.example.invalid:27017/ahmed-test");
   vi.stubEnv("TRUSTED_PROXY_HOPS", "0");
   vi.stubEnv("TRUSTED_PROXY_CIDRS", "");
   vi.stubEnv("SMTP_HOST", "smtp.example.invalid");

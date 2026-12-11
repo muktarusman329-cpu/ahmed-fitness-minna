@@ -49,9 +49,13 @@ test.describe("email verification", () => {
     });
     await stubDashboard(page);
 
-    await page.goto("/register");
+    // Settled before typing: the fields are controlled state, so a pre-hydration fill is wiped.
+    await page.goto("/register", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#register-email", { state: "visible", timeout: 20_000 });
+    await page.waitForLoadState("networkidle");
     await page.getByLabel("Full name").fill("Ada Okafor");
     await page.getByLabel("Email address").fill("ada@example.com");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByLabel("Password", { exact: true }).fill("Long-secure-Password1!");
     await page.getByLabel("Confirm password", { exact: true }).fill("Long-secure-Password1!");
     await page.getByRole("button", { name: "Create member account" }).click();
@@ -59,12 +63,14 @@ test.describe("email verification", () => {
     await expect(
       page.getByText("Almost there. We sent a verification link to your email address."),
     ).toBeVisible();
-    await expect(page.getByRole("link", { name: "Open or resend the link" })).toHaveAttribute(
+    await expect(page.getByRole("link", { name: "Open the verification page" })).toHaveAttribute(
       "href",
       "/verify-email",
     );
-    await expect(page.getByText("It stays usable for a day and can")).toBeVisible();
+    await expect(page.getByText(/It stays usable for a day and can only be used once/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Resend the link" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Create member account" })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/register$/);
     expect(submitted).toBe(true);
   });
 

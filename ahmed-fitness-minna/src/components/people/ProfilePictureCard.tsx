@@ -6,6 +6,7 @@ import { avatarInitials, safeAvatarImage } from "@/lib/avatar";
 import { useToast } from "@/components/ui/ToastProvider";
 import { Button } from "@/components/ui/Button";
 import { Feedback } from "@/components/ui/Feedback";
+import { ImageIcon, SpinnerIcon } from "@/components/ui/Icons";
 
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
@@ -216,6 +217,13 @@ export function ProfilePictureCard({
   }
 
   const displayImage = preview ?? safeAvatarImage(image);
+  const uploadLabel = busy
+    ? progress !== null
+      ? "Uploading…"
+      : "Removing…"
+    : displayImage
+      ? "Change photo"
+      : "Upload photo";
 
   return (
     <section className="profile-picture-card people-card" aria-labelledby="profile-picture-title">
@@ -239,19 +247,27 @@ export function ProfilePictureCard({
 
       <div className="profile-picture-card__controls">
         <div className="profile-picture-card__actions">
-          <label className="cms-link-button">
+          {/* design-audit:allow a file input cannot be a <Button>, so this label carries the .btn chrome and the focus ring */}
+          <label
+            className={`btn btn--secondary profile-picture-card__file${busy ? " is-busy" : ""}`}
+          >
             <input
               type="file"
+              className="profile-picture-card__file-input"
               accept={ACCEPTED_TYPES.join(",")}
-              hidden
               disabled={busy}
               onChange={handleFile}
             />
-            {busy && progress !== null ? "Uploading…" : displayImage ? "Change picture" : "Upload picture"}
+            {busy ? (
+              <SpinnerIcon size="control" className="spin" aria-hidden="true" />
+            ) : (
+              <ImageIcon size="control" />
+            )}
+            {uploadLabel}
           </label>
           {displayImage ? (
             <Button variant="secondary" disabled={busy} onClick={() => void remove()}>
-              Remove picture
+              Remove photo
             </Button>
           ) : null}
         </div>

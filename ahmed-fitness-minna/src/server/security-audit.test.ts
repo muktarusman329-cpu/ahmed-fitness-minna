@@ -34,6 +34,7 @@ describe("security audit identifiers", () => {
 describe("recordSecurityAudit", () => {
   it("records actor, outcome, request id and an attributed IP", async () => {
     vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
+    vi.stubEnv("TRUSTED_PROXY_CIDRS", "198.51.100.0/24");
     const headers = new Headers({
       "x-forwarded-for": "198.51.100.7, 203.0.113.9",
       authorization: "Bearer should-never-be-logged",

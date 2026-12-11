@@ -157,9 +157,13 @@ test.describe("platform toast notifications", () => {
     await page.route("**/api/auth/sign-up/email", (route) =>
       route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ message: "Sign up is not allowed" }) }),
     );
-    await page.goto("/register");
+    // Settled before typing: the fields are controlled state, so a pre-hydration fill is wiped.
+    await page.goto("/register", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#register-email", { state: "visible", timeout: 20_000 });
+    await page.waitForLoadState("networkidle");
     await page.getByLabel("Full name").fill("Toast Okafor");
     await page.getByLabel("Email address").fill("toast.register@example.test");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByLabel("Password", { exact: true }).fill("Long-secure-Password1!");
     await page.getByLabel("Confirm password", { exact: true }).fill("Long-secure-Password1!");
     await page.getByRole("button", { name: "Create member account" }).click();
