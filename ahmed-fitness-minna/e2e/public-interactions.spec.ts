@@ -103,7 +103,7 @@ test.describe("public interactions", () => {
     await expect(next).toHaveAttribute("aria-selected", "true");
   });
 
-  test("every pricing card links to the join route for its own plan", async ({ page }) => {
+  test("every pricing card links to sign-up for its own plan", async ({ page }) => {
     await page.goto("/pricing", { waitUntil: "networkidle" });
     const cards = page.locator(".pricing-plans__card");
     const total = await cards.count();
@@ -117,7 +117,8 @@ test.describe("public interactions", () => {
 
     await expect(page.locator(".pricing-plans__grid")).toHaveAttribute(
       "data-count",
-      String(Math.min(total, 4)),
+      // The grid announces the capped column count the stylesheet lays out, which is five.
+      String(Math.min(total, 5)),
     );
 
     const hrefs = new Set<string>();
@@ -130,8 +131,9 @@ test.describe("public interactions", () => {
       expect(planName).not.toBe("");
 
       const href = await cta.getAttribute("href");
-      // A card that lost its plan would still link to /join, so the identifier is pinned too.
-      expect(href, `card ${index} href`).toMatch(/^\/join\?plan=[0-9a-f]{24}$/);
+      // One click, straight to sign-up, with the plan still attached. This pinned the two-click
+      // route through /join; the intermediate catalogue is no longer part of the journey.
+      expect(href, `card ${index} href`).toMatch(/^\/register\?next=%2Fmembership&plan=[0-9a-f]{24}$/);
       hrefs.add(href ?? "");
 
       // The shared link label is the same on every card, so the plan name has to travel with it.

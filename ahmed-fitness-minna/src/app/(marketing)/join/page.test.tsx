@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { getPublishedMembershipPlans } from "@/server/membership-service";
 import { getContent } from "@/server/content";
-import { getAuthActor } from "@/server/authz";
+import { getPageViewer } from "@/server/authz";
 import { getPricingTierForActor } from "@/server/pricing";
 import { makePlan, makeSiteContent } from "@/test/site-content";
 import { renderPage } from "@/test/render-page";
@@ -21,7 +21,7 @@ vi.mock("@/server/membership-service", async () => {
 });
 vi.mock("@/server/authz", async () => {
   const actual = await vi.importActual<typeof import("@/server/authz")>("@/server/authz");
-  return { ...actual, getAuthActor: vi.fn() };
+  return { ...actual, getPageViewer: vi.fn() };
 });
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 // The tier is a server read over account records; these page tests supply it directly.
@@ -71,7 +71,7 @@ async function render(
       },
     }),
   );
-  vi.mocked(getAuthActor).mockResolvedValue(actor as never);
+  vi.mocked(getPageViewer).mockResolvedValue(actor as never);
   vi.mocked(getPricingTierForActor).mockResolvedValue(tier);
   const element = await JoinPage({ searchParams: Promise.resolve(searchParams) });
   return renderPage(createElement(ToastProvider, null, element));
@@ -122,7 +122,7 @@ describe("/join membership and enquiry", () => {
   it("sends an existing member to their membership page instead of registration", async () => {
     const html = await render({}, { actor: { role: "Member", userId: "member-1" } });
 
-    expect(html).toContain('href="/membership"');
+    expect(html).toContain('href="/membership?plan=');
     expect(html).not.toContain("/register?next=");
   });
 

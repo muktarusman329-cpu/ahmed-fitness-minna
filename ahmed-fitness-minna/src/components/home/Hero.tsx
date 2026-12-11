@@ -5,7 +5,7 @@ import { Magnetic } from "@/components/motion/Magnetic";
 import { heroSlidesFor } from "@/lib/hero-slides";
 import type { SiteContent } from "@/server/content";
 
-export function Hero({ content }: { content: SiteContent }) {
+export function Hero({ content, ctaHref }: { content: SiteContent; ctaHref: string }) {
   const slides = heroSlidesFor(content.hero.poster, content.hero.slides);
   const eyebrow = content.hero.eyebrow.trim() || content.brand.tagline;
   const headline = content.hero.headline.trim() || content.brand.name;
@@ -28,7 +28,7 @@ export function Hero({ content }: { content: SiteContent }) {
           ) : null}
           <div className="hero__actions">
             <Magnetic>
-              <ButtonLink href="/join" variant="primary" size="large">
+              <ButtonLink href={ctaHref} variant="primary" size="large">
                 {primaryCta}
                 <ArrowRightIcon size="control" aria-hidden="true" />
               </ButtonLink>

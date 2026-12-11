@@ -8,6 +8,11 @@ vi.mock("@/server/content", async () => {
   const actual = await vi.importActual<typeof import("@/server/content")>("@/server/content");
   return { ...actual, getContent: vi.fn(), findProgram: vi.fn(), findTrainer: vi.fn() };
 });
+// The footer band aims its call to action at the visitor's sign-in state.
+vi.mock("@/server/authz", async () => {
+  const actual = await vi.importActual<typeof import("@/server/authz")>("@/server/authz");
+  return { ...actual, getPageViewer: vi.fn(async () => null) };
+});
 
 describe("/gallery public images", () => {
   beforeEach(() => {

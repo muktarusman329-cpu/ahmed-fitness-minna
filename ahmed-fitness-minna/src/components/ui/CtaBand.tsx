@@ -1,9 +1,16 @@
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { SmartImage } from "@/components/media/SmartImage";
+import { joinHref } from "@/lib/plans";
 import { getContent } from "@/server/content";
+import { getPageViewer } from "@/server/authz";
 
 export async function CtaBand() {
-  const content = await getContent();
+  // A band that cannot ask who is looking still has to render, so an unreadable session
+  // leaves it on the signed-out destination rather than taking the page with it.
+  const [content, viewer] = await Promise.all([
+    getContent(),
+    getPageViewer().catch(() => null),
+  ]);
   const { footer } = content;
   const { cta } = footer;
   const headline = cta.headline.trim();
@@ -11,7 +18,10 @@ export async function CtaBand() {
 
   const image = cta.image ?? content.hero.poster ?? content.gallery[0]?.image ?? null;
   const ctaLabel = cta.ctaLabel.trim() || "Join now";
-  const ctaHref = cta.ctaHref || "/join";
+  const configuredHref = cta.ctaHref || "/join";
+  // The untouched default is the join funnel, so it follows the visitor's state exactly like the
+  // hero does. A target the owner typed themselves is left precisely as written.
+  const ctaHref = configuredHref === "/join" ? joinHref(viewer) : configuredHref;
 
   return (
     <section className="footer-cta" aria-labelledby="footer-cta-title">

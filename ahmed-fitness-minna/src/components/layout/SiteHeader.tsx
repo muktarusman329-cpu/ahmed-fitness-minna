@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CloseIcon, MenuIcon, MessageIcon } from "@/components/ui/Icons";
+import { AuthActions } from "@/components/layout/AuthActions";
 import { Logo } from "@/components/ui/Logo";
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
@@ -11,7 +12,7 @@ import { Magnetic } from "@/components/motion/Magnetic";
 import type { GymConfig } from "@/config/schema";
 import { useEffect, useState } from "react";
 
-export function SiteHeader({ brand, navigation, whatsappHref, showJoin }: SiteHeaderProps) {
+export function SiteHeader({ brand, navigation, whatsappHref, showJoin, signedIn }: SiteHeaderProps) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -88,11 +89,12 @@ export function SiteHeader({ brand, navigation, whatsappHref, showJoin }: SiteHe
           ) : null}
           {showJoin ? (
             <Magnetic>
-              <ButtonLink href="/join" size="compact">
+              <ButtonLink href="/join" variant="secondary" size="compact">
                 Join
               </ButtonLink>
             </Magnetic>
           ) : null}
+          <AuthActions signedIn={signedIn} presentation="compact" />
           <Button
             variant="ghost"
             className="menu-toggle"
@@ -141,8 +143,9 @@ export function SiteHeader({ brand, navigation, whatsappHref, showJoin }: SiteHe
           </ul>
         </nav>
         <div className="mobile-menu__actions">
+          <AuthActions signedIn={signedIn} presentation="block" onNavigate={closeMenu} />
           {showJoin ? (
-            <ButtonLink href="/join" onClick={closeMenu}>
+            <ButtonLink href="/join" variant="secondary" onClick={closeMenu}>
               Join
             </ButtonLink>
           ) : null}
@@ -169,4 +172,6 @@ type SiteHeaderProps = {
   navigation: GymConfig["navigation"];
   whatsappHref: string | null;
   showJoin: boolean;
+  /** Whether the session cookie on this request belongs to a signed-in account. */
+  signedIn: boolean;
 };

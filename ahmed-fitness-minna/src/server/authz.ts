@@ -109,6 +109,16 @@ const resolvePageActor = cache(async (): Promise<AuthActor | null> => {
   return getAuthActor(await headers());
 });
 
+/**
+ * The viewer of the page being rendered, or `null` when nobody is signed in. Cached for
+ * the request, so a layout and the page inside it that both need the session share one
+ * read instead of one each. Authorization is unchanged: this only decides what a public
+ * screen links to, and every private route still resolves the actor for itself.
+ */
+export async function getPageViewer(): Promise<AuthActor | null> {
+  return resolvePageActor();
+}
+
 export async function requirePageActor(): Promise<AuthActor> {
   const actor = await resolvePageActor();
   if (!actor) redirect("/login");

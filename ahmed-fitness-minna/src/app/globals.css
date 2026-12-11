@@ -718,6 +718,23 @@ section[id] {
   padding-bottom: max(var(--space-10), env(safe-area-inset-bottom));
 }
 
+/* The sign-in pair is one unit of the stacked action list. */
+.mobile-menu__auth {
+  display: grid;
+  gap: var(--space-10);
+}
+
+/* Grouped as one unit in the desktop bar so the two never split across a row. */
+.site-header__auth {
+  display: flex;
+  align-items: center;
+  gap: var(--space-7);
+}
+
+.site-header__auth .btn {
+  white-space: nowrap;
+}
+
 /* ============================================================
    Hero
    ============================================================ */
@@ -15399,6 +15416,23 @@ input.faq-searchable__search-input {
   margin: 0;
   color: var(--member-muted);
   font-size: 11px;
+}
+
+/* The plan carried through from a public pricing card reads as the chosen one, so the
+   member does not have to re-decide what they already decided on the pricing page. */
+.member-plan-card--chosen {
+  border-color: var(--color-accent);
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.member-plan-card__flag {
+  color: var(--color-accent-text);
+  font-family: var(--type-label-family);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .member-plan-benefits {

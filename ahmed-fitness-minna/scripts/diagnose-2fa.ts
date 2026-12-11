@@ -24,7 +24,16 @@ function fingerprint(value: string): string {
  * `.env.local`, then `.env`. A development machine and the hosted app therefore
  * hold different values while sharing one database, which is the failure this
  * script exists to detect.
+ *
+ * The extra candidates are the ones Better Auth itself would have sealed with, so
+ * an enrolment that no file in this repository explains can still be identified.
+ * `BETTER_AUTH_SECRETS` wins over the single secret when it is set, an enrolment
+ * made while no secret was configured carries the library's built-in fallback, and
+ * `AUTH_SECRET` is an alias the library accepts. The fallback is not a leak: it is
+ * a constant published in the library.
  */
+const LIBRARY_DEFAULT_SECRET = "better-auth-secret-12345678901234567890";
+
 function collectSecretCandidates(): SecretCandidate[] {
   const candidates: SecretCandidate[] = [];
   const seen = new Set<string>();
@@ -38,14 +47,32 @@ function collectSecretCandidates(): SecretCandidate[] {
   };
 
   add("process environment", process.env.BETTER_AUTH_SECRET);
+  add("AUTH_SECRET alias", process.env.AUTH_SECRET);
+  for (const entry of (process.env.BETTER_AUTH_SECRETS ?? "").split(",")) {
+    const separator = entry.indexOf(":");
+    if (separator === -1) continue;
+    add(`secrets v${entry.slice(0, separator).trim()}`, entry.slice(separator + 1));
+  }
   for (const file of [".env.local", ".env"]) {
     if (!existsSync(file)) continue;
-    const match = readFileSync(file, "utf8").match(
-      /^[ \t]*BETTER_AUTH_SECRET[ \t]*=[ \t]*(.*)$/m,
-    );
-    const value = match?.[1]?.trim().replace(/^["'](.*)["']$/, "$1");
-    add(`file ${file}`, value);
+    const contents = readFileSync(file, "utf8");
+    for (const name of ["BETTER_AUTH_SECRET", "AUTH_SECRET", "BETTER_AUTH_SECRETS"] as const) {
+      const match = contents.match(
+        new RegExp(`^[ \\t]*${name}[ \\t]*=[ \\t]*(.*)$`, "m"),
+      );
+      const value = match?.[1]?.trim().replace(/^["'](.*)["']$/, "$1");
+      if (name === "BETTER_AUTH_SECRETS") {
+        for (const entry of (value ?? "").split(",")) {
+          const separator = entry.indexOf(":");
+          if (separator === -1) continue;
+          add(`file ${file} secrets v${entry.slice(0, separator).trim()}`, entry.slice(separator + 1));
+        }
+        continue;
+      }
+      add(`file ${file} ${name}`, value);
+    }
   }
+  add("library default (env secret absent)", LIBRARY_DEFAULT_SECRET);
   return candidates;
 }
 
@@ -223,6 +250,13 @@ async function main(): Promise<void> {
     "'code not accepted' with the failure counter staying at zero. A probe that",
     "decrypts cleanly means the factor is intact and the problem is elsewhere",
     "(the phone, the clock, the lock, or an unverified enrolment).",
+    "",
+    "Which key sealed it: the label that decrypts is the key the app held at",
+    "enrolment time, and 'process environment' on the hosting provider is the key",
+    "it holds now. A match only under 'library default' means the enrolment was",
+    "created while no secret was configured, and a versioned envelope rather than",
+    "bare ciphertext means BETTER_AUTH_SECRETS was in force. Neither is printable,",
+    "and neither is needed: only the label and the outcome are.",
   ]);
 }
 
