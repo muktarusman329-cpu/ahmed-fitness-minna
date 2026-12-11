@@ -26,10 +26,11 @@ function isoOffsetBy(days: number): string {
 function membershipData(
   payments: MemberMembershipData["payments"],
   subscriptions: MemberSubscriptionView[] = [],
+  plans: MemberMembershipData["plans"] = [],
 ): MemberMembershipData {
   return {
     memberNumber: "AF-000123",
-    plans: [],
+    plans,
     subscriptions,
     payments,
     pendingCheckout: null,
@@ -164,5 +165,60 @@ describe("member membership cancellation", () => {
 
     expect(heroMarkup(html)).not.toContain("Cancel renewal");
     expect(html).toContain("No current membership");
+  });
+
+  describe("the plan carried through from a public pricing card", () => {
+    const plans = [
+      {
+        id: "64b000000000000000000001",
+        name: "Daily Pass",
+        description: "One day on the floor.",
+        priceNaira: 1_000,
+        duration: 1,
+        durationUnit: "day",
+        benefits: ["Gym floor access"],
+      },
+      {
+        id: "64b000000000000000000002",
+        name: "Monthly Plan",
+        description: "A month of training.",
+        priceNaira: 25_000,
+        duration: 1,
+        durationUnit: "month",
+        benefits: [],
+      },
+    ] as MemberMembershipData["plans"];
+
+    function renderWithPlans(chosenPlanId?: string) {
+      return renderToStaticMarkup(
+        <MemberMembershipPanel initialData={membershipData([], [], plans)} chosenPlanId={chosenPlanId} />,
+      );
+    }
+
+    it("marks the chosen plan and leaves the others alone", () => {
+      const html = renderWithPlans(plans[1].id);
+
+      expect(html).toContain(`data-selected-plan="${plans[1].id}"`);
+      expect(html).toContain("member-plan-card--chosen");
+      expect(html).toContain("Chosen on the pricing page");
+      expect((html.match(/data-selected-plan=/g) ?? []).length).toBe(1);
+    });
+
+    it("ignores a plan identifier that is not one of the published plans", () => {
+      // The address bar is not a source of truth: an invented id must not select anything.
+      const html = renderWithPlans("507f1f77bcf86cd799439099");
+
+      expect(html).not.toContain("data-selected-plan");
+      expect(html).not.toContain("member-plan-card--chosen");
+      expect(html).not.toContain("Chosen on the pricing page");
+    });
+
+    it("renders the same catalogue when nobody arrived with a plan", () => {
+      const html = renderWithPlans();
+
+      expect(html).toContain("Daily Pass");
+      expect(html).toContain("Monthly Plan");
+      expect(html).not.toContain("data-selected-plan");
+    });
   });
 });

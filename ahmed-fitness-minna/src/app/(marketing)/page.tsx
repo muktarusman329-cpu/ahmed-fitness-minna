@@ -21,7 +21,9 @@ import { pageMetadata } from "@/lib/metadata";
 import { buildGymJsonLd } from "@/lib/jsonld";
 import { imageFrameStyle } from "@/lib/images";
 import { getContent } from "@/server/content";
+import { getPageViewer } from "@/server/authz";
 import { getPublishedMembershipPlans } from "@/server/membership-service";
+import { joinHref, planPurchaseHref } from "@/lib/plans";
 import { CheckIcon } from "@/components/ui/Icons";
 import { formatNaira } from "@/lib/format";
 
@@ -36,9 +38,10 @@ export async function generateMetadata() {
 }
 
 export default async function HomePage() {
-  const [content, publishedPlans] = await Promise.all([
+  const [content, publishedPlans, viewer] = await Promise.all([
     getContent(),
     getPublishedMembershipPlans(),
+    getPageViewer().catch(() => null),
   ]);
   const hasPrimaryAboutContent = Boolean(
     content.about.title ||
@@ -52,7 +55,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <Hero content={content} />
+      <Hero content={content} ctaHref={joinHref(viewer)} />
 
       {hasPrimaryAboutContent || content.features.length > 0 ? (
         <Section
@@ -167,7 +170,11 @@ export default async function HomePage() {
                   ) : null}
                   <div className="plan-card__footer">
                     <Magnetic className="magnetic--block">
-                      <ButtonLink href="/pricing" variant="primary" fullWidth>
+                      <ButtonLink
+                        href={planPurchaseHref(viewer, plan._id.toHexString())}
+                        variant="primary"
+                        fullWidth
+                      >
                         Choose {plan.name}
                       </ButtonLink>
                     </Magnetic>

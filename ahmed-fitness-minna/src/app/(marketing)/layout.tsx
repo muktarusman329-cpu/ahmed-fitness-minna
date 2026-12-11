@@ -10,9 +10,16 @@ import { BackToTop } from "@/components/motion/BackToTop";
 import { SiteEffects } from "@/components/motion/SiteEffects";
 import { getWhatsAppHref } from "@/lib/site";
 import { getContent } from "@/server/content";
+import { getPageViewer } from "@/server/authz";
 
 export default async function MarketingLayout({ children }: { children: ReactNode }) {
-  const content = await getContent();
+  // Read before the page body so the header is painted with the visitor's real state.
+  // Every marketing route is dynamic, so this cannot be cached across visitors, and an
+  // unreadable session only ever degrades to the signed-out links.
+  const [content, viewer] = await Promise.all([
+    getContent(),
+    getPageViewer().catch(() => null),
+  ]);
   const whatsappHref = getWhatsAppHref(
     content.contact.whatsappNumber,
     `Hi ${content.brand.shortName}, I have a question about the gym.`,
@@ -26,6 +33,7 @@ export default async function MarketingLayout({ children }: { children: ReactNod
         navigation={content.navigation}
         whatsappHref={whatsappHref}
         showJoin={content.leadForm.enabled}
+        signedIn={Boolean(viewer)}
       />
       <main id="main" tabIndex={-1}>
         <DemoContentBanner />

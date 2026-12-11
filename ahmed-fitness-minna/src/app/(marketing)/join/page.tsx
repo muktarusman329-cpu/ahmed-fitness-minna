@@ -1,14 +1,13 @@
-import { headers } from "next/headers";
 import { LeadForm } from "@/components/forms/LeadForm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { PricingPicker } from "@/components/ui/PricingPicker";
 import { Section } from "@/components/ui/Section";
 import { pageMetadata } from "@/lib/metadata";
-import { toEnquiryOptions } from "@/lib/plans";
+import { planPurchaseHref, toEnquiryOptions } from "@/lib/plans";
 import { toPricedPlans } from "@/lib/pricing";
 import { getContent } from "@/server/content";
-import { getAuthActor } from "@/server/authz";
+import { getPageViewer } from "@/server/authz";
 import { getPublishedMembershipPlans } from "@/server/membership-service";
 import { getPricingTierForActor } from "@/server/pricing";
 
@@ -29,7 +28,7 @@ export default async function JoinPage({ searchParams }: JoinPageProps) {
   const [content, publishedPlans, actor] = await Promise.all([
     getContent(),
     getPublishedMembershipPlans(),
-    getAuthActor(await headers()),
+    getPageViewer(),
   ]);
   const params = await searchParams;
   const requested = Array.isArray(params.plan) ? params.plan[0] : params.plan;
@@ -45,14 +44,7 @@ export default async function JoinPage({ searchParams }: JoinPageProps) {
     selectedPlanId ?? enquiryOptions[0]?.slug ?? "general-enquiry";
 
   const planHrefs = Object.fromEntries(
-    pickerPlans.map((plan) => [
-      plan.slug,
-      actor?.role === "Member"
-        ? "/membership"
-        : actor
-          ? "/dashboard"
-          : `/register?next=${encodeURIComponent("/membership")}&plan=${encodeURIComponent(plan.slug)}`,
-    ]),
+    pickerPlans.map((plan) => [plan.slug, planPurchaseHref(actor, plan.slug)]),
   );
 
   return (

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getPublishedMembershipPlans } from "@/server/membership-service";
 import { getContent } from "@/server/content";
-import { getAuthActor } from "@/server/authz";
+import { getPageViewer } from "@/server/authz";
 import { getPricingTierForActor } from "@/server/pricing";
 import { makePlan, makeSiteContent } from "@/test/site-content";
 import { renderPage } from "@/test/render-page";
@@ -20,7 +20,7 @@ vi.mock("@/server/membership-service", async () => {
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/server/authz", async () => {
   const actual = await vi.importActual<typeof import("@/server/authz")>("@/server/authz");
-  return { ...actual, getAuthActor: vi.fn() };
+  return { ...actual, getPageViewer: vi.fn() };
 });
 // The tier is a server read over account records; this page test supplies it directly.
 vi.mock("@/server/pricing", () => ({ getPricingTierForActor: vi.fn() }));
@@ -34,9 +34,15 @@ const publishedPlans = [
   }),
   makePlan("64b000000000000000000002", { name: "Sample Monthly", priceNaira: 25_000 }),
 ];
+const dayId = publishedPlans[0]._id.toHexString();
+const monthId = publishedPlans[1]._id.toHexString();
 
-async function render(tier: "student" | "new-member" | "standard" = "standard") {
-  vi.mocked(getAuthActor).mockResolvedValue(tier === "standard" ? null : ({ userId: "member-1" } as never));
+async function render(
+  tier: "student" | "new-member" | "standard" = "standard",
+  viewer: { userId: string; role: string } | null =
+    tier === "standard" ? null : { userId: "member-1", role: "Member" },
+) {
+  vi.mocked(getPageViewer).mockResolvedValue(viewer as never);
   vi.mocked(getPricingTierForActor).mockResolvedValue(tier);
   return renderPage(await PricingPage());
 }
@@ -60,10 +66,31 @@ describe("/pricing membership content", () => {
     expect(html).not.toContain("empty-state");
   });
 
-  it("routes each plan call to action to the selected plan", async () => {
+  it("reaches sign-up in one click for a visitor and keeps the chosen plan", async () => {
     const html = await render();
 
-    expect(html).toContain('href="/join?plan=64b000000000000000000002"');
+    // The card used to point at /join, which renders the same plan grid again: a visitor had to
+    // click two identical buttons before anything could be bought. Each card now names the
+    // destination and carries its own plan through registration.
+    expect(html).toContain(`href="/register?next=%2Fmembership&amp;plan=${monthId}"`);
+    expect(html).toContain(`href="/register?next=%2Fmembership&amp;plan=${dayId}"`);
+    expect(html).not.toContain('href="/join?plan=');
+  });
+
+  it("sends a signed-in member to the member workspace with their chosen plan", async () => {
+    const html = await render("student");
+
+    expect(html).toContain(`href="/membership?plan=${monthId}"`);
+    expect(html).toContain(`href="/membership?plan=${dayId}"`);
+    expect(html).not.toContain('href="/register?');
+  });
+
+  it("routes a staff account to the dashboard that answers for its own role", async () => {
+    const html = await render("standard", { userId: "staff-1", role: "Administrator" });
+
+    expect(html).toContain('href="/dashboard"');
+    expect(html).not.toContain('href="/register?');
+    expect(html).not.toContain('href="/membership?plan=');
   });
 
   it("gives the monthly plan the anchor treatment and leaves the rest unfeatured", async () => {

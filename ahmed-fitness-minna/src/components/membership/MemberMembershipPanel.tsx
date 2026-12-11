@@ -14,7 +14,14 @@ import { ArrowRightIcon } from "@/components/ui/Icons";
 import { formatNaira } from "@/lib/format";
 import { discountLabelFor } from "@/lib/pricing";
 
-type Props = { initialData: MemberMembershipData };
+type Props = {
+  initialData: MemberMembershipData;
+  /**
+   * The plan the visitor was aiming at, handed over by the public pricing card they
+   * clicked. A value that is not one of the published plans is ignored.
+   */
+  chosenPlanId?: string;
+};
 
 function formatDate(value: string | null): string {
   return value
@@ -67,9 +74,12 @@ export function renewalCancellationSummary(subscription: MemberSubscriptionView)
   );
 }
 
-export function MemberMembershipPanel({ initialData }: Props) {
+export function MemberMembershipPanel({ initialData, chosenPlanId }: Props) {
   const router = useRouter();
   const { showToast } = useToast();
+  const chosen = initialData.plans.some((plan) => plan.id === chosenPlanId)
+    ? chosenPlanId
+    : undefined;
   const [busyPlanId, setBusyPlanId] = useState("");
   const [busySubscriptionId, setBusySubscriptionId] = useState("");
   const [cancelTarget, setCancelTarget] = useState<MemberSubscriptionView | null>(null);
@@ -233,7 +243,11 @@ export function MemberMembershipPanel({ initialData }: Props) {
         {initialData.plans.length ? (
           <div className="member-plan-grid">
             {initialData.plans.map((plan) => (
-              <article className="member-plan-card" key={plan.id}>
+              <article
+                className={plan.id === chosen ? "member-plan-card member-plan-card--chosen" : "member-plan-card"}
+                key={plan.id}
+                data-selected-plan={plan.id === chosen ? plan.id : undefined}
+              >
                 <div className="member-plan-card__heading">
                   <h3>{plan.name}</h3>
                   <div className="member-plan-card__pricing">
@@ -251,6 +265,9 @@ export function MemberMembershipPanel({ initialData }: Props) {
                     ) : null}
                   </div>
                 </div>
+                {plan.id === chosen ? (
+                  <span className="member-plan-card__flag">Chosen on the pricing page</span>
+                ) : null}
                 <p className="member-plan-card__duration">
                   {plan.duration} {plan.durationUnit}{plan.duration === 1 ? "" : "s"}
                 </p>

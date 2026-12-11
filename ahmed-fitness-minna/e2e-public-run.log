@@ -1,0 +1,60 @@
+npm notice run ahmed-fitness@1.0.0 npx
+npm notice run playwright test e2e/public-journey.spec.ts e2e/public-interactions.spec.ts e2e/navigation.spec.ts --reporter=line
+
+Running 21 tests using 1 worker
+
+[1/21] [chromium] › e2e\navigation.spec.ts:6:3 › mobile navigation › opens the menu, closes with Escape and restores scrolling
+[2/21] [chromium] › e2e\navigation.spec.ts:19:3 › mobile navigation › navigates from the menu and closes it
+[3/21] [chromium] › e2e\navigation.spec.ts:32:3 › mobile navigation › marks the current page in the mobile menu
+[4/21] [chromium] › e2e\navigation.spec.ts:43:3 › mobile navigation › skip link moves focus to the main content
+[5/21] [chromium] › e2e\navigation.spec.ts:59:3 › desktop navigation › marks the current page in the primary navigation
+[6/21] [chromium] › e2e\public-interactions.spec.ts:7:3 › public interactions › gallery lightbox opens, navigates and closes by button and Escape
+[7/21] [chromium] › e2e\public-interactions.spec.ts:36:3 › public interactions › faq search filters, clears and restores results
+[8/21] [chromium] › e2e\public-interactions.spec.ts:56:3 › public interactions › schedule class filter and women-only toggle change results and reset
+[9/21] [chromium] › e2e\public-interactions.spec.ts:85:3 › public interactions › schedule mobile day tabs switch days with click and arrow keys
+[10/21] [chromium] › e2e\public-interactions.spec.ts:106:3 › public interactions › every pricing card links to sign-up for its own plan
+[11/21] [chromium] › e2e\public-interactions.spec.ts:150:3 › public interactions › lead form renders server validation errors without a live request
+[12/21] [chromium] › e2e\public-journey.spec.ts:25:3 › public membership journey › gives a visitor both sign-in actions and each arrives at its own page
+[13/21] [chromium] › e2e\public-journey.spec.ts:43:3 › public membership journey › takes the hero call to action to registration in one click
+[14/21] [chromium] › e2e\public-journey.spec.ts:54:3 › public membership journey › reaches registration from a pricing card in one click, plan intact
+[15/21] [chromium] › e2e\public-journey.spec.ts:84:3 › public membership journey › keeps the join page on the same single-click destination
+[16/21] [chromium] › e2e\public-journey.spec.ts:95:3 › public membership journey › carries the same actions into the mobile menu
+  1) [chromium] › e2e\public-journey.spec.ts:95:3 › public membership journey › carries the same actions into the mobile menu 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('dialog', { name: 'Site menu' }).getByRole('link', { name: 'Sign up', exact: true })
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('dialog', { name: 'Site menu' }).getByRole('link', { name: 'Sign up', exact: true }) with timeout 10000ms
+      - waiting for getByRole('dialog', { name: 'Site menu' }).getByRole('link', { name: 'Sign up', exact: true })
+
+
+      102 |
+      103 |     await expect(menu.getByRole("link", { name: "Log in", exact: true })).toBeVisible();
+    > 104 |     await expect(menu.getByRole("link", { name: "Sign up", exact: true })).toBeVisible();
+          |                                                                            ^
+      105 |     await expect(menu.getByRole("link", { name: "Dashboard" })).toHaveCount(0);
+      106 |
+      107 |     // Touch targets stay at the default button size rather than the compact desktop pill.
+        at C:\Users\mukta\ahmed-fitness-minna\ahmed-fitness-minna\e2e\public-journey.spec.ts:104:76
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .playwright-artifacts\public-journey-public-memb-34b44-ctions-into-the-mobile-menu-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: .playwright-artifacts\public-journey-public-memb-34b44-ctions-into-the-mobile-menu-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    .playwright-artifacts\public-journey-public-memb-34b44-ctions-into-the-mobile-menu-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace .playwright-artifacts\public-journey-public-memb-34b44-ctions-into-the-mobile-menu-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[17/21] [chromium] › e2e\public-journey.spec.ts:116:3 › public membership journey › keeps the bar actions reachable at every supported width
