@@ -42,21 +42,29 @@ export function discountLabelFor(
   return PRICING_DISCOUNT_LABELS[tier];
 }
 
-/** How long a `new-member` reduction survives: until the account's first paid membership. */
+/** How long a registration discount survives: until the account's first paid membership. */
 export type PricingAccountFacts = {
-  /** Absent means the account was never asked, which is not the same as answering "no". */
+  /**
+   * The account type chosen at registration. `false` is an answer, not an absence: it says a new
+   * non-student account, which is entitled to the joining rate. `undefined` means the account was
+   * never asked, so it proves nothing in either direction.
+   */
   student?: boolean;
+  /** Any membership the account has actually paid for, which is what ends the joining rate. */
   hasActivatedSubscription?: boolean;
 };
 
 export function pricingTierFromFacts(facts: PricingAccountFacts): PricingTier {
-  // A student rate is tied to the person, so it outlives their first purchase. The new-member rate
-  // is a joining incentive and is spent once a membership has actually been paid for.
+  // Paid history is what spends the discount, and it spends both of them. A student rate is decided
+  // when the account is created, so a returning student who renews is a returning member like any
+  // other and goes back to list price rather than collecting the joining saving again.
+  if (facts.hasActivatedSubscription) return "standard";
+  // Only the answer given at registration picks which rate applies. An absent answer is not read as
+  // "new" and not read as "returning": an account that was never asked simply cannot be classified,
+  // so it keeps the list price.
   if (facts.student === true) return "student";
-  // `undefined` is deliberately not treated as "new": an account that was never asked cannot claim
-  // the joining discount, so pre-existing members, staff and social sign-ups keep list prices.
-  if (facts.student !== false) return "standard";
-  return facts.hasActivatedSubscription ? "standard" : "new-member";
+  if (facts.student === false) return "new-member";
+  return "standard";
 }
 
 export type TieredPrice = {

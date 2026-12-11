@@ -11,6 +11,8 @@ playwright-report
 test-results
 .shots
 .demo-data
+# Operator backups written by auth:recover-2fa; they hold sealed enrolment ciphertext.
+.recovery/
 
 # Scratch artefacts from image and design work; they are regenerated, never committed.
 *.tmp.png

@@ -95,24 +95,38 @@ describe("pricing account facts", () => {
 });
 
 describe("tier resolution", () => {
-  it("gives a declared student the student rate even after their first payment", async () => {
+  it("scenario 3 — spends the student rate on the first paid membership too", async () => {
     const { db } = fakeDb({ user: userRow(true), activatedSubscriptions: [new ObjectId()] });
+    await expect(resolvePricingTier(db, USER_ID)).resolves.toBe("standard");
+  });
+
+  it("scenario 1 — gives a student account that has never paid the student rate", async () => {
+    const { db } = fakeDb({ user: userRow(true) });
     await expect(resolvePricingTier(db, USER_ID)).resolves.toBe("student");
   });
 
-  it("gives a fresh non-student account the joining rate", async () => {
+  it("scenario 2 — gives a fresh non-student account the joining rate", async () => {
     const { db } = fakeDb({ user: userRow(false) });
     await expect(resolvePricingTier(db, USER_ID)).resolves.toBe("new-member");
   });
 
-  it("spends the joining rate once a membership has been paid for", async () => {
+  it("scenario 4 — spends the joining rate once a membership has been paid for", async () => {
     const { db } = fakeDb({ user: userRow(false), activatedSubscriptions: [new ObjectId()] });
     await expect(resolvePricingTier(db, USER_ID)).resolves.toBe("standard");
   });
 
   it("keeps list prices for an account with no declaration", async () => {
+    // Scenario 6: an account that was never asked is unclassified, not a returning member and not a
+    // new one, so it cannot collect a discount it was never offered.
     const { db } = fakeDb({ user: userRow(undefined) });
     await expect(resolvePricingTier(db, USER_ID)).resolves.toBe("standard");
+  });
+
+  it("reads a stored false as the answer it is, not as an absent declaration", async () => {
+    // This is the only thing that lets a new non-student reach the ten percent rate, so the
+    // distinction between `false` and `undefined` has to survive the database read.
+    const { db } = fakeDb({ user: userRow(false) });
+    await expect(getPricingAccountFacts(db, USER_ID)).resolves.toMatchObject({ student: false });
   });
 
   it("does not count an unactivated subscription as a paid membership", async () => {

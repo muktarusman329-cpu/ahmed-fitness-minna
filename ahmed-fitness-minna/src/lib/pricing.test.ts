@@ -7,6 +7,7 @@ import {
   pricingCardVariant,
   pricingTierFromFacts,
   toPricedPlans,
+  type PricingAccountFacts,
   type PricingTier,
 } from "./pricing";
 import { type PublishedPlanLike } from "./plans";
@@ -58,31 +59,53 @@ describe("discount rates", () => {
 });
 
 describe("tier resolution", () => {
-  it("gives a student account the student rate for as long as it exists", () => {
-    expect(pricingTierFromFacts({ student: true })).toBe("student");
-    // A student rate is tied to the person, so paying for a membership does not spend it.
-    expect(pricingTierFromFacts({ student: true, hasActivatedSubscription: true })).toBe("student");
+  // The confirmed business rule, one test per scenario the owner stated.
+  it("scenario 1 — a new student account gets twenty percent", () => {
+    expect(pricingTierFromFacts({ student: true, hasActivatedSubscription: false })).toBe("student");
   });
 
-  it("gives a non-student account the joining rate until its first paid membership", () => {
-    expect(pricingTierFromFacts({ student: false })).toBe("new-member");
+  it("scenario 2 — a new non-student account gets ten percent", () => {
+    // `false` is an answer given at registration, so it must not be collapsed into "unknown".
     expect(pricingTierFromFacts({ student: false, hasActivatedSubscription: false })).toBe("new-member");
+  });
+
+  it("scenario 3 — a returning student gets neither rate again", () => {
+    // Paying for a membership spends the registration discount, the student one included.
+    expect(pricingTierFromFacts({ student: true, hasActivatedSubscription: true })).toBe("standard");
+  });
+
+  it("scenario 4 — a returning non-student gets no rate", () => {
     expect(pricingTierFromFacts({ student: false, hasActivatedSubscription: true })).toBe("standard");
   });
 
-  it("refuses a discount to an account that was never asked", () => {
-    // Legacy, staff and social accounts carry no declaration; logging in again must not mint a rate.
+  it("scenario 6 — an existing account with no declaration gets no accidental discount", () => {
+    // Legacy, staff and social accounts carry no declaration. Logging in again mints nothing.
     expect(pricingTierFromFacts({})).toBe("standard");
     expect(pricingTierFromFacts({ student: undefined, hasActivatedSubscription: false })).toBe("standard");
     expect(pricingTierFromFacts({ hasActivatedSubscription: true })).toBe("standard");
   });
 
+  it("reads an absent declaration as unclassified, never as a returning member", () => {
+    // The distinction the owner asked for: absence is not evidence of anything, so it cannot be used
+    // to deny a rate to an account that did answer, and cannot be used to grant one either.
+    expect(pricingTierFromFacts({ student: undefined, hasActivatedSubscription: false })).toBe("standard");
+    expect(pricingTierFromFacts({ student: false, hasActivatedSubscription: false })).toBe("new-member");
+  });
+
   it("resolves one rate rather than combining the two", () => {
-    const facts = { student: true, hasActivatedSubscription: true };
-    const matches = (["student", "new-member", "standard"] as PricingTier[]).filter(
-      (tier) => tier === pricingTierFromFacts(facts),
-    );
-    expect(matches).toEqual(["student"]);
+    for (const facts of [
+      { student: true, hasActivatedSubscription: false },
+      { student: false, hasActivatedSubscription: false },
+      { student: true, hasActivatedSubscription: true },
+    ] satisfies PricingAccountFacts[]) {
+      const priced = priceForTier(25_000, pricingTierFromFacts(facts));
+      const discounted = (["student", "new-member", "standard"] as PricingTier[]).filter(
+        (tier) => PRICING_DISCOUNT_BASIS_POINTS[tier] === priced.discountPercent * 100,
+      );
+      expect(discounted).toHaveLength(1);
+    }
+    // Twenty percent off twenty-five thousand is twenty thousand, never fifteen.
+    expect(priceForTier(25_000, pricingTierFromFacts({ student: true })).priceNaira).toBe(20_000);
   });
 });
 
@@ -114,6 +137,25 @@ describe("tiered prices for the published lineup", () => {
         expect(Number.isInteger(priced.priceNaira)).toBe(true);
       }
     });
+  }
+
+  // The same five plans driven from the account facts rather than from a tier handed to the helper,
+  // so a regression in the decision shows up as a wrong naira figure instead of a passing unit test.
+  const scenarios: Array<{ name: string; facts: PricingAccountFacts; multiplier: number }> = [
+    { name: "new student", facts: { student: true, hasActivatedSubscription: false }, multiplier: 0.8 },
+    { name: "new non-student", facts: { student: false, hasActivatedSubscription: false }, multiplier: 0.9 },
+    { name: "returning student", facts: { student: true, hasActivatedSubscription: true }, multiplier: 1 },
+    { name: "returning non-student", facts: { student: false, hasActivatedSubscription: true }, multiplier: 1 },
+    { name: "undeclared account", facts: { hasActivatedSubscription: false }, multiplier: 1 },
+  ];
+
+  for (const scenario of scenarios) {
+    for (const plan of lineup) {
+      it(`charges a ${scenario.name} ${scenario.multiplier === 1 ? "the list price" : "the reduced price"} for ${plan.name}`, () => {
+        const priced = priceForTier(plan.priceNaira, pricingTierFromFacts(scenario.facts));
+        expect(priced.priceNaira).toBe(Math.round(plan.priceNaira * scenario.multiplier));
+      });
+    }
   }
 
   it("applies one rate instead of compounding student and new-member", () => {

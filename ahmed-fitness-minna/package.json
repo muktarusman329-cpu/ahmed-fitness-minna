@@ -13,6 +13,8 @@
     "validate:env": "node --conditions=react-server --import tsx scripts/validate-env.ts",
     "design:audit": "node scripts/design-audit.mjs",
     "auth:bootstrap": "node --conditions=react-server --import tsx scripts/bootstrap-owner.ts",
+    "auth:diagnose-2fa": "node --conditions=react-server --import tsx scripts/diagnose-2fa.ts",
+    "auth:recover-2fa": "node --conditions=react-server --import tsx scripts/recover-owner-2fa.ts",
     "db:init": "tsx scripts/db-init.ts",
     "mail:check": "node --conditions=react-server --import tsx scripts/mail-smoke.ts",
     "demo:db": "tsx scripts/demo-db.ts",

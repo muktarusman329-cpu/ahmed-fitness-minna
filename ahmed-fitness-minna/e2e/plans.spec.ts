@@ -68,4 +68,34 @@ test.describe("public membership catalogue", () => {
     ).toHaveCount(0);
     await expect(page.locator('[data-selected-plan="does-not-exist"]')).toHaveCount(0);
   });
+
+  // The cards carry oversized numerals, which is exactly what pushes a grid wider than a phone. A
+  // screenshot review catches that only if somebody looks at the scrollbar, so it is measured here.
+  for (const viewport of [
+    { name: "phone", width: 390, height: 844 },
+    { name: "tablet", width: 768, height: 1024 },
+  ]) {
+    test(`keeps the catalogue inside a ${viewport.name} viewport`, async ({ page }) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.goto("/pricing");
+      const cards = await publishedCardCount(page);
+
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        viewport.width,
+      );
+
+      if (cards === 0) return;
+      const boxes = await page.locator(".pricing-plans__card").evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const rect = node.getBoundingClientRect();
+          return { left: rect.left, right: rect.right };
+        }),
+      );
+      expect(boxes).toHaveLength(cards);
+      for (const box of boxes) {
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(viewport.width + 1);
+      }
+    });
+  }
 });
