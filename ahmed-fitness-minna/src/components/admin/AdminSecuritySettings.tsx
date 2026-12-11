@@ -12,6 +12,7 @@ import { Feedback } from "@/components/ui/Feedback";
 import { Field } from "@/components/ui/Field";
 import { TextInput } from "@/components/ui/TextInput";
 import { MfaSetupForm } from "@/components/auth/AuthForms";
+import { resolveAuthErrorCode } from "@/lib/auth-error";
 import {
   getPasswordRequirements,
   getPasswordStrength,
@@ -225,12 +226,21 @@ export function AdminSecuritySettings({
     try {
       const result = await authClient.twoFactor.disable({ password: disablePassword });
       if (result.error) {
-        setDisableMessage(
-          "We could not turn off two-step sign-in. Check your password and try again.",
-        );
+        const code = resolveAuthErrorCode(result.error);
+        const copy =
+          code === "INVALID_PASSWORD"
+            ? "We could not verify that password. Re-enter it and try again."
+            : code === "NO_PASSWORD_CREDENTIAL"
+              ? "This account has no password to confirm, so two-step sign-in stays as it is."
+              : code === "ACCOUNT_TEMPORARILY_LOCKED"
+                ? "Too many failed attempts. Wait for the lock to clear, then try again."
+                : code === "RATE_LIMITED"
+                  ? "Too many attempts from this device. Try again in a minute."
+                  : "We could not turn off two-step sign-in. Try again, and tell the gym owner if it keeps happening.";
+        setDisableMessage(copy);
         showToast({
           title: "Two-step sign-in stayed on",
-          description: "Check your password and try again.",
+          description: copy,
           variant: "error",
         });
         return;

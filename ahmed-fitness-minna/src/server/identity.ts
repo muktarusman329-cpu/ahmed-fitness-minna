@@ -258,6 +258,20 @@ export function authUserIdFilter(userId: string): string | Document {
   return /^[a-f\d]{24}$/i.test(userId) ? { $in: [userId, new ObjectId(userId)] } : userId;
 }
 
+/**
+ * A Google-only account has no credential row, so there is no password for it to
+ * confirm. Better Auth refuses the attempt with the same code it uses for a wrong
+ * password, which sends the owner of such an account to change a password they
+ * never set. The enrolment route asks here instead so it can say what is missing.
+ */
+export async function hasPasswordCredential(userId: string, db?: Db): Promise<boolean> {
+  const database = db ?? (await getDb());
+  const account = await database
+    .collection<{ password?: unknown }>("account")
+    .findOne({ userId: authUserIdFilter(userId), providerId: "credential" });
+  return typeof account?.password === "string" && account.password.length > 0;
+}
+
 export async function setAccountSuspension(
   userId: string,
   actorUserId: string,

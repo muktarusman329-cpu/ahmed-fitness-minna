@@ -282,45 +282,46 @@ function createAuthInstance() {
       },
     },
     plugins: [
-      ...(mfaEnforcementEnabled
-        ? [
-            twoFactor({
-              issuer: appName,
-              // Email codes only exist while the mailer works: the plugin
-              // advertises the option at sign-in purely because `sendOTP` is
-              // configured, and a code nobody can receive is a dead end.
-              ...(emailOtpEnabled
-                ? {
-                    otpOptions: {
-                      period: EMAIL_OTP_LIFETIME_MINUTES,
-                      digits: EMAIL_OTP_DIGITS,
-                      allowedAttempts: EMAIL_OTP_MAX_ATTEMPTS,
-                      storeOTP: { hash: hashEmailOtp },
-                      sendOTP: async ({ user, otp }) => {
-                        if (user.emailVerified === false) {
-                          throw new Error(
-                            "A sign-in code can only go to a verified email address.",
-                          );
-                        }
-                        const assignment = await getRoleAssignment(user.id);
-                        if (!canUseEmailOtp(assignment?.role)) {
-                          throw new Error("This account must use an authenticator app.");
-                        }
-                        await sendAuthEmail({
-                          to: user.email,
-                          ...renderEmailOtpEmail(emailIdentity, {
-                            displayName: user.name,
-                            otp,
-                            lifetimeMinutes: EMAIL_OTP_LIFETIME_MINUTES,
-                          }),
-                        });
-                      },
-                    },
+      // The plugin is the enrolment capability, so it is always mounted.
+      // `AUTH_MFA_ENFORCEMENT_ENABLED` only decides whether a second factor is
+      // mandatory. Mounting the plugin conditionally removed `/two-factor/*` from
+      // every non-production environment, and the screens that call it reported
+      // the resulting 404 as a rejected password.
+      twoFactor({
+        issuer: appName,
+        // Email codes only exist while the mailer works: the plugin
+        // advertises the option at sign-in purely because `sendOTP` is
+        // configured, and a code nobody can receive is a dead end.
+        ...(emailOtpEnabled
+          ? {
+              otpOptions: {
+                period: EMAIL_OTP_LIFETIME_MINUTES,
+                digits: EMAIL_OTP_DIGITS,
+                allowedAttempts: EMAIL_OTP_MAX_ATTEMPTS,
+                storeOTP: { hash: hashEmailOtp },
+                sendOTP: async ({ user, otp }) => {
+                  if (user.emailVerified === false) {
+                    throw new Error(
+                      "A sign-in code can only go to a verified email address.",
+                    );
                   }
-                : {}),
-            }),
-          ]
-        : []),
+                  const assignment = await getRoleAssignment(user.id);
+                  if (!canUseEmailOtp(assignment?.role)) {
+                    throw new Error("This account must use an authenticator app.");
+                  }
+                  await sendAuthEmail({
+                    to: user.email,
+                    ...renderEmailOtpEmail(emailIdentity, {
+                      displayName: user.name,
+                      otp,
+                      lifetimeMinutes: EMAIL_OTP_LIFETIME_MINUTES,
+                    }),
+                  });
+                },
+              },
+            }
+          : {}),
+      }),
       nextCookies(),
     ],
     hooks: {

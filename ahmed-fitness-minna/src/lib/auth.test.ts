@@ -272,14 +272,20 @@ describe("Better Auth email verification configuration", () => {
 });
 
 describe("Better Auth MFA plugin configuration", () => {
-  it("omits the TOTP plugin by default outside production", async () => {
+  it("registers the TOTP plugin outside production even where enforcement is off", async () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("AUTH_MFA_ENFORCEMENT_ENABLED", "");
 
     const { plugins } = await configuredOptions();
 
+    // Enrolment is a capability, not a mandate. When the plugin was left out, the
+    // `/two-factor/enable` endpoint did not exist and the security screens
+    // reported the 404 as a rejected password.
     expect(plugins).toContainEqual({ pluginId: "nextCookies" });
-    expect(plugins).not.toContainEqual({ pluginId: "twoFactor" });
+    expect(plugins).toContainEqual({ pluginId: "twoFactor" });
+    // What the flag does govern: emailed codes stay unavailable until enforcement
+    // is switched on, because a second factor nobody is asked for is not offered.
+    expect(state.twoFactorOptions?.otpOptions).toBeUndefined();
   });
 
   it("registers the TOTP plugin when development enforcement is enabled", async () => {
@@ -330,13 +336,16 @@ describe("Better Auth email code delivery", () => {
     expect(state.twoFactorOptions?.otpOptions).toBeUndefined();
   });
 
-  it("offers no email codes when the plugin itself is absent", async () => {
+  it("offers no email codes while enforcement is off", async () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("AUTH_MFA_ENFORCEMENT_ENABLED", "");
 
-    await configuredOptions();
+    const { plugins } = await configuredOptions();
 
-    expect(state.twoFactorOptions).toBeUndefined();
+    expect(state.twoFactorOptions?.otpOptions).toBeUndefined();
+    // A code nobody is asked for is not offered, but the enrolment capability the
+    // old absent-plugin assertion depended on stays mounted.
+    expect(plugins).toContainEqual({ pluginId: "twoFactor" });
   });
 
   it("times a code out after five minutes", async () => {
