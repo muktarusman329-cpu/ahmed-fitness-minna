@@ -58,23 +58,25 @@ export function SecondFactorPanel({
 
       if (result.error) {
         const code = resolveAuthErrorCode(result.error);
+        const copy =
+          code === "MFA_METHOD_NOT_ALLOWED"
+            ? "This account must use an authenticator app. Email codes are not offered here."
+            : code === "OTP_NOT_CONFIGURED"
+              ? "Email delivery is unavailable, so email codes cannot be turned on."
+              : code === "RATE_LIMITED"
+                ? "Too many attempts from this device. Please try again later."
+                : code === "INVALID_PASSWORD"
+                  ? "We could not verify that password. Re-enter it and try again."
+                  : code === "NO_PASSWORD_CREDENTIAL"
+                    ? "This account has no password to confirm, so email codes stay off."
+                    : enabling
+                      ? "We could not turn on email codes. Try again, and tell the gym owner if it keeps happening."
+                      : "We could not turn off email codes. Try again, and tell the gym owner if it keeps happening.";
         setMode("error");
-        if (code === "MFA_METHOD_NOT_ALLOWED") {
-          setMessage("This account must use an authenticator app. Email codes are not offered here.");
-        } else if (code === "OTP_NOT_CONFIGURED") {
-          setMessage("Email delivery is unavailable, so email codes cannot be turned on.");
-        } else if (code === "RATE_LIMITED") {
-          setMessage("Too many attempts from this device. Please try again later.");
-        } else {
-          setMessage(
-            enabling
-              ? "We could not turn on email codes. Check your password and try again."
-              : "We could not turn off email codes. Check your password and try again.",
-          );
-        }
+        setMessage(copy);
         showToast({
           title: enabling ? "Email codes stayed off" : "Email codes stayed on",
-          description: "Check your password and try again.",
+          description: copy,
           variant: "error",
         });
         return;

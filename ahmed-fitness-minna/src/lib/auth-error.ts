@@ -17,7 +17,17 @@ export type AuthErrorCode =
   | "INVALID_TWO_FACTOR_COOKIE"
   | "OTP_NOT_CONFIGURED"
   | "MFA_METHOD_NOT_ALLOWED"
-  | "RATE_LIMITED";
+  | "RATE_LIMITED"
+  | "INVALID_PASSWORD"
+  | "PASSWORD_TOO_LONG"
+  | "TOTP_ALREADY_ENABLED"
+  | "TOTP_NOT_CONFIGURED"
+  | "TOTP_NOT_ENABLED"
+  | "TWO_FACTOR_NOT_ENABLED"
+  | "INVALID_BACKUP_CODE"
+  | "BACKUP_CODES_NOT_ENABLED"
+  | "ACCOUNT_TEMPORARILY_LOCKED"
+  | "NO_PASSWORD_CREDENTIAL";
 
 const MESSAGE_TO_CODE: ReadonlyArray<readonly [string, AuthErrorCode]> = [
   ["email not verified", "EMAIL_NOT_VERIFIED"],
@@ -27,9 +37,23 @@ const MESSAGE_TO_CODE: ReadonlyArray<readonly [string, AuthErrorCode]> = [
   ["user not found", "USER_NOT_FOUND"],
   ["otp has expired", "OTP_HAS_EXPIRED"],
   ["invalid code", "INVALID_CODE"],
+  ["invalid backup code", "INVALID_BACKUP_CODE"],
+  ["backup codes aren't enabled", "BACKUP_CODES_NOT_ENABLED"],
+  ["two factor isn't enabled", "TWO_FACTOR_NOT_ENABLED"],
   ["two factor cookie", "INVALID_TWO_FACTOR_COOKIE"],
+  // "totp is not available" contains "otp is not available", so the authenticator
+  // needles have to be tried before the emailed-code ones or a TOTP refusal is
+  // reported as an email one.
+  ["totp is not available", "TOTP_NOT_CONFIGURED"],
+  ["totp isn't configured", "TOTP_NOT_CONFIGURED"],
+  ["totp is not enabled", "TOTP_NOT_ENABLED"],
+  ["totp is already enabled", "TOTP_ALREADY_ENABLED"],
   ["otp is not available", "OTP_NOT_CONFIGURED"],
   ["otp isn't configured", "OTP_NOT_CONFIGURED"],
+  ["password is too long", "PASSWORD_TOO_LONG"],
+  ["no password", "NO_PASSWORD_CREDENTIAL"],
+  ["invalid password", "INVALID_PASSWORD"],
+  ["temporarily locked", "ACCOUNT_TEMPORARILY_LOCKED"],
   ["authenticator app", "MFA_METHOD_NOT_ALLOWED"],
   // Listed before the generic phrase it contains, so a throttled refusal is not
   // mistaken for a spent code.

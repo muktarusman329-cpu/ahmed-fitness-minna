@@ -18,7 +18,7 @@ import {
   getEmailError,
   type FormMode,
 } from "@/components/auth/FormBits";
-import { resolveAuthErrorCode, resolveRetryAfterSeconds } from "@/lib/auth-error";
+import { resolveAuthErrorCode, resolveRetryAfterSeconds, type AuthErrorCode } from "@/lib/auth-error";
 import { EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS } from "@/lib/auth-config";
 import { PRICING_DISCOUNT_BASIS_POINTS, formatDiscountPercent } from "@/lib/pricing";
 import {
@@ -1007,6 +1007,43 @@ export function ActivationForm({ token, invalidToken }: { token?: string; invali
   );
 }
 
+/**
+ * Every refusal used to read "check your password", which sent people to change a
+ * password that was working. A sign-in can be refused for reasons that have
+ * nothing to do with the password — an authenticator already enrolled, a locked
+ * account, a throttled device — and each one needs its own instruction.
+ */
+function enrolmentFailureCopy(code: AuthErrorCode | null): string {
+  switch (code) {
+    case "INVALID_PASSWORD":
+      return "We could not verify that password. Re-enter it and try again.";
+    case "NO_PASSWORD_CREDENTIAL":
+      return "This account has no password to confirm because it signs in another way. Set a password first.";
+    case "TOTP_ALREADY_ENABLED":
+      return "An authenticator is already set up on this account. Turn two-step sign-in off to enrol a new one.";
+    case "ACCOUNT_TEMPORARILY_LOCKED":
+      return "Too many failed attempts. Wait for the lock to clear, then try again.";
+    case "RATE_LIMITED":
+      return "Too many attempts from this device. Try again in a minute.";
+    default:
+      return "We could not start authenticator setup. Try again, and tell the gym owner if it keeps happening.";
+  }
+}
+
+function enrolmentCodeFailureCopy(code: AuthErrorCode | null): string {
+  switch (code) {
+    case "ACCOUNT_TEMPORARILY_LOCKED":
+      return "Too many failed attempts. Wait for the lock to clear, then confirm the code again.";
+    case "TWO_FACTOR_NOT_ENABLED":
+    case "TOTP_NOT_ENABLED":
+      return "That authenticator setup has ended. Start setup again to get a new code.";
+    case "RATE_LIMITED":
+      return "Too many attempts from this device. Try again in a minute.";
+    default:
+      return "That code was not accepted. Check your authenticator and try again.";
+  }
+}
+
 export function MfaSetupForm({ appName }: { appName: string }) {
   const { showToast } = useToast();
   const [mode, setMode] = useState<FormMode>("idle");
@@ -1024,9 +1061,10 @@ export function MfaSetupForm({ appName }: { appName: string }) {
       issuer: appName,
     });
     if (result.error || !result.data || result.data.method !== "totp") {
+      const copy = enrolmentFailureCopy(resolveAuthErrorCode(result.error));
       setMode("error");
-      setMessage("We could not start authenticator setup. Check your password and try again.");
-      showToast({ title: "Authenticator setup could not start", description: "Check your password and try again.", variant: "error" });
+      setMessage(copy);
+      showToast({ title: "Authenticator setup could not start", description: copy, variant: "error" });
       return;
     }
     setSetup({ uri: result.data.totpURI, backupCodes: result.data.backupCodes });
@@ -1043,9 +1081,10 @@ export function MfaSetupForm({ appName }: { appName: string }) {
       code: String(formData.get("code") ?? "").trim(),
     });
     if (result.error) {
+      const copy = enrolmentCodeFailureCopy(resolveAuthErrorCode(result.error));
       setMode("error");
-      setMessage("That code was not accepted. Check your authenticator and try again.");
-      showToast({ title: "Code not accepted", description: "Check your authenticator and try again.", variant: "error" });
+      setMessage(copy);
+      showToast({ title: "Code not accepted", description: copy, variant: "error" });
       return;
     }
     setMode("success");

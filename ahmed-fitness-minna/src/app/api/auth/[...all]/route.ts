@@ -20,7 +20,12 @@ import {
   recordSecurityAudit,
 } from "@/server/security-audit";
 import { checkSharedRateLimit } from "@/server/shared-rate-limit";
-import { getRoleAssignment, type AuditAction, type AuthRole } from "@/server/identity";
+import {
+  getRoleAssignment,
+  hasPasswordCredential,
+  type AuditAction,
+  type AuthRole,
+} from "@/server/identity";
 import {
   canUseEmailOtp,
   resolveTwoFactorChallengeUserId,
@@ -512,6 +517,17 @@ async function handleTwoFactorEnable(
   payload: Record<string, unknown> | null,
   requestId: string,
 ): Promise<Response> {
+  const subject = await secondFactorSubject(operationRequest);
+  if (subject && !(await hasPasswordCredential(subject.userId).catch(() => true))) {
+    await audit("auth.mfa.failed", "failure", operationRequest, requestId, {
+      actorUserId: subject.userId,
+    });
+    return refusedResponse(
+      409,
+      "NO_PASSWORD_CREDENTIAL",
+      "This account has no password to confirm because it signs in another way. Set a password first, then enable two-step sign-in.",
+    );
+  }
   if (payload?.method === "otp") {
     if (!isAuthEmailConfigured()) {
       await audit("auth.otp.blocked", "blocked", operationRequest, requestId);
@@ -521,7 +537,6 @@ async function handleTwoFactorEnable(
         "Email sign-in codes are unavailable right now. Use an authenticator app instead.",
       );
     }
-    const subject = await secondFactorSubject(operationRequest);
     if (subject && !canUseEmailOtp(subject.role)) {
       await audit("auth.otp.blocked", "blocked", operationRequest, requestId, {
         actorUserId: subject.userId,

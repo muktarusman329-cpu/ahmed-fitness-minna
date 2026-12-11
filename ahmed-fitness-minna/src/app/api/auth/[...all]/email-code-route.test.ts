@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   resolveTwoFactorChallengeUserId: vi.fn(),
   getRoleAssignment: vi.fn(),
+  hasPasswordCredential: vi.fn(),
   isAuthEmailConfigured: vi.fn(),
   canUseEmailOtp: vi.fn(),
 }));
@@ -25,6 +26,7 @@ vi.mock("@/lib/auth-email", () => ({
 }));
 vi.mock("@/server/identity", () => ({
   getRoleAssignment: mocks.getRoleAssignment,
+  hasPasswordCredential: mocks.hasPasswordCredential,
 }));
 vi.mock("@/server/two-factor-policy", () => ({
   canUseEmailOtp: mocks.canUseEmailOtp,
@@ -89,6 +91,7 @@ beforeEach(() => {
   mocks.getSession.mockResolvedValue(null);
   mocks.resolveTwoFactorChallengeUserId.mockResolvedValue(null);
   mocks.getRoleAssignment.mockResolvedValue(null);
+  mocks.hasPasswordCredential.mockResolvedValue(true);
   mocks.isAuthEmailConfigured.mockReturnValue(true);
   mocks.canUseEmailOtp.mockImplementation(
     (role: string | null) => role !== "Owner" && role !== "Administrator",

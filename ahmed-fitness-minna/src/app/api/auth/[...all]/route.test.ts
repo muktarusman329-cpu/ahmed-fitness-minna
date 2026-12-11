@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   resolveTwoFactorChallengeUserId: vi.fn(),
   getRoleAssignment: vi.fn(),
+  hasPasswordCredential: vi.fn(async () => true),
   isAuthEmailConfigured: vi.fn(),
   canUseEmailOtp: vi.fn((role: string | null) =>
     role !== "Owner" && role !== "Administrator",
@@ -27,6 +28,7 @@ vi.mock("@/lib/auth-email", () => ({
 }));
 vi.mock("@/server/identity", () => ({
   getRoleAssignment: mocks.getRoleAssignment,
+  hasPasswordCredential: mocks.hasPasswordCredential,
 }));
 vi.mock("@/server/two-factor-policy", () => ({
   canUseEmailOtp: mocks.canUseEmailOtp,
@@ -88,6 +90,7 @@ beforeEach(() => {
   mocks.getSession.mockResolvedValue(null);
   mocks.resolveTwoFactorChallengeUserId.mockResolvedValue(null);
   mocks.getRoleAssignment.mockResolvedValue(null);
+  mocks.hasPasswordCredential.mockResolvedValue(true);
   mocks.isAuthEmailConfigured.mockReturnValue(true);
   mocks.canUseEmailOtp.mockImplementation(
     (role: string | null) => role !== "Owner" && role !== "Administrator",
@@ -344,6 +347,47 @@ describe("auth route: password reset and MFA limits", () => {
       expect.objectContaining({ action: "auth.mfa.verified", outcome: "success" }),
     );
     expect(JSON.stringify(calls)).not.toContain("123456");
+  });
+
+  it("hands the confirmed password to Better Auth without rewriting the body", async () => {
+    await POST(
+      authRequest("two-factor/enable", { password: "Correct Horse 12!", method: "totp" }),
+    );
+
+    // The wrapper reads the body to decide the method, so this is the request whose
+    // payload the enrolment endpoint actually verifies.
+    const forwarded = mocks.handler.mock.calls[0][0] as Request;
+    expect(await forwarded.json()).toMatchObject({
+      password: "Correct Horse 12!",
+      method: "totp",
+    });
+  });
+
+  it("refuses an enrolment for an account that has no password to confirm", async () => {
+    mocks.getSession.mockResolvedValue({ user: { id: "user-1" } });
+    mocks.hasPasswordCredential.mockResolvedValue(false);
+
+    const response = await POST(
+      authRequest("two-factor/enable", { password: "Used As A Probe", method: "totp" }),
+    );
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "NO_PASSWORD_CREDENTIAL" });
+    expect(mocks.hasPasswordCredential).toHaveBeenCalledWith("user-1");
+    expect(mocks.handler).not.toHaveBeenCalled();
+    expect(JSON.stringify(await auditCalls())).not.toContain("Used As A Probe");
+  });
+
+  it("still enrols when the credential read itself fails, leaving Better Auth to decide", async () => {
+    mocks.getSession.mockResolvedValue({ user: { id: "user-1" } });
+    mocks.hasPasswordCredential.mockRejectedValue(new Error("unreachable"));
+
+    const response = await POST(
+      authRequest("two-factor/enable", { password: "Correct Horse 12!", method: "totp" }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.handler).toHaveBeenCalled();
   });
 });
 
