@@ -117,9 +117,6 @@ function PasswordGuidance({ id, password }: { id: string; password: string }) {
           </li>
         ))}
       </ul>
-      <p className="auth-password-policy">
-        The existing account policy requires 12–{PASSWORD_MAXIMUM_LENGTH} characters.
-      </p>
     </div>
   );
 }
@@ -458,6 +455,18 @@ function ResendVerificationButton({ email }: { email: string }) {
   );
 }
 
+/**
+ * The single offer line under the student declaration. Kept as a named copy function, like
+ * `enrolmentFailureCopy`, so both tiers stay assertable without a browser: a static render only
+ * ever shows the box unticked. The wording is state-dependent on purpose — naming both
+ * percentages at once made the visitor work out which one was theirs.
+ */
+export function studentOfferCopy(student: boolean): string {
+  return student
+    ? `${formatDiscountPercent(PRICING_DISCOUNT_BASIS_POINTS.student)} off your membership.`
+    : `${formatDiscountPercent(PRICING_DISCOUNT_BASIS_POINTS["new-member"])} off your first membership.`;
+}
+
 export function RegisterForm({
   redirectTo = "/dashboard",
   googleEnabled = false,
@@ -580,8 +589,8 @@ export function RegisterForm({
         <StepMeter step="verify" />
         <h2 className="auth-verify__title">Check your email</h2>
         <p className="auth-hint">
-          We sent a verification link to <strong>{email.trim()}</strong>. Open it to activate your
-          account. It stays usable for a day and can only be used once.
+          We sent a verification link to <strong>{email.trim()}</strong>. It stays usable for a day and
+          can only be used once.
         </p>
         <Feedback mode={mode} message={message} />
         <ResendVerificationButton email={email} />
@@ -633,7 +642,12 @@ export function RegisterForm({
         }}
         onBlur={() => setEmailError(email ? getEmailError(email) : "")}
       />
-      {/* The account type is collected once, here, because it is what the discount is decided from. */}
+      {/*
+       * The account type is collected once, here, because it is what the discount is decided from.
+       * The business rule is unchanged — student gets the student tier, anyone else gets the
+       * new-member tier, never both — and the value still travels only as this checkbox, which the
+       * server reads from the account record rather than from anything the request claims.
+       */}
       <label className="auth-choice">
         <input
           className="auth-choice__input"
@@ -642,13 +656,10 @@ export function RegisterForm({
           checked={student}
           onChange={(event) => setStudent(event.currentTarget.checked)}
         />
-        <span className="auth-choice__text">Register this account as a student account</span>
+        <span className="auth-choice__text">Student account</span>
       </label>
-      <p className="auth-hint">
-        Student accounts are charged{" "}
-        {formatDiscountPercent(PRICING_DISCOUNT_BASIS_POINTS.student)} less. Any other new account is
-        charged {formatDiscountPercent(PRICING_DISCOUNT_BASIS_POINTS["new-member"])} less on its first
-        membership. Your prices update as soon as the account exists.
+      <p className="auth-offer" data-selected={student || undefined}>
+        {studentOfferCopy(student)}
       </p>
     </>
   );

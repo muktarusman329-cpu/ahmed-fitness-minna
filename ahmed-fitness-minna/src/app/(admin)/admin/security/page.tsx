@@ -54,11 +54,7 @@ export default async function AdminSecurityPage() {
 
   return (
     <>
-      <AdminPageHeading
-        role={actor.role}
-        title="Security settings"
-        description="Review your second factor, change your password, and check what this account can reach."
-      />
+      <AdminPageHeading role={actor.role} title="Security settings" />
       <AdminSecuritySettings
         role={actor.role}
         email={actor.email}

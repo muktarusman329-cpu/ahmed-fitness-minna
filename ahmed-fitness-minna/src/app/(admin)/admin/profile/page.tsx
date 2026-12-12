@@ -13,7 +13,7 @@ export default async function AdminProfilePage() {
       <AdminPageHeading
         role={actor.role}
         title="My profile"
-        description="Manage your own profile picture. Only you can change it."
+        description="Only you can change this picture."
       />
       <ProfilePictureCard
         name={actor.name}

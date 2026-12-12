@@ -565,6 +565,8 @@ section[id] {
   z-index: 60;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-white);
+  /* A notch or rounded corner sits over the bar's own gutter on a landscape phone. */
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 
 .site-header__inner {
@@ -684,6 +686,11 @@ section[id] {
   flex-direction: column;
   gap: var(--space-22);
   padding: var(--space-20);
+  /* The panel is flush with the right edge, so the gutter has to grow past a notch. */
+  padding-inline: max(var(--space-20), env(safe-area-inset-left)) max(
+      var(--space-20),
+      env(safe-area-inset-right)
+    );
 }
 
 .mobile-menu__top {
@@ -3327,9 +3334,6 @@ input.faq-searchable__search-input {
    Responsive
    ============================================================ */
 @media (max-width: 1100px) {
-  .site-nav { display: none; }
-  .menu-toggle { display: inline-flex; }
-  .site-header__inner { gap: var(--space-16); }
   .header-whatsapp span { display: none; }
 
   .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -3493,6 +3497,24 @@ input.faq-searchable__search-input {
   border-color: var(--color-white);
 }
 
+/*
+ * The action list sits on the same dark panel, but `.btn--secondary` carries dark ink meant for
+ * light surfaces: measured against `--color-dark` that is 1.16:1, so the Log in and WhatsApp
+ * actions this drawer exists to carry were effectively invisible. Same treatment the close tile
+ * uses, with the hover inverted to a light pill because the shared fill-to-dark would vanish.
+ */
+.mobile-menu__actions .btn--secondary {
+  border-color: rgba(255, 255, 255, 0.32);
+  background: transparent;
+  color: var(--color-white);
+}
+
+.mobile-menu__actions .btn--secondary:hover {
+  border-color: var(--color-white);
+  background: var(--color-white);
+  color: var(--color-dark);
+}
+
 .mobile-menu__nav a {
   border-bottom-color: rgba(255, 255, 255, 0.14);
   color: var(--color-white);
@@ -3647,6 +3669,42 @@ input.faq-searchable__search-input {
   padding-inline: 22px;
 }
 
+/*
+ * The bar stops fitting around 1200px, not 1100px: at 1101 the brand, seven nav links and the
+ * action group need 1021px of a 957px container, which pushed the sign-up pill under the window
+ * edge and dropped the last nav item entirely. The nav hands over to the menu button where the
+ * row actually runs out, while the content grids below keep collapsing at their own width.
+ */
+@media (max-width: 1200px) {
+  .site-nav { display: none; }
+  .menu-toggle { display: inline-flex; }
+}
+
+/*
+ * Phones carry three things in the bar: the brand, one call to action, and the menu. The brand
+ * link is flex-shrink: 0 at every width, so below ~400px the row outgrew the container by up to
+ * 64px and the menu button was pushed outside the viewport. The wordmark is the only member that
+ * can give, so it absorbs the squeeze while the actions keep their full touch targets. This block
+ * sits after the rules above because a media query does not raise specificity.
+ */
+@media (max-width: 620px) {
+  .site-header__inner { gap: var(--space-12); }
+
+  .site-header .logo {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .site-header__actions,
+  .menu-toggle { flex-shrink: 0; }
+
+  /*
+   * Four items cannot share the 272px left at 320px: the enquiry pill was already crushed to a
+   * 16px invisible tap target there. The menu carries WhatsApp at these widths.
+   */
+  .header-whatsapp { display: none; }
+}
+
 .hero {
   position: relative;
   overflow: visible;
@@ -3759,7 +3817,13 @@ input.faq-searchable__search-input {
 
   .hero__copy { max-width: none; }
 
-  .hero__media {
+  /*
+   * Only the legacy two-column hero puts the photo in flow, where 4/3 gives it a height. The
+   * full-bleed stage hero sizes the same element with inset: 0, and an aspect ratio on a box that
+   * already has a definite height overrides those insets: at 390px the photo box became 1035px
+   * wide and was clipped to its own left edge, so object-fit and object-position decided nothing.
+   */
+  .hero:not(.hero--stage) .hero__media {
     height: auto;
     aspect-ratio: 4 / 3;
   }
@@ -4193,7 +4257,11 @@ input.faq-searchable__search-input {
 
   .section { padding-block: 64px; }
 
-  .section-head h2 { font-size: clamp(2.125rem, 1.05rem + 5.4vw, 2.625rem); }
+  /*
+   * `.section-head h2` used to swap to a separate clamp here, which made this title larger than the
+   * pricing band and the call-to-action beside it on phones and stepped down at 621px. Every section
+   * heading now reads from `--step-section-title` at all widths.
+   */
 
   .feature-grid,
   .program-grid,
@@ -4627,6 +4695,14 @@ input.faq-searchable__search-input {
   color: #474747;
   font-size: 1rem;
   line-height: 1.6;
+}
+
+/*
+ * Most panels state their purpose in the title alone, and the description used to sit between
+ * that title and the form carrying the whole gap. Without a line there, the title has to.
+ */
+.auth-title--lead {
+  margin-bottom: clamp(24px, 3vw, 32px);
 }
 
 .auth-card__body {
@@ -5282,7 +5358,12 @@ input.faq-searchable__search-input {
 
 .auth-2fa__title {
   margin: 0;
-  font-size: 1.25rem;
+  /*
+   * On the member and admin security screens this panel sits beside `.member-security-card`, whose
+   * title was 18px against this 20px — two sibling panels of the same rank reading at two sizes.
+   * Both now take the card-title token.
+   */
+  font-size: var(--step-h4);
 }
 
 .auth-2fa__status {
@@ -7125,7 +7206,7 @@ input.faq-searchable__search-input {
 
 .member-kicker {
   margin: 0;
-  color: #a92323;
+  color: var(--color-accent-text);
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -8037,8 +8118,7 @@ input.faq-searchable__search-input {
   margin-bottom: 28px;
 }
 
-.member-page-heading .member-kicker,
-.member-detail-intro .member-kicker {
+.member-page-heading .member-kicker {
   margin: 0 0 8px;
 }
 
@@ -8051,7 +8131,7 @@ input.faq-searchable__search-input {
   line-height: 1.08;
 }
 
-.member-page-heading > p:last-child {
+.member-page-description {
   margin: 9px 0 0;
   color: var(--member-muted);
   font-size: 1rem;
@@ -8225,11 +8305,15 @@ input.faq-searchable__search-input {
   color: var(--color-secondary-text);
 }
 
+/* The metric name, not a sentence. It sat at the same 11px and the same colour as the detail
+   underneath it, so the card read as two identical grey lines around one value. */
 .member-overview-card__label {
-  margin: 15px 0 5px;
+  margin: 13px 0 4px;
   color: var(--color-secondary-text);
-  font-size: 11px;
-  font-weight: 650;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .member-overview-card h2 {
@@ -8244,7 +8328,7 @@ input.faq-searchable__search-input {
 .member-overview-card__detail {
   margin: 6px 0 14px;
   color: var(--color-secondary-text);
-  font-size: 11px;
+  font-size: var(--step-small);
   line-height: 1.5;
 }
 
@@ -8335,27 +8419,6 @@ input.faq-searchable__search-input {
   gap: 20px;
 }
 
-.member-detail-intro {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 18px;
-}
-
-.member-detail-intro h2 {
-  margin: 0;
-  color: var(--member-ink);
-  font-size: 21px;
-  letter-spacing: -.025em;
-}
-
-.member-detail-intro p:last-child {
-  margin: 6px 0 0;
-  color: var(--member-muted);
-  font-size: 12px;
-  line-height: 1.6;
-}
-
 .member-profile-page-form {
   max-width: 820px;
   padding: 23px;
@@ -8396,7 +8459,7 @@ input.faq-searchable__search-input {
 
 .member-security-card__content h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--step-h4);
 }
 
 .member-security-card__content > p:not(.member-kicker) {
@@ -9605,7 +9668,12 @@ input.faq-searchable__search-input {
   padding: clamp(28px, 3.6vw, 48px);
 }
 
-.dash-hero h2 {
+/*
+ * The dashboard greeting is the page title, so it is an `h1`. Both title tokens resolve to
+ * `--font-display` and this block sets its own size, weight and tracking, so the tag change is
+ * visually identical to the `h2` it replaced.
+ */
+.dash-hero h1 {
   margin: 0;
   max-width: 20ch;
   color: var(--color-white);
@@ -9615,7 +9683,7 @@ input.faq-searchable__search-input {
   line-height: 1.06;
 }
 
-.dash-hero h2 span {
+.dash-hero h1 span {
   color: var(--color-accent);
 }
 
@@ -9899,11 +9967,19 @@ input.faq-searchable__search-input {
   gap: 14px;
 }
 
+/*
+ * `.dash-analytics` stretches this column to the chart's height and `grid-auto-rows: 1fr` hands
+ * that height to each card, so a card is roughly 246px tall at 1440px while its content is three
+ * short lines. `justify-content: space-between` spent all of that surplus as air between the three
+ * lines, leaving the figure floating an equal distance from its own label and its footnote. The
+ * label and figure now read as one unit at the top and the footnote is pinned to the baseline,
+ * which also lines the footnotes up across the row.
+ */
 .dash-metric {
   display: flex;
   min-height: 144px;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 14px;
   padding: 18px;
   border: 1px solid var(--color-border);
@@ -9951,11 +10027,21 @@ input.faq-searchable__search-input {
   color: #ba1d1d;
 }
 
+.dash-metric > :last-child {
+  margin-top: auto;
+}
+
 .dash-metric > strong {
+  margin-top: 2px;
   color: var(--color-dark);
+  /*
+   * Tabular figures do not need display-heading tracking, and this run mixes two families: neither
+   * Sora nor Manrope contains U+20A6, so the Naira sign is synthesised from the system fallback and
+   * its crossbars overhang the advance box. At -0.045em the first digit was pulled into them.
+   */
   font-size: clamp(1.45rem, 2.1vw, 1.8rem);
   font-weight: 800;
-  letter-spacing: -0.045em;
+  letter-spacing: 0;
   line-height: 1;
 }
 
@@ -10332,7 +10418,7 @@ input.faq-searchable__search-input {
     padding: 26px 22px;
   }
 
-  .dash-hero h2 {
+  .dash-hero h1 {
     font-size: clamp(1.8rem, 7vw, 2.3rem);
   }
 
@@ -11271,6 +11357,21 @@ input.faq-searchable__search-input {
 .cms-field__hint {
   color: var(--cms-faint);
   font-size: 0.64rem;
+  line-height: 1.45;
+}
+
+/*
+ * Field errors used to carry `.cms-field__hint`, which left them as a faint 10px line inside the
+ * shared band — the size of a hint, the box of an alert. This is the compact role the four upload
+ * fields were reaching for: the surface's own danger token, at a size a person has to act on.
+ */
+.cms-field__error {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cms-danger);
+  font-size: 0.75rem;
+  font-weight: 600;
   line-height: 1.45;
 }
 
@@ -12934,7 +13035,7 @@ input.faq-searchable__search-input {
   line-height: 1.06;
 }
 
-.role-page-heading > p:last-child {
+.role-page-description {
   max-width: 720px;
   margin: 10px 0 0;
   color: var(--role-muted);
@@ -18079,6 +18180,22 @@ input.faq-searchable__search-input {
   outline-offset: 3px;
 }
 
+/* One short read-back of the tier the checkbox selects, indented to the label text so it reads as
+   part of the declaration rather than a third paragraph. Red is reserved for the tier the account
+   actually gets, which keeps the offer informative without competing with the submit button. */
+.auth-offer {
+  margin: -4px 0 0 28px;
+  color: var(--color-text-secondary);
+  font-family: var(--type-supporting-family);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.auth-offer[data-selected] {
+  color: var(--color-accent-text);
+}
+
 /* Numerals role: money, counts, dates and table cells, so columns stay aligned and two
    amounts can be compared digit by digit. */
 .people-table th,
@@ -18128,6 +18245,23 @@ input.faq-searchable__search-input {
 .training-progress-card__eyebrow {
   font-family: var(--type-label-family);
   letter-spacing: var(--type-label-tracking);
+}
+
+/*
+ * One size for the interface kicker. Nine rules each carried their own value between 0.6rem and
+ * 0.7rem, so the same label role read differently on every surface; `--step-eyebrow` already existed
+ * for this and only the pricing band used it. Marketing eyebrows keep their own scale.
+ */
+.auth-eyebrow,
+.member-kicker,
+.role-kicker,
+.training-kicker,
+.dash-eyebrow,
+.admin-card__kicker,
+.cms-settings__eyebrow,
+.cms-settings__kicker,
+.cms-nav__group-label {
+  font-size: var(--step-eyebrow);
 }
 
 .dash-metric__top p,
@@ -18283,10 +18417,16 @@ input.faq-searchable__search-input {
   min-width: 0;
 }
 
-/* Empty state */
+/*
+ * An empty state that sits inside a panel is answering to that panel's own heading, so its title
+ * must read below it. These were on `--step-h3`, which is the section scale: on the attendance
+ * records table the empty message came out at 28.2px against the 25px heading directly above it.
+ * `--step-h4` keeps it a heading — above body copy — without outranking the one it belongs to.
+ * The compact override further down still wins by specificity.
+ */
 .empty-state h3,
 .empty-state h4 {
-  font-size: var(--step-h3);
+  font-size: var(--step-h4);
 }
 
 .empty-state__icon {

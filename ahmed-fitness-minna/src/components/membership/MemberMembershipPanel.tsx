@@ -237,7 +237,7 @@ export function MemberMembershipPanel({ initialData, chosenPlanId }: Props) {
           <div>
             <p className="member-kicker">AVAILABLE PLANS</p>
             <h2 id="membership-plans-title">Membership plans</h2>
-            <p>Choose the plan that fits your training goals. Payment is completed securely with Paystack.</p>
+            <p>Payment is completed securely with Paystack.</p>
           </div>
         </div>
         {initialData.plans.length ? (

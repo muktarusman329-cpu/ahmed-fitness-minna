@@ -10,11 +10,7 @@ export default async function ResetPasswordPage({
   const params = await searchParams;
   const token = typeof params.token === "string" ? params.token : undefined;
   return (
-    <AuthPanel
-      eyebrow="PASSWORD RESET"
-      title="Choose a new password."
-      description="Use a strong password that you have not used here before."
-    >
+    <AuthPanel eyebrow="PASSWORD RESET" title="Choose a new password.">
       <ResetPasswordForm token={token} invalidToken={params.error === "INVALID_TOKEN"} />
       <p className="auth-switch"><Link href="/forgot-password">Request another reset link</Link></p>
     </AuthPanel>

@@ -28,11 +28,7 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
     next === MEMBERSHIP_PATH ? withPlanParam(next, requestedPlan) : next;
 
   return (
-    <AuthPanel
-      eyebrow="CREATE ACCOUNT"
-      title="Start your journey."
-      description="Create a secure member account to begin your transformation."
-    >
+    <AuthPanel eyebrow="JOIN LAMAR" title="Build Your Strength.">
       <RegisterForm
         redirectTo={redirectTo}
         googleEnabled={isGoogleAuthEnabled()}

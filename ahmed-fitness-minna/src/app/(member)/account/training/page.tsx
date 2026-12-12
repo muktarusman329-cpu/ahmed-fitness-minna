@@ -24,10 +24,7 @@ export default async function MemberTrainingPage() {
 
   return (
     <>
-      <MemberPageHeading
-        title="My training"
-        description="Your workout plans, scheduled sessions and measurable progress in one place."
-      />
+      <MemberPageHeading title="My training" />
       <MemberTrainingPanel heroImage={heroImage} />
     </>
   );

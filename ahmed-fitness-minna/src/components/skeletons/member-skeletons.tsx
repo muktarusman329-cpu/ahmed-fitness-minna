@@ -182,13 +182,6 @@ export function MemberAccessSkeleton() {
     <>
       <SkeletonRegion name="member-access" label="Loading gym access and attendance">
         <div className="member-detail-page">
-          <section className="member-detail-intro">
-            <SkStack gap={10}>
-              <SkLine className="sk-line--sm" style={{ width: 138 }} />
-              <SkLine className="sk-line--lg" style={{ width: "min(320px, 80%)" }} />
-              <SkLine style={{ width: "min(540px, 94%)" }} />
-            </SkStack>
-          </section>
           <section className="people-card attendance-member-panel member-attendance-panel">
             <SkRow justify="between">
               <SkStack gap={8}>
@@ -231,13 +224,6 @@ export function MemberProfileSkeleton() {
     <>
       <SkeletonRegion name="member-profile" label="Loading your profile">
         <div className="member-detail-page">
-          <section className="member-detail-intro">
-            <SkStack gap={10}>
-              <SkLine className="sk-line--sm" style={{ width: 132 }} />
-              <SkLine className="sk-line--lg" style={{ width: "min(300px, 78%)" }} />
-              <SkLine style={{ width: "min(520px, 94%)" }} />
-            </SkStack>
-          </section>
           <section className="people-card profile-picture-card">
             <div className="profile-picture-card__identity">
               <SkCircle size={104} />
@@ -268,13 +254,6 @@ export function MemberSecuritySkeleton() {
     <>
       <SkeletonRegion name="member-security" label="Loading account security">
         <div className="member-detail-page member-security-page">
-          <section className="member-detail-intro">
-            <SkStack gap={10}>
-              <SkLine className="sk-line--sm" style={{ width: 140 }} />
-              <SkLine className="sk-line--lg" style={{ width: "min(310px, 80%)" }} />
-              <SkLine style={{ width: "min(500px, 94%)" }} />
-            </SkStack>
-          </section>
           <section className="member-security-card">
             <SkCircle size={42} />
             <div className="member-security-card__content">

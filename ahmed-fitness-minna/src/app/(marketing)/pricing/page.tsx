@@ -52,9 +52,6 @@ export default async function PricingPage() {
           <PricingPicker
             plans={pickerPlans}
             tier={pricingTier}
-            eyebrow="Membership"
-            title={"Choose your\ncommitment."}
-            description="Every journey starts with a decision. Find the membership that matches your goals and start building a stronger you."
             ctaText="Get membership"
             planHrefs={planHrefs}
           />

@@ -30,7 +30,7 @@ export default async function TrainerMembersPage() {
       <RolePageHeading
         kicker="TRAINER WORKSPACE"
         title="Assigned members"
-        description="Members currently assigned to your coaching care. Profile details are limited to your trainer permissions."
+        description="Profile details are limited to your trainer permissions."
       />
       <div className="trainer-members-page">
         <p className="trainer-members-page__back">

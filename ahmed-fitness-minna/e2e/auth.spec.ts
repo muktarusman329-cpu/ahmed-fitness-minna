@@ -108,7 +108,7 @@ test.describe("identity pages", () => {
     await startRegistration(page);
     await page.getByLabel("Full name").fill("Ada Okafor");
     await page.getByLabel("Email address").fill("ada@example.com");
-    await page.getByLabel("Register this account as a student account").check();
+    await page.getByLabel("Student account").check();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
     await page.getByLabel("Password", { exact: true }).fill("Long-secure-Password1!");

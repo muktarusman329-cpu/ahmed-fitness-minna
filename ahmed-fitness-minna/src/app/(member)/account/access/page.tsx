@@ -27,18 +27,8 @@ export default async function MemberAccessPage() {
 
   return (
     <>
-      <MemberPageHeading
-        title="Gym access & attendance"
-        description="Access your secure membership pass and review your recent gym visits."
-      />
+      <MemberPageHeading title="Gym access & attendance" />
       <div className="member-detail-page">
-        <section className="member-detail-intro">
-          <div>
-            <p className="member-kicker">YOUR GYM ACCESS</p>
-            <h2>Membership pass</h2>
-            <p>Your pass is generated and verified through the gym’s secure attendance service.</p>
-          </div>
-        </section>
         <MemberAttendancePanel initialHistory={attendanceHistory} passBranding={passBranding} />
       </div>
     </>

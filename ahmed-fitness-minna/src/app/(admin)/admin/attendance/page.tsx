@@ -17,9 +17,9 @@ export default async function AdminAttendancePage() {
       <AdminPageHeading
         role={actor.role}
         title="Attendance records"
-        description="Review successful, server-verified member check-ins."
+        description="Only server-verified check-ins appear here."
       />
-      <AttendanceWorkspacePanel initialData={attendance} canCheckIn={false} />
+      <AttendanceWorkspacePanel initialData={attendance} canCheckIn={false} recordsHeading={false} />
     </>
   );
 }

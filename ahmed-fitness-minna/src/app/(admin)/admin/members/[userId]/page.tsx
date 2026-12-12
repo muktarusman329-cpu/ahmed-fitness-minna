@@ -60,11 +60,7 @@ export default async function AdminMemberProfilePage({ params }: RouteContext) {
 
   return (
     <>
-      <AdminPageHeading
-        role={actor.role}
-        title={member.fullName}
-        description="Member account and profile information."
-      />
+      <AdminPageHeading role={actor.role} title={member.fullName} />
       <p className="people-back-link"><Link href="/admin/members">Back to members</Link></p>
       <div className="people-overview">
         <section className="people-card">

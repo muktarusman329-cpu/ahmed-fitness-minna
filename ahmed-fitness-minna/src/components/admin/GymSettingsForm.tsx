@@ -229,7 +229,7 @@ function ImageAssetEditor({
           </span>
         </label>
         {uploadError ? (
-          <Feedback tone="error" id={uploadErrorId} className="cms-field__hint" icon={false}>
+          <Feedback tone="error" id={uploadErrorId} className="cms-field__error" icon={false}>
             {uploadError}
           </Feedback>
         ) : null}
@@ -302,7 +302,7 @@ function ImageAssetEditor({
         </label>
       </div>
       {uploadError ? (
-        <Feedback tone="error" id={uploadErrorId} className="cms-field__hint" icon={false}>
+        <Feedback tone="error" id={uploadErrorId} className="cms-field__error" icon={false}>
           {uploadError}
         </Feedback>
       ) : null}
@@ -475,7 +475,7 @@ function FaviconEditor({
             {uploading ? "Uploading..." : "Upload favicon"}
           </label>
           {uploadError ? (
-            <Feedback tone="error" id={uploadErrorId} className="cms-field__hint" icon={false}>
+            <Feedback tone="error" id={uploadErrorId} className="cms-field__error" icon={false}>
               {uploadError}
             </Feedback>
           ) : null}
@@ -1237,7 +1237,7 @@ export function GymSettingsForm({
               <p className="cms-field__hint">The slider supports up to eight images.</p>
             )}
             {heroSlideError ? (
-              <Feedback tone="error" id="hero-slider-error" className="cms-field__hint" icon={false}>
+              <Feedback tone="error" id="hero-slider-error" className="cms-field__error" icon={false}>
                 {heroSlideError}
               </Feedback>
             ) : null}

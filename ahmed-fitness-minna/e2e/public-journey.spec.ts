@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 /**
  * Where the public site sends people. Every case here is about a button working on the
@@ -19,6 +19,38 @@ async function settle(page: Page) {
 
 function authPair(page: Page) {
   return page.locator("header.site-header .site-header__auth");
+}
+
+/**
+ * Contrast of every action label in the open drawer against the surface actually behind it: the
+ * button's own fill when it has one, otherwise the panel. The drawer is the dark skin, and the
+ * shared secondary button carries ink meant for light surfaces, so an accessibility check on the
+ * page alone never sees these — the menu is closed on first paint.
+ */
+function drawerInk(menu: Locator) {
+  return menu.locator(".mobile-menu__actions a").evaluateAll((links) => {
+    const parts = (rgb: string) => {
+      const [r = 0, g = 0, b = 0, a = 1] = (rgb.match(/[\d.]+/g) ?? []).map(Number);
+      return { r, g, b, a };
+    };
+    const lum = (c: { r: number; g: number; b: number }) => {
+      const linear = (value: number) => {
+        const srgb = value / 255;
+        return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b);
+    };
+    return links.map((el) => {
+      const cs = getComputedStyle(el);
+      const panel = parts(getComputedStyle(el.closest(".mobile-menu") ?? el).backgroundColor);
+      const own = parts(cs.backgroundColor);
+      const [hi, lo] = [lum(parts(cs.color)), lum(own.a > 0.5 ? own : panel)].sort((a, b) => b - a);
+      return {
+        text: (el.textContent ?? "").trim().slice(0, 16),
+        ratio: Number(((hi + 0.05) / (lo + 0.05)).toFixed(2)),
+      };
+    });
+  });
 }
 
 test.describe("public membership journey", () => {
@@ -108,6 +140,11 @@ test.describe("public membership journey", () => {
     const logIn = menu.getByRole("link", { name: "Log in", exact: true });
     expect(await logIn.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
 
+    // Laid out and sized is not the same as readable; the drawer is the dark skin.
+    for (const ink of await drawerInk(menu)) {
+      expect(ink.ratio, `drawer action readable: ${ink.text}`).toBeGreaterThanOrEqual(4.5);
+    }
+
     await logIn.click();
     // The route itself is asserted with more room than the default: a development server
     // compiles /login on first sight, and that compile is not part of what this test proves.
@@ -116,7 +153,7 @@ test.describe("public membership journey", () => {
   });
 
   test("keeps the bar actions reachable at every supported width", async ({ page }) => {
-    for (const width of [1440, 1280, 1101, 1100, 834, 761, 760, 414, 390]) {
+    for (const width of [1440, 1280, 1201, 1200, 1101, 1100, 834, 761, 760, 430, 390, 375, 360, 320]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
       await settle(page);
@@ -137,6 +174,45 @@ test.describe("public membership journey", () => {
       expect(box.width, `sign-up is not squeezed at ${width}px`).toBeGreaterThan(40);
       expect(box.right, `sign-up stays inside the bar at ${width}px`).toBeLessThanOrEqual(width + 1);
 
+      /*
+       * `html` and `body` are `overflow-x: clip`, so a bar that outgrows the viewport cannot be
+       * scrolled to: whatever crosses the edge is simply unreachable. Measuring the boxes is the
+       * only way to see it, and the menu button is the control that used to cross.
+       */
+      const row = await page.evaluate((at) => {
+        const rect = (selector: string) => {
+          const el = document.querySelector(selector);
+          if (!el) throw new Error(`Missing ${selector} in the header at ${at}px`);
+          const r = el.getBoundingClientRect();
+          return { x: r.x, right: r.right, width: r.width, height: r.height };
+        };
+        const inner = document.querySelector<HTMLElement>(".site-header__inner");
+        if (!inner) throw new Error(`Missing .site-header__inner at ${at}px`);
+        return {
+          bodyScrollWidth: document.body.scrollWidth,
+          rowOverflow: inner.scrollWidth - inner.clientWidth,
+          logo: rect(".site-header .logo"),
+          signUp: rect(".site-header__auth .btn--primary"),
+          toggle: rect(".menu-toggle"),
+        };
+      }, width);
+
+      expect(row.bodyScrollWidth, `document scroll width at ${width}px`).toBeLessThanOrEqual(width);
+      expect(row.rowOverflow, `header row overflow at ${width}px`).toBeLessThanOrEqual(0);
+      expect(row.logo.right, `logo clears the action at ${width}px`).toBeLessThanOrEqual(
+        row.signUp.x - 8,
+      );
+      expect(row.logo.width, `logo stays legible at ${width}px`).toBeGreaterThanOrEqual(96);
+
+      if (width <= 1200) {
+        expect(row.toggle.width, `menu button width at ${width}px`).toBeGreaterThanOrEqual(44);
+        expect(row.toggle.height, `menu button height at ${width}px`).toBeGreaterThanOrEqual(44);
+        expect(
+          row.toggle.right,
+          `menu button keeps a gutter at ${width}px (${row.toggle.right} of ${width})`,
+        ).toBeLessThanOrEqual(width - 16);
+      }
+
       // Below the phone breakpoint the bar keeps one pill and the menu carries the pair; above
       // it both sit in the bar. Either way a visitor can reach sign-in without scrolling.
       const logIn = authPair(page).getByRole("link", { name: "Log in", exact: true });
@@ -153,7 +229,68 @@ test.describe("public membership journey", () => {
           .getByRole("link", { name: "Log in", exact: true })
           .evaluate((el) => el.getBoundingClientRect().height);
         expect(menuTarget, `menu log-in touch target at ${width}px`).toBeGreaterThanOrEqual(44);
+        // The enquiry channel leaves the bar with it, so it has to be reachable somewhere.
+        await expect(
+          menu.getByRole("link", { name: /WhatsApp/ }),
+          `WhatsApp in the menu at ${width}px`,
+        ).toBeVisible();
+        // Every one of them has to be legible on the dark panel at every phone width.
+        for (const ink of await drawerInk(menu)) {
+          expect(ink.ratio, `menu action readable at ${width}px: ${ink.text}`).toBeGreaterThanOrEqual(4.5);
+        }
       }
+    }
+  });
+
+  test("frames the hero photo for the phone instead of clipping it", async ({ page }) => {
+    for (const width of [320, 375, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/");
+      await settle(page);
+      test.skip(
+        (await page.locator(".hero__slide-img").count()) === 0,
+        "No hero photos published in this database.",
+      );
+
+      const hero = await page.evaluate((at) => {
+        const size = (selector: string) => {
+          const el = document.querySelector(selector);
+          if (!el) throw new Error(`Missing ${selector} at ${at}px`);
+          const r = el.getBoundingClientRect();
+          return { width: r.width, height: r.height, right: r.right };
+        };
+        const stage = document.querySelector<HTMLElement>(".hero.hero--stage");
+        if (!stage) throw new Error(`Missing the stage hero at ${at}px`);
+        const cta = document.querySelector(".hero__actions .btn");
+        if (!cta) throw new Error(`Missing the hero call to action at ${at}px`);
+        const ctaBox = cta.getBoundingClientRect();
+        return {
+          media: size(".hero__media"),
+          slide: size(".hero__slide-img"),
+          stageOverflow: stage.scrollWidth - stage.clientWidth,
+          headline: (document.querySelector(".hero__copy h1")?.getBoundingClientRect().height ?? 0) > 0,
+          cta: { width: ctaBox.width, height: ctaBox.height, bottom: ctaBox.bottom },
+          innerHeight: window.innerHeight,
+        };
+      }, width);
+
+      /*
+       * The stage sizes its photo with `inset: 0`, and an aspect ratio on a box whose height is
+       * already definite wins over those insets. A leftover 4/3 rule from the two-column hero did
+       * exactly that: 1035px of photo on a 390px phone, cropped to its own left edge by the
+       * section's `overflow: clip`, with object-fit and object-position deciding nothing.
+       */
+      expect(hero.media.width, `media fills the viewport at ${width}px`).toBeCloseTo(width, 0);
+      expect(hero.slide.width, `slide fills the viewport at ${width}px`).toBeCloseTo(width, 0);
+      expect(hero.stageOverflow, `hero overflow at ${width}px`).toBeLessThanOrEqual(0);
+
+      // The call to action is the reason the section exists; it stays above the fold and tappable.
+      expect(hero.cta.bottom, `call to action above the fold at ${width}px`).toBeLessThanOrEqual(
+        hero.innerHeight,
+      );
+      expect(hero.cta.height, `call to action target at ${width}px`).toBeGreaterThanOrEqual(44);
+      expect(hero.cta.width, `call to action width at ${width}px`).toBeLessThanOrEqual(width);
+      expect(hero.headline, `headline laid out at ${width}px`).toBe(true);
     }
   });
 

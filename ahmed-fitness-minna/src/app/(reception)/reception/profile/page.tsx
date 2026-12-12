@@ -27,7 +27,7 @@ export default async function ReceptionProfilePage() {
         kicker="ENTRANCE WORKSPACE"
         className="reception-shell__heading"
         title="My profile"
-        description="Manage your own profile picture. Only you can change it."
+        description="Only you can change this picture."
       />
       <ProfilePictureCard
         name={actor.name}

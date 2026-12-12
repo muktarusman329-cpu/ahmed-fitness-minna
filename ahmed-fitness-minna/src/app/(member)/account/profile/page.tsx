@@ -15,10 +15,7 @@ export default async function MemberProfilePage() {
 
   return (
     <>
-      <MemberPageHeading
-        title="My profile"
-        description="Keep your personal and emergency contact information up to date."
-      />
+      <MemberPageHeading title="My profile" />
       <div className="member-detail-page">
         <ProfilePictureCard
           name={actor.name}
