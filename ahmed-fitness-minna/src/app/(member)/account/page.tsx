@@ -76,6 +76,17 @@ export default async function AccountPage() {
       ? "Good afternoon"
       : "Good evening";
   const firstName = member.fullName.trim().split(/\s+/)[0] || "Member";
+  /*
+   * The membership card already carries a status pill and the plan name, so the line under them
+   * only has a job when it says something neither does. For an active plan it said nothing.
+   */
+  const membershipDetail = membership === null
+    ? "We couldn't load your membership details. Refresh the page to try again."
+    : currentSubscription
+      ? null
+      : pendingCheckout
+        ? "Your payment is awaiting confirmation."
+        : "Explore plans available from your gym.";
   const passActive = membershipPass
     ? Boolean(
         membershipPass.passCode &&
@@ -86,16 +97,12 @@ export default async function AccountPage() {
 
   return (
     <>
-      <MemberPageHeading
-        title="Your overview"
-        description="Your membership, recent activity and next steps at a glance."
-      />
+      <MemberPageHeading title="Your overview" />
       <div className="member-overview">
         <section className="member-overview__welcome" aria-labelledby="member-welcome-title">
           <div>
             <p className="member-kicker">TRAIN. TRANSFORM. THRIVE.</p>
             <h2 id="member-welcome-title">{greeting}, {firstName}.</h2>
-            <p>Your membership journey starts here.</p>
           </div>
           <div className="member-overview__member">
             <UserAvatar
@@ -164,15 +171,9 @@ export default async function AccountPage() {
             </div>
             <p className="member-overview-card__label">Current membership</p>
             <h2>{membership === null ? "Membership unavailable" : currentSubscription?.planName ?? "No active plan"}</h2>
-            <p className="member-overview-card__detail">
-              {membership === null
-                ? "We couldn't load your membership details. Refresh the page to try again."
-                : currentSubscription
-                  ? "Your verified membership is active."
-                  : pendingCheckout
-                    ? "Your payment is awaiting confirmation."
-                    : "Explore plans available from your gym."}
-            </p>
+            {membershipDetail ? (
+              <p className="member-overview-card__detail">{membershipDetail}</p>
+            ) : null}
             <Link href="/membership" className="member-overview-card__link">
               Membership details <span aria-hidden="true"><ArrowRightIcon size="micro" /></span>
             </Link>
@@ -258,7 +259,6 @@ export default async function AccountPage() {
         <section className="member-access-strip" aria-labelledby="member-pass-status-title">
           <span className="member-access-strip__icon" aria-hidden="true"><OverviewIcon name="access" /></span>
           <div className="member-access-strip__copy">
-            <p className="member-kicker">GYM ACCESS PASS</p>
             <h2 id="member-pass-status-title">
               {passActive === null
                 ? "Pass status unavailable"
@@ -285,10 +285,7 @@ export default async function AccountPage() {
 
         <section className="member-overview__actions" aria-labelledby="member-actions-title">
           <div className="member-overview__section-heading">
-            <div>
-              <p className="member-kicker">QUICK ACTIONS</p>
-              <h2 id="member-actions-title">Where would you like to go?</h2>
-            </div>
+            <h2 id="member-actions-title">Quick actions</h2>
           </div>
           <div className="member-overview__action-grid">
             <QuickAction href="/account/access" title="Gym access & attendance" detail="Open your membership pass and recent check-ins." icon="access" />

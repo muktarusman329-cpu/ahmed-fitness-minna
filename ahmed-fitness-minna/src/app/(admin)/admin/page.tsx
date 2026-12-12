@@ -168,9 +168,9 @@ export default async function AdminPage() {
         <section className="dash-hero" aria-labelledby="admin-welcome-title">
           <div className="dash-hero__body">
             <p className="dash-eyebrow">BUSINESS OVERVIEW</p>
-            <h2 id="admin-welcome-title">
+            <h1 id="admin-welcome-title">
               {greeting}, <span>{firstName}</span>.
-            </h2>
+            </h1>
             <p className="dash-hero__lede">
               Here is how {content.brand.name} is performing today — membership, revenue,
               attendance and recent operations in one place.

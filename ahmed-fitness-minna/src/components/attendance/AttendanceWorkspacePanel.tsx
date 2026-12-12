@@ -36,6 +36,13 @@ type Props = {
    * inferred from a permission.
    */
   compact?: boolean;
+  /**
+   * Whether the records table announces itself. The reception desk runs several panels on one
+   * screen, so the section needs its own heading; the admin attendance page is only this panel,
+   * and its page title already reads "Attendance records", so a second copy of that sentence sits
+   * directly under it. Hiding the block keeps the section named through `aria-label` instead.
+   */
+  recordsHeading?: boolean;
 };
 
 type EntryMode = "scan" | "manual";
@@ -378,7 +385,7 @@ const MANUAL_MEMBER_HINT =
   "For the moments the camera cannot be used. Use the exact member number on the member record; only the day’s check-in is recorded.";
 
 
-export function AttendanceWorkspacePanel({ initialData, canCheckIn, compact = false }: Props) {
+export function AttendanceWorkspacePanel({ initialData, canCheckIn, compact = false, recordsHeading = true }: Props) {
   const { showToast } = useToast();
   const [directory, setDirectory] = useState(initialData);
   const [date, setDate] = useState(initialData.date);
@@ -922,13 +929,20 @@ export function AttendanceWorkspacePanel({ initialData, canCheckIn, compact = fa
         </section>
       ) : null}
 
-      <section className="reception-records" aria-labelledby="attendance-records-title" aria-busy={listLoading}>
+      <section
+        className="reception-records"
+        aria-label={recordsHeading ? undefined : "Attendance records"}
+        aria-labelledby={recordsHeading ? "attendance-records-title" : undefined}
+        aria-busy={listLoading}
+      >
         <div className="reception-records__heading">
-          <div>
-            <p className="role-kicker">VERIFIED ENTRIES</p>
-            <h2 id="attendance-records-title">Attendance records</h2>
-            <p>Successful check-ins with staff attribution and verification method.</p>
-          </div>
+          {recordsHeading ? (
+            <div>
+              <p className="role-kicker">VERIFIED ENTRIES</p>
+              <h2 id="attendance-records-title">Attendance records</h2>
+              <p>Successful check-ins with staff attribution and verification method.</p>
+            </div>
+          ) : null}
           <div className="reception-records__tools">
             <span className="reception-records__count">{directory.total.toLocaleString("en-NG")} on this day</span>
             <Field id="reception-gym-day" label="Gym day" className="reception-date-field">

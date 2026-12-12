@@ -15,11 +15,7 @@ export default async function ActivateAccountPage({
   const params = await searchParams;
   const token = typeof params.token === "string" ? params.token : undefined;
   return (
-    <AuthPanel
-      eyebrow="ACCOUNT ACTIVATION"
-      title="Choose your password."
-      description="An account has been prepared for you at this gym. Pick a password to activate it — nobody else can see or choose it for you."
-    >
+    <AuthPanel eyebrow="ACCOUNT ACTIVATION" title="Choose your password.">
       <ActivationForm token={token} invalidToken={params.error === "INVALID_TOKEN"} />
       <p className="auth-switch">
         <Link href="/login">Already activated? Sign in</Link>

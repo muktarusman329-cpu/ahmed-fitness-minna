@@ -12,11 +12,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams;
 
   return (
-    <AuthPanel
-      eyebrow="MEMBER ACCESS"
-      title="Welcome back."
-      description="Sign in to continue your fitness journey."
-    >
+    <AuthPanel eyebrow="MEMBER ACCESS" title="Welcome back.">
       <LoginForm
         googleEnabled={isGoogleAuthEnabled()}
         oauthError={getOAuthErrorMessage(params.error)}

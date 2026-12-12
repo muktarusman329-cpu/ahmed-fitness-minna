@@ -34,7 +34,7 @@ export default async function AdminLeadsPage() {
       <AdminPageHeading
         role={actor.role}
         title="Enquiries & newsletter"
-        description="Read website enquiries and manage newsletter subscriptions. No marketing email is sent from this site."
+        description="No marketing email is sent from this site."
       />
       <section className="people-card" aria-labelledby="lead-enquiries-title">
         <div className="admin-overview__heading">

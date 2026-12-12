@@ -12,11 +12,7 @@ export default async function AdminTrainersPage() {
 
   return (
     <>
-      <AdminPageHeading
-        role={actor.role}
-        title="Trainer management"
-        description="Maintain authenticated trainer profiles, professional information and member assignments."
-      />
+      <AdminPageHeading role={actor.role} title="Trainer management" />
       <TrainerManagementPanel
         trainers={trainers}
         canManageProfiles={hasPermission(actor, "trainers:write")}

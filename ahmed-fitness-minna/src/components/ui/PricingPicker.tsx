@@ -77,9 +77,11 @@ export function PricingPicker({
   plans,
   tier = "standard",
   className = "",
-  eyebrow = "Membership",
+  // The page this sits on already prints its own heading, so the band adds an eyebrow and a
+  // marketing paragraph on top of it and the visitor reads four labels before the first price.
+  eyebrow = "",
   title = "Choose your commitment",
-  description = "Every journey starts with a decision. Find the membership that matches your goals and start building a stronger you.",
+  description = "",
   ctaText = "Get membership",
   onPlanSelect,
   planHrefs,

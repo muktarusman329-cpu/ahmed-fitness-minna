@@ -60,11 +60,7 @@ export default async function AdminMembersPage({
 
   return (
     <>
-      <AdminPageHeading
-        role={actor.role}
-        title="Member management"
-        description="Search verified member accounts and maintain their business profiles."
-      />
+      <AdminPageHeading role={actor.role} title="Member management" />
       {hasPermission(actor, "members:create") ? (
         <InlineActionPanel
           actionLabel="Invite member"

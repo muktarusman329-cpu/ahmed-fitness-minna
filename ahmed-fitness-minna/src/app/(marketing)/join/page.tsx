@@ -55,8 +55,6 @@ export default async function JoinPage({ searchParams }: JoinPageProps) {
         <PricingPicker
           plans={pickerPlans}
           tier={pricingTier}
-          title={"Choose your commitment"}
-          description="Every journey starts with a decision. Find the membership that matches your goals and start building a stronger you."
           ctaText="Get membership"
           planHrefs={planHrefs}
         />

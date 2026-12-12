@@ -19,10 +19,7 @@ export default async function MemberMembershipPage({
   const membership = await getMemberMembershipData(actor);
   return (
     <>
-      <MemberPageHeading
-        title="Your membership"
-        description="View published plans, verified membership periods and your payment history."
-      />
+      <MemberPageHeading title="Your membership" />
       <MemberMembershipPanel
         initialData={membership}
         chosenPlanId={Array.isArray(params.plan) ? params.plan[0] : params.plan}

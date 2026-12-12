@@ -19,19 +19,8 @@ export default async function MemberSecurityPage() {
 
   return (
     <>
-      <MemberPageHeading
-        title="Account security"
-        description="Manage your sign-in details and understand the security features protecting your account."
-      />
+      <MemberPageHeading title="Account security" />
       <div className="member-detail-page member-security-page">
-        <section className="member-detail-intro">
-          <div>
-            <p className="member-kicker">SIGN-IN & PROTECTION</p>
-            <h2>Keep your account secure</h2>
-            <p>Your account uses the platform’s existing secure authentication and session controls.</p>
-          </div>
-        </section>
-
         <section className="member-security-card" aria-labelledby="member-password-title">
           <div className="member-security-card__icon" aria-hidden="true">
             <LockIcon size="nav" />
@@ -40,13 +29,11 @@ export default async function MemberSecurityPage() {
             <p className="member-kicker">PASSWORD</p>
             <h2 id="member-password-title">Password recovery</h2>
             <p>
-              Use the supported password recovery flow to request a password reset for your account.
-              The reset link is sent to your account email address.
+              The reset link goes to the email address on your account.
             </p>
             {!emailDeliveryConfigured ? (
               <p className="member-security-card__notice" role="status">
-                Email delivery is not configured, so password-reset emails cannot currently be delivered.
-                Recovery will remain unavailable until an email provider is configured.
+                Email delivery is not configured, so reset links cannot be sent yet.
               </p>
             ) : null}
             <Link className="member-security-card__link" href="/forgot-password">
@@ -62,10 +49,7 @@ export default async function MemberSecurityPage() {
 
         <section className="member-security-note">
           <p className="member-kicker">AUTHENTICATION</p>
-          <p>
-            Privileged staff accounts continue to use their existing security requirements. Do not
-            share your password or the codes it unlocks.
-          </p>
+          <p>Never share your password or your sign-in codes.</p>
         </section>
       </div>
     </>

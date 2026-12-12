@@ -59,11 +59,7 @@ export default async function TrainerPage() {
 
   return (
     <>
-      <RolePageHeading
-        kicker="TRAINER WORKSPACE"
-        title="Your coaching workspace"
-        description="Your professional profile, weekly availability and the members assigned to your care."
-      />
+      <RolePageHeading kicker="TRAINER WORKSPACE" title="Your coaching workspace" />
       <div className="trainer-workspace">
         <section className="trainer-hero" aria-labelledby="trainer-hero-title">
           <div className="trainer-hero__media">

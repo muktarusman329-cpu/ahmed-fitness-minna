@@ -40,7 +40,7 @@ export default async function AdminSubscriptionsPage({
       <AdminPageHeading
         role={actor.role}
         title="Subscriptions"
-        description="Review genuine member subscription periods and apply authorized status changes."
+        description="Status changes need authorization for this account."
       />
       <form className="people-search membership-filter" action="/admin/subscriptions" method="get">
         <Field id="subscription-search" label="Search members or payment references">

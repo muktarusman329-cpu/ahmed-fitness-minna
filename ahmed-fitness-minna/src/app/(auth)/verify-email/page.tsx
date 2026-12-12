@@ -31,11 +31,7 @@ export default async function VerifyEmailPage({ searchParams }: VerifyEmailPageP
   if (!token && !verificationRequired) redirect("/login");
 
   return (
-    <AuthPanel
-      eyebrow="EMAIL VERIFICATION"
-      title="Verify your email."
-      description="Confirm your address so the gym knows the account is really yours."
-    >
+    <AuthPanel eyebrow="EMAIL VERIFICATION" title="Verify your email.">
       <VerifyEmailFlow
         token={token}
         emailDeliveryConfigured={isAuthEmailConfigured()}

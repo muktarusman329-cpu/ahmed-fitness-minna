@@ -1,7 +1,12 @@
 type AdminPageHeadingProps = {
   role: string;
   title: string;
-  description: string;
+  /**
+   * Only for a fact the title cannot carry. Every one of these shells already prints a kicker
+   * naming the area and a heading naming the screen, so a third line that rephrases the heading is
+   * what makes a workspace read as three headings at once.
+   */
+  description?: string;
 };
 
 export function AdminPageHeading({ role, title, description }: AdminPageHeadingProps) {
@@ -9,14 +14,14 @@ export function AdminPageHeading({ role, title, description }: AdminPageHeadingP
     <div className="admin-page-heading">
       <p className="auth-eyebrow">{role} workspace</p>
       <h1 className="dashboard-title">{title}</h1>
-      <p className="dashboard-description">{description}</p>
+      {description ? <p className="dashboard-description">{description}</p> : null}
     </div>
   );
 }
 
 type MemberPageHeadingProps = {
   title: string;
-  description: string;
+  description?: string;
 };
 
 export function MemberPageHeading({ title, description }: MemberPageHeadingProps) {
@@ -24,7 +29,7 @@ export function MemberPageHeading({ title, description }: MemberPageHeadingProps
     <header className="member-page-heading">
       <p className="member-kicker">MEMBER WORKSPACE</p>
       <h1>{title}</h1>
-      <p>{description}</p>
+      {description ? <p className="member-page-description">{description}</p> : null}
     </header>
   );
 }
@@ -32,7 +37,7 @@ export function MemberPageHeading({ title, description }: MemberPageHeadingProps
 type RolePageHeadingProps = {
   kicker: string;
   title: string;
-  description: string;
+  description?: string;
   className?: string;
 };
 
@@ -41,7 +46,7 @@ export function RolePageHeading({ kicker, title, description, className }: RoleP
     <header className={className ? `role-page-heading ${className}` : "role-page-heading"}>
       <p className="role-kicker">{kicker}</p>
       <h1>{title}</h1>
-      <p>{description}</p>
+      {description ? <p className="role-page-description">{description}</p> : null}
     </header>
   );
 }

@@ -14,7 +14,7 @@ vi.mock("@/lib/auth-client", () => ({
   },
 }));
 
-import { RegisterForm } from "./AuthForms";
+import { RegisterForm, studentOfferCopy } from "./AuthForms";
 
 function renderRegister(googleEnabled = false): string {
   return renderToStaticMarkup(<RegisterForm googleEnabled={googleEnabled} />);
@@ -69,20 +69,33 @@ describe("registration first step", () => {
     expect(html).toMatch(
       /<label class="auth-choice">\s*<input[^>]*type="checkbox"[^>]*name="studentAccount"/,
     );
-    expect(html).toContain("Register this account as a student account");
+    // The declaration is the label itself. The old sentence asked the visitor to "register this
+    // account as" something, which is what a checkbox already says.
+    expect(html).toContain(">Student account<");
+    expect(html).not.toContain("Register this account as");
     expect(html).toContain('for="register-name"');
     expect(html).toContain('for="register-email"');
   });
 
-  it("states both discounts in the sentence under the declaration", () => {
+  it("reads back the tier the declaration selects", () => {
     const html = renderRegister();
 
+    // Unticked is the new-member tier, and the line sits under the box rather than above it.
+    expect(html).toMatch(/<p class="auth-offer">\s*10% off your first membership\.\s*<\/p>/);
+    // Selecting a state the visitor has not chosen yet would be the same double-answer the
+    // three-sentence paragraph had.
+    expect(html).not.toContain("20%");
+    expect(html).not.toContain("data-selected");
+  });
+
+  it("names both tiers from the pricing constants", () => {
     // Whitespace that contains a newline is dropped at a `{expression}` boundary, so a percent
-    // rendered from a helper and the word after it on the next source line fuse into "20%less".
-    expect(html).toContain(
-      "Student accounts are charged 20% less. Any other new account is charged 10% less on its first membership. Your prices update as soon as the account exists.",
-    );
-    expect(html).not.toContain("%less");
+    // rendered from a helper and the word after it on the next source line fuse into "10%off".
+    expect(studentOfferCopy(false)).toBe("10% off your first membership.");
+    expect(studentOfferCopy(true)).toBe("20% off your membership.");
+    expect(studentOfferCopy(true)).not.toMatch(/%\S/);
+    // One box, two mutually exclusive tiers: the account is never charged under both.
+    expect(studentOfferCopy(true)).not.toContain("10%");
   });
 
   it("adverts Google as available only when it is configured", () => {
